@@ -1129,3 +1129,13 @@ before starting production Eddie as 314 from draft PR #23 commit 483ea75.
 Joy withdrew the additional IPA record deletion request. The production
 playbook was briefly paused while inspecting the existing IPA record, then
 resumed without deleting any IPA objects.
+
+## 2026-11-26 — Eddie capacity and optional Inkling 2 Mini (#36)
+
+Author: OpenAI Codex
+
+- Confirmed Teddy VM 315, then shut it down cleanly and destroyed it at Joy's request. Verified that VM ID was absent. With Joy's approval, raised Eddie VM 314 to 28 GiB RAM and a 64 GiB boot disk, kept 8 vCPU, and booted it. Verified both the VM allocation and guest root partition. Verified Eddie's SSH key through the Proxmox guest agent before pinning it in the worktree.
+- Verified the official Linux AMD64 Ollama 0.40.18 runtime and the Inkling IQ4_NL artifact in an isolated process. The live automatic GPU placement exhausted K5200 VRAM during projector startup. Created the Eddie-only CPU model profile with a 4K context, without setting a global GPU override.
+- Upgraded and verified live Ollama through the changed role. The enabled rerun and disabled role both reported zero changes. Applied the repository LibreChat template and its Compose checksum to the existing project. Exercised enable, repeat enable, disable and re-enable. The proxy returned HTTP 200 after each transition. Production is enabled, and Qwen remains the default.
+- Verified Qwen replied to a controlled prompt and Inkling returned 56 through the OpenAI-compatible endpoint from inside the LibreChat container. Ollama reported 100% CPU and 4096 context for Inkling. The final smoke request took about 47 seconds including cold load, with decoding at 5.34 tokens per second. There was 19 GiB of free guest root space before test cleanup.
+- The local code branch is codex/eddie-inkling-36, ending at a255117. All 15 repository unit tests and the Eddie playbook syntax check passed. A full production provisioning run and browser sign-in were outside this verification. The previous Ollama binary, libraries and unit were staged in /var/tmp/eddie-ollama-rollback-36.RmDiTb.
