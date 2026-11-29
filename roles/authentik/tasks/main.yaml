@@ -79,23 +79,32 @@
       changed_when: false
       check_mode: false
 
-    - name: Check existing Authentik database credentials without displaying them
+    - name: Verify the database password from the Authentik container
       ansible.builtin.command:
         argv:
           - docker
           - exec
-          - --env
-          - PGPASSWORD
-          - "{{ authentik_live.results[1].stdout }}"
-          - psql
-          - --no-password
-          - --host=127.0.0.1
-          - "--username={{ authentik_db_user }}"
-          - "--dbname={{ authentik_db_name }}"
-          - --tuples-only
-          - --command=SELECT 1
-      environment:
-        PGPASSWORD: "{{ authentik_db_password }}"
+          - --interactive
+          - "{{ authentik_live.results[0].stdout }}"
+          - python3
+          - -c
+          - |
+            import sys
+
+            import psycopg
+
+            with psycopg.connect(
+                host="postgresql",
+                dbname=sys.argv[1],
+                user=sys.argv[2],
+                password=sys.stdin.read(),
+                connect_timeout=5,
+            ) as connection:
+                connection.execute("SELECT 1")
+          - "{{ authentik_db_name }}"
+          - "{{ authentik_db_user }}"
+        stdin: "{{ authentik_db_password }}"
+        stdin_add_newline: false
       no_log: true
       changed_when: false
       check_mode: false
