@@ -988,3 +988,5 @@ Author: Zoo
 ### DNS and DHCP service ownership
 
 Read-only inspection confirmed the active Pi-hole is a DNS frontend forwarding to loopback BIND9, with DHCP disabled and no update hook in the configured extra dnsmasq lines. BIND9 answered the public Authentik alias while the frontend served the private override. Added an ISC Stork evaluation to Future Projects. The Services playbook gains an independent activation path, the private IoT zone and DHCP suffix, and opt-in service records with explicit ownership and retirement. Production deployment and Authentik adoption are pending acceptance.
+
+Validation passed for the playbook syntax, rendered Kea JSON, local reconciliation planning and a tagged check-mode run against the live BIND listener with a disposable desired record. The tagged run reported zero changes. Native daemon checks using temporary files on the controller were blocked by local file access. No live configuration was applied. Automatic approval rejected publication to the public repository, so the acceptance changes and local Codex review remain local.

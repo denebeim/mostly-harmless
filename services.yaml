@@ -81,5 +81,13 @@
     - role: services/bind9
     - role: services/kea
   post_tasks:
+    - name: Restore the existing frontend after BIND starts
+      ansible.builtin.systemd:
+        name: pihole-FTL
+        state: started
+      when:
+        - services_pihole_enabled
+        - not (bind9_cutover_pihole | bool and bind9_dns_port | int == 53)
+
     - ansible.builtin.import_tasks: tasks/service-dns.yaml
       tags: [service_dns]
