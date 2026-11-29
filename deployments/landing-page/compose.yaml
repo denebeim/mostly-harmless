@@ -1,0 +1,19 @@
+services:
+  www:
+    image: nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    networks:
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.deepthot-www.rule: "Host(`www.deepthot.org`)"
+      traefik.http.routers.deepthot-www.entrypoints: https
+      traefik.http.routers.deepthot-www.tls: "true"
+      traefik.http.routers.deepthot-www.service: deepthot-www
+      traefik.http.services.deepthot-www.loadbalancer.server.port: "80"
+networks:
+  proxy:
+    external: true

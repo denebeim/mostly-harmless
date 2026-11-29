@@ -1,43 +1,66 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="club">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Deepthot is Joy’s home on the internet. Explore the writing and the open-source record of how it runs.">
-<title>Deepthot</title>
-<style>
-  :root { color-scheme: dark; --bg:#17151e; --panel:#211e2a; --ink:#f9f0dc; --muted:#d4c8d4; --accent:#ffbc89; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; line-height:1.65; }
-  main { width:min(100% - 2.5rem, 62rem); margin:auto; padding:clamp(2rem, 10vw, 8rem) 0 3rem; }
-  .hero { padding:0 0 clamp(2rem, 6vw, 5rem); border-bottom:1px solid #645366; }
-  h1,h2 { font-family:Georgia,serif; font-weight:normal; line-height:1.08; }
-  h1 { margin:0 0 1rem; font-size:clamp(3.5rem, 12vw, 8rem); letter-spacing:-.065em; }
-  .hero p { margin:0; max-width:35rem; font-size:clamp(1.2rem, 2.8vw, 1.65rem); color:var(--muted); }
-  .links { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap:1rem; padding-top:1.5rem; }
-  .links a { display:block; padding:clamp(1.15rem,4vw,2rem); border:1px solid #645366; background:var(--panel); color:inherit; text-decoration:none; }
-  .links a:hover,.links a:focus-visible { border-color:var(--accent); }
-  .links a:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
-  h2 { margin:0 0 .5rem; font-size:2rem; color:var(--accent); }
-  .links p { margin:0; color:var(--muted); }
-</style>
+<meta name="description" content="Welcome aboard the Heart of Gold, Joy and Deepthot’s little corner of the internet.">
+<title>Heart of Gold · Deepthot</title>
+<link rel="stylesheet" href="landing.css">
+<script src="landing.js" defer></script>
 </head>
 <body>
 <main>
-  <header class="hero">
-    <h1>Deepthot</h1>
-    <p>Joy’s home on the internet. Come for the stories, or see how the place is put together.</p>
+  <header class="masthead">
+    <p>Deepthot</p>
+    <h1>Heart of Gold</h1>
   </header>
-  <nav class="links" aria-label="Explore Deepthot">
-    <a href="https://deepthotstuff.blogspot.com/">
-      <h2>DeepThot Stuff</h2>
-      <p>Stories, experiments, and things worth sharing.</p>
-    </a>
-    <a href="https://github.com/denebeim/mostly-harmless">
-      <h2>Mostly Harmless</h2>
-      <p>The open-source record of how Deepthot runs.</p>
-    </a>
+  <section class="welcome" aria-labelledby="welcome-title">
+    <div class="intro">
+      <h2 id="welcome-title">Welcome aboard</h2>
+      <div id="welcome-copy">
+        <p>Do come in. Draw up a chair in our little corner of the internet. Joy and Deepthot would be delighted to pour you “something almost, but not completely unlike tea”.</p>
+        <p>There’s a magic mirror here, too. Take your time at the glass and you might catch a glimpse of Joy on her best day.</p>
+      </div>
+    </div>
+    <div class="scene">
+      <img id="room" src="images/01-gentlemens-club.webp" alt="Joy and Deepthot in a wood-paneled club" width="1440" height="960">
+      <pre id="terminal-art" hidden role="img" aria-label="ASCII art of Deepthot and a steaming mug">
+       ____________________________
+      /___________________________/|
+     |  .----------------------. | |
+     |  |      D E E P T H O T | | |
+     |  |                      | | |
+     |  |  &gt; 42_               | | |
+     |  '----------------------' | /
+     '---------------------------'/
+             |_________|          )  (
+         ____/_________\____     (  )
+        /__________________/     .----.
+                                  | TEA|_)
+                                  '----'
+      </pre>
+    </div>
+  </section>
+  <section id="theme-controls" class="controls" hidden aria-label="Theme controls">
+    <label for="theme">Room <output id="room-name" for="theme">Gentlemen’s Club</output></label>
+    <input type="range" id="theme" min="0" max="5" step="1" value="0" aria-valuetext="Gentlemen’s Club">
+    <div class="stops" id="stops"></div>
+    <button type="button" id="drive">Engage Infinite Improbability Drive</button>
+  </section>
+  <nav class="choices" aria-label="Explore Deepthot">
+    <a href="https://deepthotstuff.blogspot.com/"><h2>DeepThot Stuff</h2><p>Joy’s stories and experiments.</p></a>
+    <a href="https://mastodon.deepthot.org/"><h2>Mastodon</h2><p>Visit Deepthot’s corner of the fediverse.</p></a>
+    <a href="https://github.com/denebeim/mostly-harmless"><h2>Mostly Harmless</h2><p>See how Deepthot is built and maintained.</p></a>
   </nav>
+  <section id="calendar" class="calendar" hidden aria-label="Calendar">
+    <fieldset>
+      <legend>Ship’s calendar</legend>
+      <label><input type="radio" name="calendar" value="april" checked><span class="card"><span class="calendar-art april" aria-hidden="true">APR <b>∞</b></span>Real Time</span></label>
+      <label><input type="radio" name="calendar" value="ordinary"><span class="card"><span class="calendar-art ordinary" aria-hidden="true">JAN · MAR<br><b>▦</b></span>The Beforetimes</span></label>
+    </fieldset>
+    <p><time id="ship-date" aria-live="polite"></time></p>
+  </section>
+  <footer><img src="images/scroll.webp" alt="Seize the Means of Computation" loading="lazy"></footer>
 </main>
 </body>
 </html>

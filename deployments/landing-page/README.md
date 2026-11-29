@@ -1,7 +1,18 @@
 # Deepthot landing page
 
-Open `index.html` for the first draft. It has links to DeepThot Stuff and Mostly Harmless and needs no build step.
+Open `index.html` for the local preview. The site has no build step. Real Time uses the same April 1, 2020 epoch as Blogger. The calendar preference is stored per hostname.
 
-Serve the landing page from `https://www.deepthot.org/` in a dedicated nginx virtual host and document root. Keep the redirect from `https://deepthot.org/` to `https://mastodon.deepthot.org/`.
+Run these commands from this directory on the controller to install the site on the DMZ Traefik host. Traefik's existing TLS certificate must cover `www.deepthot.org`.
 
-Before publishing, confirm the edge routes the `www` hostname to nginx and that the certificate covers it. Validate the nginx configuration before reloading. Then check that `www` returns the landing page and that the apex still redirects to Mastodon. Keep the previous configuration available for rollback.
+```sh
+target=ansible@dmz.local.deepthot.org
+root=/home/ansible/deployments/deepthot-www
+ssh "$target" "mkdir -p '$root/site'"
+rsync -a index.html landing.css landing.js images "$target:$root/site/"
+rsync -a compose.yaml "$target:$root/compose.yaml"
+ssh "$target" "cd '$root' && sudo -n docker compose run --rm --no-deps www nginx -t && sudo -n docker compose up -d"
+curl -fsS https://www.deepthot.org/ >/dev/null
+curl -fsSI https://deepthot.org/
+```
+
+The apex must still redirect to `https://mastodon.deepthot.org/`. To remove the `www` route and stop its nginx container, run `sudo -n docker compose down` from the deployment directory on DMZ.
