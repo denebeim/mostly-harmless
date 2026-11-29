@@ -1037,3 +1037,5 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 - Updated the future-project entry for local and SAN homes, explicit placement paths, and Downloads.
 
 - Corrected the ship-controls layout regression that let theme artwork expand past the window. Verified all six themes with the dropdown open and closed at eleven viewport widths from 320 to 1600 CSS pixels on the live site.
+
+- Corrected the website source path to `ai-twiddles/www` for future playbook delivery. The live site files are identical.
