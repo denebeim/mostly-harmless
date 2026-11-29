@@ -1,0 +1,156 @@
+---
+- name: Verify Authentik has a database password and application signing key
+  ansible.builtin.assert:
+    that:
+      - authentik_image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
+      - authentik_db_password | length > 0
+      - authentik_secret_key | length >= 32
+    fail_msg: Supply a pinned Authentik image and existing Authentik credentials for adoption or private credentials for a fresh installation.
+  no_log: true
+
+- name: Locate the current Authentik Compose project
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --all
+      - --filter
+      - label=com.docker.compose.project=authentik
+      - --format
+      - !unsafe '{{.Label "com.docker.compose.project.working_dir"}}'
+  register: authentik_existing_project
+  changed_when: false
+  check_mode: false
+
+- name: Require an explicit working directory for an existing Authentik project
+  ansible.builtin.assert:
+    that:
+      - authentik_existing_project.stdout_lines | difference([authentik_project_dir]) | length == 0
+    fail_msg: Set authentik_project_dir to the existing project directory before adoption.
+
+- name: Validate adoption against the running Authentik services
+  when: authentik_existing_project.stdout_lines | length > 0
+  block:
+    - name: Find the existing Authentik server and database
+      ansible.builtin.command:
+        argv:
+          - docker
+          - ps
+          - --filter
+          - label=com.docker.compose.project=authentik
+          - "--filter=label=com.docker.compose.service={{ item }}"
+          - --quiet
+      loop: [server, postgresql]
+      register: authentik_live
+      changed_when: false
+      check_mode: false
+
+    - name: Require a running server and database for adoption
+      ansible.builtin.assert:
+        that: item.stdout_lines | length == 1
+        fail_msg: Resolve the current Authentik project state before adopting it.
+      loop: "{{ authentik_live.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Check the existing Authentik signing key without displaying it
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - --interactive
+          - "{{ authentik_live.results[0].stdout }}"
+          - python3
+          - -c
+          - >-
+            import hmac, os, sys;
+            sys.exit(not hmac.compare_digest(
+            os.environ.get("AUTHENTIK_SECRET_KEY", "").encode(), sys.stdin.buffer.read()))
+        stdin: "{{ authentik_secret_key }}"
+        stdin_add_newline: false
+      no_log: true
+      changed_when: false
+      check_mode: false
+
+    - name: Check existing Authentik database credentials without displaying them
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - --env
+          - PGPASSWORD
+          - "{{ authentik_live.results[1].stdout }}"
+          - psql
+          - --no-password
+          - --host=127.0.0.1
+          - "--username={{ authentik_db_user }}"
+          - "--dbname={{ authentik_db_name }}"
+          - --tuples-only
+          - --command=SELECT 1
+      environment:
+        PGPASSWORD: "{{ authentik_db_password }}"
+      no_log: true
+      changed_when: false
+      check_mode: false
+
+- name: Create the Authentik project directory
+  ansible.builtin.file:
+    path: "{{ authentik_project_dir }}"
+    state: directory
+    mode: "0750"
+  when: not authentik_existing_project.stdout_lines
+
+- name: Look up current Authentik data directory ownership
+  ansible.builtin.stat:
+    path: "{{ authentik_data_dir }}/{{ item.name }}"
+  loop:
+    - { name: media, owner: "1000", group: "1000" }
+    - { name: custom-templates, owner: root, group: root }
+    - { name: certs, owner: "1000", group: "1000" }
+  register: authentik_data_directories
+
+- name: Create missing Authentik data directories
+  ansible.builtin.file:
+    path: "{{ authentik_data_dir }}/{{ item.item.name }}"
+    state: directory
+    owner: "{{ item.item.owner }}"
+    group: "{{ item.item.group }}"
+    mode: "0755"
+  loop: "{{ authentik_data_directories.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when:
+    - not item.stat.exists
+    - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+
+- name: Render managed Authentik Compose configuration beside the legacy file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ authentik_project_dir }}/compose.managed.yaml"
+    mode: "0600"
+    validate: docker compose -f %s config --quiet
+  no_log: true
+  diff: false
+  when: not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+
+- name: Converge Authentik using the existing project and named volumes
+  community.docker.docker_compose_v2:
+    project_src: "{{ authentik_project_dir }}"
+    project_name: authentik
+    files: [compose.managed.yaml]
+    state: present
+    remove_orphans: false
+    wait: true
+    wait_timeout: 180
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Verify the Authentik web API is ready
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ authentik_http_port }}/-/health/ready/"
+    status_code: 200
+  register: authentik_ready
+  until: authentik_ready.status == 200
+  retries: 12
+  delay: 5
+  when: not ansible_check_mode

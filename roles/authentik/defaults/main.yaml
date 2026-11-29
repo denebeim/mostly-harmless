@@ -1,0 +1,14 @@
+---
+authentik_manage: false
+authentik_project_dir: /opt/authentik
+authentik_data_dir: "{{ authentik_project_dir }}"
+authentik_image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
+authentik_postgres_image: postgres:16-alpine
+authentik_redis_image: redis:alpine
+authentik_db_name: authentik
+authentik_db_user: authentik
+authentik_db_password: "{{ lookup('env', 'AUTHENTIK_DB_PASSWORD') }}"
+authentik_secret_key: "{{ lookup('env', 'AUTHENTIK_SECRET_KEY') }}"
+authentik_http_port: 9000
+authentik_https_port: 9443
+authentik_worker_enabled: true

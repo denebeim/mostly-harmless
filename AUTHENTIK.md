@@ -1,0 +1,7 @@
+# Authentik on Services
+
+`services.yaml` calls `authentik.yaml`. Enable deployment with `authentik_manage=true` in private inventory after preparing the target. Supply `AUTHENTIK_IMAGE` with a pinned Authentik image, `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_DB_PASSWORD` in the controller environment, or set the corresponding variables through Ansible Vault. An ordinary Services run skips Authentik until the target opts in.
+
+On a fresh host, prepare Docker and the Compose plugin before enabling the role. For an existing project, set `authentik_project_dir` and `authentik_data_dir` to the current paths and use its current image, database name, database user, password and signing key. Confirm that the existing named volumes are `authentik_database` and `authentik_redis`, that mounted application data is accounted for, and whether the worker should be enabled. Take a backup before the first apply. The generated Compose file lives alongside the original, and existing credentials are checked before deployment. Outposts that require Docker API access need a separate configuration decision.
+
+Use `--tags authentik --check` for targeted preview. For an isolated test, use the standalone playbook with a test inventory and set `authentik_host_group` to that inventory group. Keep the host override and application credentials in test inventory. Tags select tasks, while inventory selects the deployment target.
