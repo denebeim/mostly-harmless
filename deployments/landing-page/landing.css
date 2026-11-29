@@ -36,7 +36,6 @@ main { width:min(calc(100% - 2rem),76rem); margin:auto; padding:clamp(1rem,4vw,3
 h1,h2,p { margin:0; }
 h1,h2 { font-family:var(--heading); line-height:1.05; }
 .masthead { margin-bottom:1.2rem; }
-.masthead p { color:var(--accent); letter-spacing:.16em; font:700 .95rem var(--button); }
 .masthead h1 { font-size:clamp(3rem,9vw,7rem); letter-spacing:-.05em; }
 [data-theme="joy"] h1,[data-theme="joy"] #welcome-title { color:#263f40; }
 [data-theme="vault"] h1,[data-theme="terminal"] h1 { text-transform:uppercase; }
