@@ -985,6 +985,39 @@ Author: Zoo
 - Architecture & PR #20 review (2026-11-21, `Author: Zoo`): Split `roles/services/isc_dns_dhcp` into `roles/services/bind9` and `roles/services/kea`, declared explicitly in `services.yaml` (`tags: []`, no IPA/DNS/DHCP bootstrap dependency). Gated `bind9` and `kea` service startup on `bind9_cutover_pihole` / `kea_cutover_pihole` (default `false`), added `PTR` reconciliation to `nsupdate`, and replaced `failed_when: false` on `pihole-FTL` stop with `service_facts` check.
 - IPA DNS note (2026-11-21, `Author: Zoo`): `services` (`192.168.42.2`) currently serves `_kerberos._tcp.local.deepthot.org` SRV records while `ipa` (`192.168.42.4`) is not serving DNS externally. Owner direction: `services` (BIND9) should be the primary DNS node and `ipa` the secondary (with FreeIPA SRV records served by `services` and optional AXFR to `ipa`), to be addressed when we get to the IPA automation.
 
+## 2026-11-25 — Joy illustration reference
+
+- At Joy’s request, saved the supplied face reference as `assets/visual/joy-face-reference.png`; no library copy added.
+- Added `assets/visual/JOY-REFERENCE.md` with her requested likeness and proportion guidance for future illustrations.
+- Eddie blog illustration revision uses the supplied face reference; artwork remains subject to Joy’s review.
+
+- Joy requested a moderately lighter build for the illustration; generated and saved `assets/visual/joy-eddie-certified-v3.png` for review. This is an artwork adjustment, not a change to her factual reference guidance.
+
+- Generated `assets/visual/joy-eddie-certified-v4.png` using Joy in white in the latest wedding photograph as body reference and the existing portrait as face reference; awaits review.
+
+## 2026-11-25 — Joy on Her Best Day blog
+
+- Saved completed long and short versions under `assets/blog/joy-on-her-best-day-{long,short}.md`, preserving Joy’s edited opening, repo invitation, respective glossary footnotes, and Apr-2430-2020 stamp.
+- Created web JPEG `assets/visual/joy-eddie-certified-web.jpg`.
+- Saved short version as Blogger draft: https://www.blogger.com/blog/post/edit/3007209480093331029/3569007964084506702 . Verified saved text and original GitHub link in editor.
+- NOT published: browser file chooser repeatedly failed to open for image upload. Draft needs approved illustration uploaded, then preview and publish; publication already authorized by Joy.
+
+## 2026-11-26 — Joy's best-ever illustration reference
+
+- Saved Joy's supplied photo unchanged as `assets/visual/JoyAtTheBestShesEverBeen.png` and recorded her full-body, face, and current-bust guidance in `assets/visual/JOY-REFERENCE.md`.
+
+## 2026-11-27 — Coventry illustration
+
+Generated assets/visual/joy-coventry-v1.png using the built-in image generator and Joy’s supplied welcome, body, and face references. Prompt: Joy facing the viewer with her hand on the hood of a large expedition ATV, tarp-covered belongings, smirking Deep Thought atop the cab, road leading toward Coventry’s gateway; detailed illustrated style. First concept delivered for review; no existing image replaced.
+
+Coventry v2: per Joy, pointed ATV toward gateway with party still outside, added haughty confidence and knowing computer smirk, and Woody the Catalina macaw. Built-in image generator; corrected extra-hand artifact before delivering assets/visual/joy-coventry-v2.png. Earlier version retained.
+
+## 2026-11-28 — Services follow-ups
+
+- TODO: Replace Pi-hole DNS filtering and retire Pi-hole promptly. Evaluate a replacement for blocking unwanted DNS domains, then verify LAN resolution, FreeIPA discovery, and filtering through the replacement before retiring the current DNS front end.
+- Moved the printer MAC reservation from 192.168.42.6 to 192.168.42.11 in live Kea and the local host inventory. Validated Kea configuration before restart and verified the new BIND A and PTR records, removal of the old PTR, and the new A answer through Pi-hole. The printer still answered at .6 on the first post-change check. DHCP renewal and printing at .11 are pending. Kea backup: /etc/kea/kea-dhcp4.conf.pre-printer-20261128-173400.
+- At 5:44 p.m. Arizona time, confirmed the printer renewed on its own at 192.168.42.11. Its web page returned HTTP 200, Kea showed the lease for the expected MAC, and .6 no longer answered HTTP. No restart was issued. Printing remains untested.
+
 ### Authentik ownership and landing-page draft
 
 Services imports an opt-in Authentik role. The first adoption validates the effective running signing key and database login before creating a managed Compose file. The existing named data volumes and working directory are preserved. Syntax, Compose rendering with synthetic credentials and read-only adoption checks passed. No application configuration was applied.
