@@ -1,0 +1,32 @@
+# Mostly Harmless
+
+Mostly Harmless is how I keep track of what makes Deepthot work and how to put it back together when something goes sideways. If you’re wondering where to start, here’s what the playbooks do. The [controller guide](CONTROLLER.md) covers setup and how to run them.
+
+## Machines and services
+
+| Playbook | What it does |
+| --- | --- |
+| [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
+| [`services.yaml`](services.yaml) | Configures the Services VM, BIND9 DNS, Kea DHCP and Authentik. |
+| [`authentik.yaml`](authentik.yaml) | Deploys the Authentik identity service on its inventory target. |
+| [`librechat.yaml`](librechat.yaml) | Reconciles the LibreChat service on Eddie according to its VM tag. |
+| [`librechat-authentik.yaml`](librechat-authentik.yaml) | Manages Eddie’s LibreChat OpenID Connect application in Authentik. |
+
+## Shared VM setup
+
+| Playbook | What it does |
+| --- | --- |
+| [`vm.yaml`](vm.yaml) | Brings together guest provisioning, IPA enrollment, Docker and the applications selected by VM tags. |
+| [`create_vm.yaml`](create_vm.yaml) | Creates or converges a declared Proxmox VM, bootstraps the guest and verifies its SSH host identity. |
+| [`join_deepthot.yaml`](join_deepthot.yaml) | Enrolls declared clients or the IPA-tagged inventory group in Deepthot’s FreeIPA domain. |
+| [`install_docker.yaml`](install_docker.yaml) | Reconciles Docker and its access on Docker-tagged guests. |
+
+## AI Twiddles
+
+| Playbook | What it does |
+| --- | --- |
+| [`ai-twiddles/www/deploy.yaml`](ai-twiddles/www/deploy.yaml) | Deploys Deepthot’s static landing and history pages to nginx on DMZ and checks HTTPS and the apex redirect. |
+| [`ai-twiddles/logitech-m705-chatgpt-voice/playbook.yaml`](ai-twiddles/logitech-m705-chatgpt-voice/playbook.yaml) | Sets up the Logitech M705 shortcut for ChatGPT voice on a local desktop. |
+| [`ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml`](ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml) | Sets up the Logitech M705 shortcut for Gemini dictation on a local desktop. |
+
+When a playbook is added, moved, removed, or changes what it does, update this index in the same change.

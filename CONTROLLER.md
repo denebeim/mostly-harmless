@@ -4,6 +4,7 @@ Run from this checkout; `~/ansible/deepthot-configuration` is the working refere
 
 ## Operating contract
 
+- Update the root README playbook index in the same change whenever a tracked playbook is added, moved, removed, or changes purpose.
 - Record significant observations, changes, verification and pending work in tracked `WORKLOG.md`.
 - Append command stdout/stderr to untracked `chat.log`. Use `python3 scripts/log-session.py COMMAND ...`; it redacts secret-like values and private PEM blocks before writing/displaying output. Never print credentials or raw private configuration deliberately; Ansible secret tasks must use `no_log`.
 - Static IPs may be documented. Never commit `.envrc`, inventory secrets, ticket caches, private certificates/keys or the private Pi-hole TOML.
