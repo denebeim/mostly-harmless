@@ -7,7 +7,7 @@
 
 ## Current handoff for Eddie, Gemini, or Codex
 
-Updated 2026-11-18. Summary by OpenAI Codex. Copy this section into a new prompt.
+Updated 2026-11-24. Summary by OpenAI Codex. Copy this section into a new prompt.
 It describes the checkout and last recorded results. Before acting, verify the
 actual files, branch and pending changes, and check live state when relevant.
 Use the current request to determine scope and authorization.
@@ -51,10 +51,8 @@ Use the current request to determine scope and authorization.
   are also on the list. These ideas have no execution authorization here.
 - **Working rules.** Read `AGENTS.md`, `CONTROLLER.md` and `HANDOFF.md`.
   Commit work-log updates locally and often in a dedicated checkout of
-  `work-log`. The owner pushes that branch to GitHub regularly, especially
-  before handing off to another AI. Keep `work-log` separate from `main`.
-  Preserve existing edits. The owner reviews the concrete change and must
-  explicitly approve integration to `main`. Treat branch and log instructions
+  `work-log` and push scoped work-log checkpoints there. Keep it separate
+  from `main`. Preserve existing edits. Follow the acceptance workflow below. Treat branch and log instructions
   in older entries as historical. Run shell commands through
   `python3 /home/denebeim/projects/mostly-harmless/scripts/log-session.py COMMAND ...`.
   Keep the private local `chat.log` out of commits, pushes and shared prompts.
@@ -87,11 +85,14 @@ to evolve deliberately.
 
 ## Collaboration workflow
 
-- Commit `WORKLOG.md` locally at meaningful checkpoints on the dedicated
-  `work-log` branch. The owner pushes it regularly, especially for AI handoffs.
-  Keep that branch separate from `main`.
-- For changes intended for `main`, show the owner the concrete diff and obtain
-  explicit approval after review before integration.
+- Commit and push scoped `WORKLOG.md` checkpoints on the dedicated
+  `work-log` branch.
+- Develop in isolated twiddle directories and commit and push on the assistant's
+  pull branch. Address feedback and move deployable files into the regular
+  repository layout on that branch. Create an acceptance branch from current
+  main and target the PR there. Joy reviews the full diff, performs the first
+  merge and owns the acceptance branch afterward. Joy approves and performs
+  the second merge into main.
 - Put an `Author:` line under each new entry heading. Name the person who wrote the
   entry or the AI agent and its provider (for example, OpenAI Codex or Google Gemini).
   Credit each writer for their contribution to a jointly written entry. Human review
@@ -113,7 +114,7 @@ AI is a seeing stone: it helps the owner examine more, organize ideas and explor
 
 ### Reusable prompt: scoped personal experiment (Codex or Gemini)
 
-> Work on this personal experiment: <describe task>. Inspect current repository instructions, the actual remote default branch and existing changes first. Use your own isolated experimental branch and worktree when needed. Codex-owned experiments belong under ai-twiddles/codex/. Preserve Gemini's files, the existing ChatGPT and Gemini mouse setups, and shared logging code. Do not overwrite or relocate another assistant's work. Codex is authorized to work, commit and push its isolated experimental changes autonomously on its branch. Before anything reaches main or a future default branch, report the concrete work, discuss it with me, let me inspect it, and obtain my explicit approval for that reviewed change. Approval of this general workflow is not approval of future integrations. Leave the PR pending and do not enable auto-merge before my approval. Respect normal checks, required reviews and branch protection. This experimental authority does not extend to Gemini-owned files, shared infrastructure or publishing prose in my name. If you are Gemini, preserve the Codex area and follow the scope I give you. Stage exact paths only, run appropriate checks, and report what changed, validation, commit and merge status, and limitations. Stream command stdout/stderr through the established logger into the existing mostly-harmless/chat.log, protect secrets, and record significant developments in WORKLOG.md on the separate work-log branch.
+> Work on this personal experiment: <describe task>. Inspect current repository instructions, the actual remote default branch and existing changes first. Use your own isolated experimental branch and worktree when needed. Codex-owned experiments belong under ai-twiddles/codex/. Preserve Gemini's files, the existing ChatGPT and Gemini mouse setups, and shared logging code. Do not overwrite or relocate another assistant's work. Codex is authorized to work, commit and push its isolated experimental changes autonomously on its branch. Before anything reaches main or a future default branch, report the concrete work, discuss it with me, let me inspect it, and obtain my explicit approval for that reviewed change. Approval of this general workflow is not approval of future integrations. Target the PR at an acceptance branch from main. I review and execute both merges, and own the acceptance branch after the first one. Respect normal checks, required reviews and branch protection. This experimental authority does not extend to Gemini-owned files, shared infrastructure or publishing prose in my name. If you are Gemini, preserve the Codex area and follow the scope I give you. Stage exact paths only, run appropriate checks, and report what changed, validation, commit and merge status, and limitations. Stream command stdout/stderr through the established logger into the existing mostly-harmless/chat.log, protect secrets, and record significant developments in WORKLOG.md on the separate work-log branch.
 
 ### Reusable prompt: public work in my voice (Codex or Gemini)
 
@@ -121,7 +122,7 @@ AI is a seeing stone: it helps the owner examine more, organize ideas and explor
 
 ### Reusable prompt: independent work-log checkpoint (Codex or Gemini)
 
-> Update the existing WORKLOG.md on the separate work-log branch of denebeim/mostly-harmless. Use its own clean checkout, preserve prior entries and other work, and record meaningful results, failures, decisions and pending actions in a concise factual entry. Include only the work-log file in its commit. Do not merge work-log into main or move the work log onto main for convenience. Do not publish raw chat transcripts, credentials, raw chat.log or exact internal addresses. Commit updates locally and often. Leave the GitHub push to the owner, who pushes regularly, especially when handing off to another AI. If a protection or approval check blocks publication, stop that action, preserve the local result and report the reason; do not try another route around it.
+> Update the existing WORKLOG.md on the separate work-log branch of denebeim/mostly-harmless. Use its own clean checkout, preserve prior entries and other work, and record meaningful results, failures, decisions and pending actions in a concise factual entry. Include only the work-log file in its commit. Do not merge work-log into main or move the work log onto main for convenience. Do not publish raw chat transcripts, credentials, raw chat.log or exact internal addresses. Commit and push scoped updates at meaningful checkpoints so the work is available for handoffs. If a protection or approval check blocks publication, stop that action, preserve the local result and report the reason; do not try another route around it.
 
 ## Active priority: Eddie playbook recovery
 
@@ -862,7 +863,7 @@ remote branch/upstream verification is pending.
 
 ## 2026-11-16 — Codex experiment boundary and reusable workflow prompts
 
-Owner authorized a Codex-specific `ai-twiddles/codex/` directory, isolated experimental branches, and autonomous scoped commits/merges through normal repository protections. Work intended for publication in the owner's voice follows a separate collaborative process. Owner explicitly requested these reusable prompts be committed and pushed to GitHub on this independent `work-log` branch. This entry is an operating agreement, not a claim that every publication step below has already completed.
+Owner authorized a Codex-specific `ai-twiddles/codex/` directory, isolated experimental branches, and ~~autonomous scoped commits/merges through normal repository protections~~ (superseded by the owner acceptance workflow above). Work intended for publication in the owner's voice follows a separate collaborative process. Owner explicitly requested these reusable prompts be committed and pushed to GitHub on this independent `work-log` branch. This entry is an operating agreement, not a claim that every publication step below has already completed.
 
 ### November 16 verification and open items
 
@@ -963,8 +964,9 @@ existing entry. Theme imagery and execution remain pending.
 Author: OpenAI Codex
 
 Placed today's authorship rules, portable handoff and draft-preparation entries
-on the local work-log branch. Recorded frequent local commits by the agent and
-GitHub pushes by the owner, especially for AI handoffs. Preserved the explicit
+on the local work-log branch. Recorded ~~frequent local commits by the agent and~~
+~~GitHub pushes by the owner, especially for AI handoffs~~. The current workflow
+allows scoped work-log pushes by the agent. Preserved the explicit
 review and approval requirement for main integration.
 
 ## 2026-11-20 — ISC BIND9 and Kea DHCPv4/DDNS prototype on testservices
@@ -1130,6 +1132,81 @@ Joy withdrew the additional IPA record deletion request. The production
 playbook was briefly paused while inspecting the existing IPA record, then
 resumed without deleting any IPA objects.
 
+## 2026-11-24 — Prepare Eddie LibreChat for owner acceptance
+
+Author: OpenAI Codex
+
+Created acceptance/eddie-librechat from current main and retargeted PR #23.
+Pushed 8e730c0 to the PR branch. Moved LibreChat into the regular playbook
+and role layout and used the live Proxmox tag to reconcile the optional
+service. Confirmed Eddie uses a host-specific certificate. The reference
+configuration defines a wildcard certificate. A shared mount for it
+remains unverified. The role accepts configurable certificate and key paths.
+
+Ansible syntax checks, both rendered Compose configurations and 15 unit
+tests passed. A disposable local Compose project confirmed tag-off removed
+its containers and network, retained its volume and instance secret file,
+and converged on a second run. Full disposable Proxmox rebuild and
+interactive SSO acceptance remain pending. No deployment changes made to
+Eddie or Authentik. Joy performs both merges. Issue #36 is deferred.
+
+### Sourcery follow-up
+
+Author: OpenAI Codex
+
+Pushed 5e944b0 to PR #23. The tagged deployment now requires an explicit
+opt-in for the HTTP pilot, passes Authentik's advertised issuer to LibreChat,
+and supports the delegated Authentik account's sudo-only Docker access.
+Documented first-sign-in provisioning and a local HTTPS recovery account.
+The temporary per-VM renewal helper stays until the planned DMZ TLS cutover.
+Serial deployments and tag edits outside a run remain the operator workflow.
+
+Ansible syntax, 15 unit tests, and the tagged HTTP refusal check passed.
+The direct Authentik discovery response on Services advertised the expected
+issuer. The configured HTTPS address could not be reached from Eddie or
+Benjymouse during this check. Interactive SSO and recovery logins remain
+pending. Production was not changed.
+
+## 2026-11-25 — Close out Eddie LibreChat
+
+Author: OpenAI Codex
+
+Joy and Codex agreed that the Eddie LibreChat implementation and review work
+are done. PR #38 merged into the acceptance branch, then PR #39 brought those
+fixes into main at 5407f6e. Compared the LibreChat files on main with the
+reviewed diff and found no differences. The LAN DNS override on Services
+restored Authentik discovery over HTTPS from Eddie and its LibreChat
+container. Joy confirmed Authentik login in a regular and incognito browser.
+A post-merge Eddie playbook run, its no-op rerun, and interactive LibreChat
+SSO, local recovery login and Qwen reply on that revision are not recorded.
+No production playbook run is required just to close the code review.
+The LAN override needs to be carried forward when BIND9 takes the LAN listener.
+
+The next Eddie decision is whether to pursue Inkling 2 Mini. Existing issue
+#36 already tracks it. If Joy chooses to proceed, use that ticket to verify
+Linux runtime compatibility and usable inference, then update Eddie's
+opt-in profile and playbooks to persist the measured RAM and storage sizing.
+Keep Qwen as the default. Offer Inkling as a separate plain model option,
+like Plain Ollama, without applying Eddie's persona. No model or VM sizing
+changes were made for this closeout.
+
+## 2026-11-25 — Joy illustration reference
+
+- At Joy’s request, saved the supplied face reference as `assets/visual/joy-face-reference.png`; no library copy added.
+- Added `assets/visual/JOY-REFERENCE.md` with her requested likeness and proportion guidance for future illustrations.
+- Eddie blog illustration revision uses the supplied face reference; artwork remains subject to Joy’s review.
+
+- Joy requested a moderately lighter build for the illustration; generated and saved `assets/visual/joy-eddie-certified-v3.png` for review. This is an artwork adjustment, not a change to her factual reference guidance.
+
+- Generated `assets/visual/joy-eddie-certified-v4.png` using Joy in white in the latest wedding photograph as body reference and the existing portrait as face reference; awaits review.
+
+## 2026-11-25 — Joy on Her Best Day blog
+
+- Saved completed long and short versions under `assets/blog/joy-on-her-best-day-{long,short}.md`, preserving Joy’s edited opening, repo invitation, respective glossary footnotes, and Apr-2430-2020 stamp.
+- Created web JPEG `assets/visual/joy-eddie-certified-web.jpg`.
+- Saved short version as Blogger draft: https://www.blogger.com/blog/post/edit/3007209480093331029/3569007964084506702 . Verified saved text and original GitHub link in editor.
+- NOT published: browser file chooser repeatedly failed to open for image upload. Draft needs approved illustration uploaded, then preview and publish; publication already authorized by Joy.
+
 ## 2026-11-26 — Eddie capacity and optional Inkling 2 Mini (#36)
 
 Author: OpenAI Codex
@@ -1139,3 +1216,19 @@ Author: OpenAI Codex
 - Upgraded and verified live Ollama through the changed role. The enabled rerun and disabled role both reported zero changes. Applied the repository LibreChat template and its Compose checksum to the existing project. Exercised enable, repeat enable, disable and re-enable. The proxy returned HTTP 200 after each transition. Production is enabled, and Qwen remains the default.
 - Verified Qwen replied to a controlled prompt and Inkling returned 56 through the OpenAI-compatible endpoint from inside the LibreChat container. Ollama reported 100% CPU and 4096 context for Inkling. The final smoke request took about 47 seconds including cold load, with decoding at 5.34 tokens per second. There was 19 GiB of free guest root space before test cleanup.
 - The local code branch is codex/eddie-inkling-36, ending at a255117. All 15 repository unit tests and the Eddie playbook syntax check passed. A full production provisioning run and browser sign-in were outside this verification. The previous Ollama binary, libraries and unit were staged in /var/tmp/eddie-ollama-rollback-36.RmDiTb.
+
+## 2026-11-26 — Joy's best-ever illustration reference
+
+- Saved Joy's supplied photo unchanged as `assets/visual/JoyAtTheBestShesEverBeen.png` and recorded her full-body, face, and current-bust guidance in `assets/visual/JOY-REFERENCE.md`.
+
+## 2026-11-27 — Coventry illustration
+
+Generated assets/visual/joy-coventry-v1.png using the built-in image generator and Joy’s supplied welcome, body, and face references. Prompt: Joy facing the viewer with her hand on the hood of a large expedition ATV, tarp-covered belongings, smirking Deep Thought atop the cab, road leading toward Coventry’s gateway; detailed illustrated style. First concept delivered for review; no existing image replaced.
+
+Coventry v2: per Joy, pointed ATV toward gateway with party still outside, added haughty confidence and knowing computer smirk, and Woody the Catalina macaw. Built-in image generator; corrected extra-hand artifact before delivering assets/visual/joy-coventry-v2.png. Earlier version retained.
+
+## 2026-11-28 — Services follow-ups
+
+- TODO: Replace Pi-hole DNS filtering and retire Pi-hole promptly. Evaluate a replacement for blocking unwanted DNS domains, then verify LAN resolution, FreeIPA discovery, and filtering through the replacement before retiring the current DNS front end.
+- Moved the printer MAC reservation from 192.168.42.6 to 192.168.42.11 in live Kea and the local host inventory. Validated Kea configuration before restart and verified the new BIND A and PTR records, removal of the old PTR, and the new A answer through Pi-hole. The printer still answered at .6 on the first post-change check. DHCP renewal and printing at .11 are pending. Kea backup: /etc/kea/kea-dhcp4.conf.pre-printer-20261128-173400.
+- At 5:44 p.m. Arizona time, confirmed the printer renewed on its own at 192.168.42.11. Its web page returned HTTP 200, Kea showed the lease for the expected MAC, and .6 no longer answered HTTP. No restart was issued. Printing remains untested.
