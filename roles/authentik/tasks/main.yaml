@@ -205,7 +205,7 @@
     project_name: authentik
     files: [compose.managed.yaml]
     state: present
-    remove_orphans: false
+    remove_orphans: true
     wait: true
     wait_timeout: 180
   no_log: true
