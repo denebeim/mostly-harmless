@@ -1,0 +1,66 @@
+{% set app_env = {
+    'AUTHENTIK_SECRET_KEY': (authentik_secret_key | replace('$', '$$')),
+    'AUTHENTIK_POSTGRESQL__HOST': 'postgresql',
+    'AUTHENTIK_POSTGRESQL__NAME': authentik_db_name,
+    'AUTHENTIK_POSTGRESQL__USER': authentik_db_user,
+    'AUTHENTIK_POSTGRESQL__PASSWORD': (authentik_db_password | replace('$', '$$')),
+    'AUTHENTIK_REDIS__HOST': 'redis'
+} %}
+services:
+  postgresql:
+    image: {{ authentik_postgres_image }}
+    restart: unless-stopped
+    environment: {{ {'POSTGRES_DB': authentik_db_name, 'POSTGRES_USER': authentik_db_user, 'POSTGRES_PASSWORD': (authentik_db_password | replace('$', '$$'))} | to_json }}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -d $$POSTGRES_DB -U $$POSTGRES_USER"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - database:/var/lib/postgresql/data
+  redis:
+    image: {{ authentik_redis_image }}
+    restart: unless-stopped
+    command: [redis-server, --save, "60", "1", --loglevel, warning]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - redis:/data
+  server:
+    image: {{ authentik_image }}
+    restart: unless-stopped
+    command: server
+    environment: {{ app_env | to_json }}
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "{{ authentik_http_port }}:9000"
+      - "{{ authentik_https_port }}:9443"
+    volumes:
+      - {{ (authentik_data_dir ~ '/media:/media') | to_json }}
+      - {{ (authentik_data_dir ~ '/custom-templates:/templates') | to_json }}
+{% if authentik_worker_enabled | bool %}
+  worker:
+    image: {{ authentik_image }}
+    restart: unless-stopped
+    command: worker
+    environment: {{ app_env | to_json }}
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - {{ (authentik_data_dir ~ '/media:/media') | to_json }}
+      - {{ (authentik_data_dir ~ '/custom-templates:/templates') | to_json }}
+      - {{ (authentik_data_dir ~ '/certs:/certs') | to_json }}
+{% endif %}
+volumes:
+  database:
+  redis:

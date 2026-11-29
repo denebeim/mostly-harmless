@@ -1,0 +1,9 @@
+---
+- name: Configure the Authentik identity service
+  hosts: "{{ authentik_host_group | default('services') }}"
+  become: true
+  gather_facts: false
+  roles:
+    - role: authentik
+      when: authentik_manage | bool
+      tags: [authentik]
