@@ -28,6 +28,26 @@
       - authentik_existing_project.stdout_lines | difference([authentik_project_dir]) | length == 0
     fail_msg: Set authentik_project_dir to the existing project directory before adoption.
 
+- name: Discover retained data volumes before treating the project as new
+  ansible.builtin.command:
+    argv:
+      - docker
+      - volume
+      - ls
+      - --quiet
+  register: authentik_docker_volumes
+  changed_when: false
+  check_mode: false
+  when: not authentik_existing_project.stdout_lines
+
+- name: Keep retained Authentik volumes out of the fresh-install path
+  ansible.builtin.assert:
+    that:
+      - "'authentik_database' not in authentik_docker_volumes.stdout_lines"
+      - "'authentik_redis' not in authentik_docker_volumes.stdout_lines"
+    fail_msg: Restore the existing Compose services with their original configuration before adoption.
+  when: not authentik_existing_project.stdout_lines
+
 - name: Require a strong signing key for a new Authentik project
   ansible.builtin.assert:
     that: authentik_secret_key | length >= 32
@@ -60,6 +80,28 @@
       loop_control:
         label: "{{ item.item }}"
 
+    - name: Inspect the existing PostgreSQL image and data mount
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - !unsafe '{{println .Config.Image}}{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}'
+          - "{{ authentik_live.results[1].stdout }}"
+      register: authentik_live_postgres
+      changed_when: false
+      check_mode: false
+
+    - name: Preserve the running PostgreSQL image and volume during adoption
+      ansible.builtin.assert:
+        that:
+          - authentik_live_postgres.stdout_lines | length == 2
+          - >-
+            (authentik_live_postgres.stdout_lines[0] | regex_replace('^docker.io/library/', ''))
+            == (authentik_postgres_image | regex_replace('^docker.io/library/', ''))
+          - authentik_live_postgres.stdout_lines[1] == 'authentik_database'
+        fail_msg: Preserve the current PostgreSQL image and named volume or migrate them separately.
+
     - name: Check the existing Authentik signing key without displaying it
       ansible.builtin.command:
         argv:
@@ -89,14 +131,22 @@
           - python3
           - -c
           - |
+            import os
             import sys
 
             import psycopg
 
+            dbname, user = sys.argv[1:3]
+            if (dbname, user) != (
+                os.environ.get("AUTHENTIK_POSTGRESQL__NAME"),
+                os.environ.get("AUTHENTIK_POSTGRESQL__USER"),
+            ):
+                sys.exit("Use the database identity of the running Authentik server.")
+
             with psycopg.connect(
                 host="postgresql",
-                dbname=sys.argv[1],
-                user=sys.argv[2],
+                dbname=dbname,
+                user=user,
                 password=sys.stdin.read(),
                 connect_timeout=5,
             ) as connection:
