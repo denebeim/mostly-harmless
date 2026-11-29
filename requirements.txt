@@ -5,3 +5,4 @@ proxmoxer
 netaddr
 kubernetes
 dnspython
+google-genai

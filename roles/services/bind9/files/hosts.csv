@@ -4,7 +4,7 @@ services,192.168.42.2,,true,system
 heartogold,192.168.42.3,ac:1f:6b:48:87:02,true,system
 ipa,192.168.42.4,bc:24:11:68:0b:27,true,system
 pve,192.168.42.5,ec:8e:b5:d7:81:13,true,system
-printer,192.168.42.6,00:80:87:b2:1a:af,false,system
+printer,192.168.42.11,00:80:87:b2:1a:af,false,system
 h2gt2g,192.168.42.7,00:11:32:8f:27:07,true,system
 auth,192.168.42.8,bc:24:11:b7:97:5e,false,system
 dmz,192.168.42.15,bc:24:11:f5:bd:16,false,system
