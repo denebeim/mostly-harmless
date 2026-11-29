@@ -1232,3 +1232,9 @@ Coventry v2: per Joy, pointed ATV toward gateway with party still outside, added
 - TODO: Replace Pi-hole DNS filtering and retire Pi-hole promptly. Evaluate a replacement for blocking unwanted DNS domains, then verify LAN resolution, FreeIPA discovery, and filtering through the replacement before retiring the current DNS front end.
 - Moved the printer MAC reservation from 192.168.42.6 to 192.168.42.11 in live Kea and the local host inventory. Validated Kea configuration before restart and verified the new BIND A and PTR records, removal of the old PTR, and the new A answer through Pi-hole. The printer still answered at .6 on the first post-change check. DHCP renewal and printing at .11 are pending. Kea backup: /etc/kea/kea-dhcp4.conf.pre-printer-20261128-173400.
 - At 5:44 p.m. Arizona time, confirmed the printer renewed on its own at 192.168.42.11. Its web page returned HTTP 200, Kea showed the lease for the expected MAC, and .6 no longer answered HTTP. No restart was issued. Printing remains untested.
+
+### Authentik ownership and landing-page draft
+
+Services imports an opt-in Authentik role. The first adoption validates the effective running signing key and database login before creating a managed Compose file. The existing named data volumes and working directory are preserved. Syntax, Compose rendering with synthetic credentials and read-only adoption checks passed. No application configuration was applied.
+
+Added a buildless Deepthot landing-page draft for nginx. Replacing the existing apex redirect remains an acceptance decision.
