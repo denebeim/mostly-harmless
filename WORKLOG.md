@@ -1035,3 +1035,5 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 - Moved the landing-page source to `ai-slop/www` for future playbook delivery. Full-size PNGs moved to Joy's Pictures directory, with links retained for the old previews. The repository contains the six reduced WebP files served by the site.
 - Deployed the left sidebar with the styled room dropdown and compact ship's calendar. Checked all six selections, a Drive transition, both calendar modes, and sidebar placement on the live site.
 - Updated the future-project entry for local and SAN homes, explicit placement paths, and Downloads.
+
+- Corrected the ship-controls layout regression that let theme artwork expand past the window. Verified all six themes with the dropdown open and closed at eleven viewport widths from 320 to 1600 CSS pixels on the live site.
