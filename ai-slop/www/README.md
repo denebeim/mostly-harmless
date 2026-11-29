@@ -1,6 +1,6 @@
 # Deepthot landing page
 
-Open `index.html` for the local preview. The site has no build step. Real Time uses the same April 1, 2020 epoch as Blogger. The calendar preference is stored per hostname.
+Open `index.html` for the local preview. The site has no build step. Real Time uses the same April 1, 2020 epoch as Blogger. The calendar preference is stored per hostname. Full-size artwork lives in Joy’s `~/Pictures/Deepthot`. The `images/` directory holds the reduced WebP files served by the site.
 
 Run these commands from this directory on the controller to install the site on the DMZ Traefik host. Traefik's existing TLS certificate must cover `www.deepthot.org`.
 

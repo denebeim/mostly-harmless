@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-theme="club">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Welcome aboard Deepthot, Joy’s little corner of the internet.">
+<title>Deepthot</title>
+<link rel="stylesheet" href="landing.css">
+<script src="landing.js" defer></script>
+</head>
+<body>
+<main id="landing">
+  <header class="masthead">
+    <h1>Deepthot</h1>
+  </header>
+  <div class="landing-layout">
+    <aside class="ship-controls" id="ship-controls" hidden aria-label="Ship controls">
+      <section class="controls" aria-labelledby="room-label">
+        <h2 id="room-label">Room</h2>
+        <details id="theme-picker">
+          <summary id="room-name">Gentlemen’s Club</summary>
+          <div id="theme-options" role="group" aria-label="Choose a room"></div>
+        </details>
+        <button type="button" id="drive">Engage Infinite Improbability Drive</button>
+      </section>
+      <section id="calendar" class="calendar" hidden aria-label="Calendar">
+        <fieldset>
+          <legend>Ship’s calendar</legend>
+          <label><input type="radio" name="calendar" value="april" checked><span class="card"><span class="calendar-art april" aria-hidden="true">APR <b>∞</b></span>Real Time</span></label>
+          <label><input type="radio" name="calendar" value="ordinary"><span class="card"><span class="calendar-art ordinary" aria-hidden="true">JAN · MAR<br><b>▦</b></span>The Beforetimes</span></label>
+        </fieldset>
+        <p><time id="ship-date" aria-live="polite"></time></p>
+      </section>
+    </aside>
+    <div class="landing-content">
+      <section class="welcome" aria-labelledby="welcome-title">
+        <div class="intro">
+          <h2 id="welcome-title">Welcome aboard</h2>
+          <div id="welcome-copy">
+            <p>Do come in. Draw up a chair in our little corner of the internet. Joy and Deepthot would be delighted to pour you “something almost, but not completely unlike tea”.</p>
+            <p>There’s a magic mirror here, too. Take your time at the glass and you might catch a glimpse of Joy on her best day.</p>
+          </div>
+          <p id="history-link" hidden><a href="history.html">How we got here (oh boy, this could take a while)</a></p>
+        </div>
+        <div class="scene">
+          <img id="room" src="images/01-gentlemens-club.webp" alt="Joy and Deepthot in a wood-paneled club" width="1440" height="960">
+          <pre id="terminal-art" hidden role="img" aria-label="ASCII art of Deepthot and a steaming mug">
+       ____________________________
+      /___________________________/|
+     |  .----------------------. | |
+     |  |      D E E P T H O T | | |
+     |  |                      | | |
+     |  |  &gt; 42_               | | |
+     |  '----------------------' | /
+     '---------------------------'/
+             |_________|          )  (
+         ____/_________\____     (  )
+        /__________________/     .----.
+                                  | TEA|_)
+                                  '----'
+          </pre>
+        </div>
+      </section>
+      <nav class="choices" aria-label="Explore Deepthot">
+        <a href="https://deepthotstuff.blogspot.com/"><h2>DeepThot Stuff</h2><p>Joy’s stories and experiments.</p></a>
+        <a href="https://mastodon.deepthot.org/"><h2>Mastodon</h2><p>Visit Deepthot’s corner of the fediverse.</p></a>
+        <a href="https://github.com/denebeim/mostly-harmless"><h2>Mostly Harmless</h2><p>See how Deepthot is built and maintained.</p></a>
+      </nav>
+      <footer><img src="images/scroll.webp" alt="Seize the Means of Computation" loading="lazy"></footer>
+    </div>
+  </div>
+</main>
+</body>
+</html>

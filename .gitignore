@@ -291,3 +291,8 @@ __marimo__/
 !/librechat.yaml
 !/librechat-authentik.yaml
 !/roles/librechat/
+
+# Public Deepthot website source and web-sized assets.
+!/ai-slop/
+/ai-slop/*
+!/ai-slop/www/

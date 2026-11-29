@@ -1031,3 +1031,7 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 - Used the approved room artwork and sideways cloth scroll, selectable ASCII for Terminal Void, and CSS calendar illustrations. The certification ribbon remains open. The original long-form history was unavailable in the retrieved handoff and remains pending.
 
 - Recovered Joy's original long welcome from the shared chat, added it as `history.html`, and linked it from the sixth theme. Researched Heart of Gold and historical services in the Mostly Harmless work log, the legacy checkout, and Joy's Blogger posts. Service history reflects documented deployments and plans. No runtime inventory was queried for the article.
+
+- Moved the landing-page source to `ai-slop/www` for future playbook delivery. Full-size PNGs moved to Joy's Pictures directory, with links retained for the old previews. The repository contains the six reduced WebP files served by the site.
+- Deployed the left sidebar with the styled room dropdown and compact ship's calendar. Checked all six selections, a Drive transition, both calendar modes, and sidebar placement on the live site.
+- Updated the future-project entry for local and SAN homes, explicit placement paths, and Downloads.

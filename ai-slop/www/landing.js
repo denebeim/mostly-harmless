@@ -39,26 +39,31 @@ const themes = [
   },
 ];
 
-const slider = document.querySelector('#theme');
+const picker = document.querySelector('#theme-picker');
+let currentTheme = 0;
 const roomName = document.querySelector('#room-name');
 const heading = document.querySelector('#welcome-title');
 const copy = document.querySelector('#welcome-copy');
 const room = document.querySelector('#room');
 const terminalArt = document.querySelector('#terminal-art');
 const clubCopy = Array.from(copy.children, paragraph => paragraph.textContent);
-const stops = themes.map((theme, index) => {
+const options = themes.map((theme, index) => {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = theme.name;
-  button.addEventListener('click', () => setTheme(index));
+  button.dataset.theme = theme.id;
+  button.addEventListener('click', () => {
+    setTheme(index);
+    picker.open = false;
+    roomName.focus();
+  });
   return button;
 });
 
 function setTheme(index) {
   const theme = themes[index];
   document.documentElement.dataset.theme = theme.id;
-  slider.value = index;
-  slider.setAttribute('aria-valuetext', theme.name);
+  currentTheme = index;
   roomName.textContent = theme.name;
   heading.textContent = theme.title;
   document.querySelector('#history-link').hidden = theme.id !== 'joy';
@@ -73,18 +78,25 @@ function setTheme(index) {
     room.src = 'images/' + theme.image + '.webp';
     room.alt = theme.alt;
   }
-  stops.forEach((button, stop) => button.setAttribute('aria-pressed', stop === index));
+  options.forEach((button, option) => button.setAttribute('aria-pressed', option === index));
 }
 
-document.querySelector('#stops').append(...stops);
-slider.addEventListener('input', () => setTheme(slider.valueAsNumber));
+document.querySelector('#theme-options').append(...options);
+picker.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && picker.open) {
+    picker.open = false;
+    roomName.focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (!picker.contains(event.target)) picker.open = false;
+});
 document.querySelector('#drive').addEventListener('click', () => {
-  const current = slider.valueAsNumber;
   const offset = 1 + Math.floor(Math.random() * (themes.length - 1));
-  setTheme((current + offset) % themes.length);
+  setTheme((currentTheme + offset) % themes.length);
 });
 setTheme(0);
-document.querySelector('#theme-controls').hidden = false;
+document.querySelector('#ship-controls').hidden = false;
 
 const calendar = document.querySelector('#calendar');
 const shipDate = document.querySelector('#ship-date');
