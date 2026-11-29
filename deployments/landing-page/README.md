@@ -8,7 +8,7 @@ Run these commands from this directory on the controller to install the site on 
 target=ansible@dmz.local.deepthot.org
 root=/home/ansible/deployments/deepthot-www
 ssh "$target" "mkdir -p '$root/site'"
-rsync -a index.html landing.css landing.js images "$target:$root/site/"
+rsync -a index.html history.html landing.css landing.js images "$target:$root/site/"
 rsync -a compose.yaml "$target:$root/compose.yaml"
 ssh "$target" "cd '$root' && sudo -n docker compose run --rm --no-deps www nginx -t && sudo -n docker compose up -d"
 curl -fsS https://www.deepthot.org/ >/dev/null

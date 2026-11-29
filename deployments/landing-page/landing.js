@@ -61,6 +61,7 @@ function setTheme(index) {
   slider.setAttribute('aria-valuetext', theme.name);
   roomName.textContent = theme.name;
   heading.textContent = theme.title;
+  document.querySelector('#history-link').hidden = theme.id !== 'joy';
   copy.replaceChildren(...(theme.copy || clubCopy).map(text => {
     const paragraph = document.createElement('p');
     paragraph.textContent = text;

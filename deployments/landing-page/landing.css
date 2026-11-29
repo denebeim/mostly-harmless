@@ -78,3 +78,12 @@ footer img { display:block; width:min(92%,36rem); height:auto; margin:2rem auto 
   .welcome,.choices { grid-template-columns:1fr; }
   .stops { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+
+#history-link a, .history a { color:var(--accent); }
+.history { max-width:46rem; }
+.history article { padding:clamp(1.25rem,4vw,3rem); background:var(--panel); border:1px solid var(--edge); border-radius:var(--radius); }
+.history h1 { color:#263f40; font-size:clamp(2rem,6vw,3.6rem); }
+.history h2 { color:#263f40; font-size:1.65rem; margin-top:1.6rem; }
+.history p { margin-top:1rem; }
+.history li + li { margin-top:.55rem; }
+.history nav { margin-bottom:1rem; }
