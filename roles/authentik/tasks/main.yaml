@@ -4,7 +4,7 @@
     that:
       - authentik_image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
       - authentik_db_password | length > 0
-      - authentik_secret_key | length >= 32
+      - authentik_secret_key | length > 0
     fail_msg: Supply a pinned Authentik image and existing Authentik credentials for adoption or private credentials for a fresh installation.
   no_log: true
 
@@ -27,6 +27,13 @@
     that:
       - authentik_existing_project.stdout_lines | difference([authentik_project_dir]) | length == 0
     fail_msg: Set authentik_project_dir to the existing project directory before adoption.
+
+- name: Require a strong signing key for a new Authentik project
+  ansible.builtin.assert:
+    that: authentik_secret_key | length >= 32
+    fail_msg: Generate a long random Authentik signing key for new deployments.
+  no_log: true
+  when: not authentik_existing_project.stdout_lines
 
 - name: Validate adoption against the running Authentik services
   when: authentik_existing_project.stdout_lines | length > 0
