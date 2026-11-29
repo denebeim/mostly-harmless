@@ -1,0 +1,70 @@
+---
+- name: Deploy Deepthot's static website
+  hosts: dmz.local.deepthot.org
+  gather_facts: false
+  vars:
+    deepthot_www_root: /home/ansible/deployments/deepthot-www
+
+  tasks:
+    - name: Create the static site directories
+      ansible.builtin.file:
+        path: "{{ deepthot_www_root }}/{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - site
+        - site/images
+
+    - name: Copy the public pages and their styles and scripts
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/{{ item }}"
+        dest: "{{ deepthot_www_root }}/site/{{ item }}"
+        mode: '0644'
+      loop:
+        - index.html
+        - history.html
+        - landing.css
+        - landing.js
+
+    - name: Copy the web-sized illustrations
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ deepthot_www_root }}/site/images/{{ item | basename }}"
+        mode: '0644'
+      loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/images/*.webp') | sort }}"
+
+    - name: Copy the Compose project outside the public document root
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/compose.yaml"
+        dest: "{{ deepthot_www_root }}/compose.yaml"
+        mode: '0644'
+
+    - name: Reconcile nginx on the existing Traefik network
+      become: true
+      community.docker.docker_compose_v2:
+        project_src: "{{ deepthot_www_root }}"
+        state: present
+        wait: true
+
+    - name: Check the public pages over HTTPS
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: "https://www.deepthot.org/{{ item }}"
+      register: deepthot_www_response
+      until: deepthot_www_response.status == 200
+      retries: 5
+      delay: 2
+      loop:
+        - ''
+        - history.html
+      when: not ansible_check_mode
+
+    - name: Verify the apex still redirects to Mastodon
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: https://deepthot.org/
+        follow_redirects: none
+        status_code: 301
+      register: deepthot_apex
+      failed_when: deepthot_apex.status != 301 or deepthot_apex.location != 'https://mastodon.deepthot.org/'
+      when: not ansible_check_mode
