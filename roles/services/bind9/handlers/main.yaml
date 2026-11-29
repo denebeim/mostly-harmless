@@ -4,5 +4,5 @@
     name: bind9
     state: reloaded
   when: >-
-    bind9_cutover_pihole | bool
+    bind9_activate | bool
     or (ansible_facts.services.get('named.service', {}).get('state') == 'running')

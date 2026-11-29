@@ -22,6 +22,10 @@ Bring the existing FreeNAS, Plex and Arr configurations under manageable, backed
 
 Document existing Traefik 3 and HTTPS, the external Cloudflare zone, and local DNS/DHCP. Assess where BIND belongs after checking the current Pi-hole setup. Keep Kubernetes as a later project.
 
+### Evaluate ISC Stork
+
+Try Stork for Kea lease and pool visibility and read-only BIND9 zone inspection. Before enabling Kea edits, decide how reservations and subnet changes made in the GUI would be preserved when Ansible next runs. See [ISC Stork](https://www.isc.org/stork/).
+
 ## Windows and network homes
 
 Work out how Windows machines should use network homes and decide how much machine management belongs in the same project.

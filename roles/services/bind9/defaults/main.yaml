@@ -6,3 +6,7 @@ bind9_dns_port: 53
 bind9_dns_loopback_only: false
 bind9_cutover_pihole: false
 bind9_import_ipa_discovery: true
+bind9_activate: "{{ bind9_cutover_pihole }}"
+bind9_iot_domain_name: iot.deepthot.org
+bind9_listen_ipv4: "{{ '127.0.0.1' if bind9_dns_loopback_only | bool else 'any' }}"
+bind9_listen_ipv6: "{{ 'none' if bind9_dns_loopback_only | bool else 'any' }}"

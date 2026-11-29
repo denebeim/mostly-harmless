@@ -6,6 +6,7 @@
       - kea-dhcp-ddns-server
     state: present
     update_cache: true
+    policy_rc_d: 101
 
 - name: Deploy Kea DHCPv4 configuration with MAC classification
   ansible.builtin.template:
@@ -40,4 +41,4 @@
   loop:
     - kea-dhcp4-server
     - kea-dhcp-ddns-server
-  when: kea_cutover_pihole | bool
+  when: kea_activate | bool

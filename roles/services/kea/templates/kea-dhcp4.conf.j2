@@ -66,12 +66,13 @@
             "client-class": "iot_devices"
           }
         ],
+        "ddns-qualifying-suffix": "{{ kea_iot_domain_name }}",
         "option-data": [
           { "name": "routers", "data": "{{ kea_iot_router }}" },
           { "name": "domain-name-servers", "data": "{{ kea_dns_server }}" },
           { "name": "ntp-servers", "data": "{{ kea_ntp_server }}" },
-          { "name": "domain-name", "data": "{{ kea_domain_name }}" },
-          { "name": "domain-search", "data": "{{ kea_domain_name }}" }
+          { "name": "domain-name", "data": "{{ kea_iot_domain_name }}" },
+          { "name": "domain-search", "data": "{{ kea_iot_domain_name }}" }
         ],
         "reservations": [
 {% for h in isc_hosts_list | selectattr('mac', 'truthy') | selectattr('ip', 'match', '^' ~ (kea_iot_prefix | regex_escape)) | list %}

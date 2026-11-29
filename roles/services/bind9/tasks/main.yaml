@@ -20,6 +20,7 @@
       - dnsutils
     state: present
     update_cache: true
+    policy_rc_d: 101
 
 - name: Manage low-level system hosts block in /etc/hosts
   ansible.builtin.blockinfile:
@@ -39,10 +40,10 @@
   loop:
     - directive: listen-on
       port: " port {{ bind9_dns_port | int }}"
-      address: "{{ '127.0.0.1' if bind9_dns_loopback_only | bool else 'any' }}"
+      address: "{{ bind9_listen_ipv4 }}"
     - directive: listen-on-v6
-      port: "{{ '' if bind9_dns_loopback_only | bool else ' port ' ~ (bind9_dns_port | int | string) }}"
-      address: "{{ 'none' if bind9_dns_loopback_only | bool else 'any' }}"
+      port: "{{ '' if bind9_listen_ipv6 == 'none' else ' port ' ~ (bind9_dns_port | int | string) }}"
+      address: "{{ bind9_listen_ipv6 }}"
   notify: Reload bind9
 
 - name: Deploy BIND9 named.conf.local
@@ -63,13 +64,14 @@
     mode: "0644"
     force: false
   loop:
+    - { src: db.iot.deepthot.org.j2, dest: /var/lib/bind/db.iot.deepthot.org }
     - { src: db.local.deepthot.org.j2, dest: /var/lib/bind/db.local.deepthot.org }
     - { src: db.192.168.42.j2, dest: /var/lib/bind/db.192.168.42 }
     - { src: db.192.168.43.j2, dest: /var/lib/bind/db.192.168.43 }
   notify: Reload bind9
 
 - name: Validate BIND9 configuration
-  ansible.builtin.command: named-checkconf
+  ansible.builtin.command: named-checkconf -z
   changed_when: false
 
 - name: Gather service facts before BIND9 activation
@@ -90,26 +92,26 @@
     name: bind9
     enabled: true
     state: started
-  when: bind9_cutover_pihole | bool
+  when: bind9_activate | bool
 
 - name: Apply BIND9 listener changes before updating DNS records
   ansible.builtin.meta: flush_handlers
   when: >-
-    bind9_cutover_pihole | bool
+    bind9_activate | bool
     or (ansible_facts.services.get('named.service', {}).get('state') == 'running')
 
 - name: Check for previously managed hosts state file
   ansible.builtin.stat:
     path: /var/lib/bind/managed-hosts.csv
   register: bind9_prev_hosts_stat
-  when: bind9_cutover_pihole | bool
+  when: bind9_activate | bool
 
 - name: Read previously managed hosts from state file
   ansible.builtin.slurp:
     src: /var/lib/bind/managed-hosts.csv
   register: bind9_prev_hosts_slurp
   when:
-    - bind9_cutover_pihole | bool
+    - bind9_activate | bool
     - bind9_prev_hosts_stat.stat.exists
 
 - name: Remove obsolete static A records no longer in hosts.csv
@@ -132,7 +134,7 @@
       | list
     }}
   when:
-    - bind9_cutover_pihole | bool
+    - bind9_activate | bool
     - bind9_prev_hosts_stat.stat.exists
   no_log: true
   changed_when: false
@@ -157,7 +159,7 @@
       | list
     }}
   when:
-    - bind9_cutover_pihole | bool
+    - bind9_activate | bool
     - bind9_prev_hosts_stat.stat.exists
   no_log: true
   changed_when: false
@@ -176,7 +178,7 @@
     send
     EOF
   loop: "{{ isc_hosts_list }}"
-  when: bind9_cutover_pihole | bool
+  when: bind9_activate | bool
   no_log: true
   changed_when: false
 
@@ -256,4 +258,4 @@
     owner: bind
     group: bind
     mode: "0644"
-  when: bind9_cutover_pihole | bool
+  when: bind9_activate | bool

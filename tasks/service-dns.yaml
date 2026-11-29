@@ -1,0 +1,78 @@
+---
+- name: Reconcile private DNS with BIND
+  when: service_dns_lan | length > 0
+  block:
+    - name: Allocate temporary path for the BIND reconciler
+      ansible.builtin.tempfile:
+        state: file
+      register: service_dns_bind_script
+      check_mode: false
+      changed_when: false
+
+    - name: Stage the BIND reconciler
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/scripts/bind-service-dns.py"
+        dest: "{{ service_dns_bind_script.path }}"
+        mode: "0600"
+      check_mode: false
+      changed_when: false
+
+    - name: Check or update private service records
+      ansible.builtin.command:
+        cmd: >-
+          python3 {{ service_dns_bind_script.path | quote }}
+          --port {{ bind9_dns_port | int }}
+          --zone {{ bind9_domain_name | quote }}
+          --zone {{ bind9_iot_domain_name | quote }}
+          {{ '--apply' if not ansible_check_mode else '' }}
+        stdin: "{{ service_dns_lan | to_json }}"
+      environment:
+        SERVICE_DNS_BIND_KEY: "{{ bind9_ddns_key_name }}"
+        SERVICE_DNS_BIND_SECRET: "{{ bind9_ddns_key_secret if not ansible_check_mode else '' }}"
+      register: service_dns_bind_result
+      check_mode: false
+      no_log: true
+      failed_when: false
+      changed_when: false
+
+    - name: Report private DNS result
+      ansible.builtin.debug:
+        msg: "{{ service_dns_bind_result.stdout_lines + service_dns_bind_result.stderr_lines }}"
+      failed_when: service_dns_bind_result.rc != 0
+      changed_when: not ansible_check_mode and service_dns_bind_result.stdout | length > 0
+
+  always:
+    - name: Remove the staged BIND reconciler
+      ansible.builtin.file:
+        path: "{{ service_dns_bind_script.path }}"
+        state: absent
+      when: service_dns_bind_script.path is defined
+      check_mode: false
+      changed_when: false
+
+- name: Reconcile public DNS with Cloudflare
+  when: service_dns_public | length > 0
+  run_once: true
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Check or update public service records
+      ansible.builtin.command:
+        argv: >-
+          {{ [ansible_playbook_python, playbook_dir ~ '/scripts/cloudflare-service-dns.py']
+             + ([] if ansible_check_mode else ['--apply']) }}
+        stdin: "{{ service_dns_public | to_json }}"
+      environment:
+        SERVICE_DNS_CLOUDFLARE_TOKEN: "{{ lookup('env', 'SERVICE_DNS_CLOUDFLARE_TOKEN') }}"
+        SERVICE_DNS_CLOUDFLARE_ZONE_ID: "{{ lookup('env', 'SERVICE_DNS_CLOUDFLARE_ZONE_ID') }}"
+      register: service_dns_cloudflare_result
+      check_mode: false
+      no_log: true
+      failed_when: false
+      changed_when: false
+
+    - name: Report public DNS result
+      ansible.builtin.debug:
+        msg: "{{ service_dns_cloudflare_result.stdout_lines + service_dns_cloudflare_result.stderr_lines }}"
+      failed_when: service_dns_cloudflare_result.rc != 0
+      changed_when: not ansible_check_mode and service_dns_cloudflare_result.stdout | length > 0

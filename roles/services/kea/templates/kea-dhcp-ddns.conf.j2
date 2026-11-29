@@ -18,6 +18,15 @@
             { "ip-address": "127.0.0.1", "port": {{ kea_ddns_dns_port | int }} }
           ]
         }
+{% if kea_iot_domain_name != kea_domain_name %}
+        ,{
+          "name": "{{ kea_iot_domain_name }}.",
+          "key-name": "{{ kea_ddns_key_name }}",
+          "dns-servers": [
+            { "ip-address": "127.0.0.1", "port": {{ kea_ddns_dns_port | int }} }
+          ]
+        }
+{% endif %}
       ]
     },
     "reverse-ddns": {

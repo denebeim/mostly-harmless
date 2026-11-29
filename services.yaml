@@ -15,8 +15,17 @@
   hosts: services
   become: true
   gather_facts: true
+  vars_files:
+    - inventory/service-dns.yaml
   vars:
-    services_bind_dns_port: 5353
+    service_dns_lan: "{{ service_dns | dict2items | subelements('value.lan', skip_missing=true) | map('last') | list }}"
+    service_dns_public: "{{ service_dns | dict2items | subelements('value.public', skip_missing=true) | map('last') | list }}"
+    services_bind_dns_port: "{{ 5353 if services_pihole_enabled else 53 }}"
+    bind9_activate: true
+    kea_activate: true
+    kea_iot_domain_name: "{{ bind9_iot_domain_name }}"
+    bind9_listen_ipv4: "{{ '127.0.0.1' if bind9_dns_loopback_only | bool else '127.0.0.1; ' ~ services_dns_servers[0] }}"
+    bind9_listen_ipv6: none
     bind9_dns_port: "{{ services_bind_dns_port }}"
     bind9_dns_loopback_only: "{{ services_bind_dns_port | int != 53 }}"
     kea_ddns_dns_port: "{{ services_bind_dns_port }}"
@@ -26,9 +35,34 @@
       - 8.8.8.8
     services_dns_search:
       - "{{ bind9_domain_name }}"
+      - "{{ bind9_iot_domain_name }}"
       - deepthot.org
       - deepthot.aa
   pre_tasks:
+    - name: Detect whether Pi-hole owns the client-facing DNS listener
+      tags: [service_dns]
+      ansible.builtin.service_facts:
+
+    - name: Preserve the existing Pi-hole frontend
+      tags: [service_dns]
+      ansible.builtin.set_fact:
+        services_pihole_enabled: >-
+          {{ ansible_facts.services.get('pihole-FTL.service', {}).get('state') == 'running'
+             or ansible_facts.services.get('pihole-FTL.service', {}).get('status') == 'enabled' }}
+
+    - name: Check that Pi-hole DHCP is disabled before activating Kea
+      ansible.builtin.command: pihole-FTL --config dhcp.active
+      register: services_pihole_dhcp
+      changed_when: false
+      check_mode: false
+      when: services_pihole_enabled
+
+    - name: Refuse overlapping DHCP servers
+      ansible.builtin.assert:
+        that: services_pihole_dhcp.stdout | trim == 'false'
+        fail_msg: Disable Pi-hole DHCP before applying this playbook to the LAN.
+      when: services_pihole_enabled
+
     - name: Set the static resolver configuration before installing DNS packages
       ansible.builtin.copy:
         dest: /etc/resolv.conf
@@ -46,3 +80,6 @@
   roles:
     - role: services/bind9
     - role: services/kea
+  post_tasks:
+    - ansible.builtin.import_tasks: tasks/service-dns.yaml
+      tags: [service_dns]

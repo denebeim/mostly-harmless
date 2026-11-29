@@ -15,3 +15,5 @@ kea_ddns_dns_port: 53
 kea_ddns_key_name: kea-ddns-key
 kea_ddns_key_secret: "{{ lookup('ansible.builtin.env', 'KEA_DDNS_KEY_SECRET', errors='strict') }}"
 kea_cutover_pihole: false
+kea_activate: "{{ kea_cutover_pihole }}"
+kea_iot_domain_name: "{{ kea_domain_name }}"
