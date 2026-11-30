@@ -1058,3 +1058,8 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 - Use a new non-overlapping CIDR chosen after route inventory, static addressing throughout, no DHCP, and a distinct IPA DNS zone and Kerberos realm. IPA provides authoritative and recursive DNS for lab clients. The isolated lab has no default production route or resolver.
 - Read-only Eddie observation confirmed the IPA home attribute /nethome/denebeim, SSSD online and the IPA/SSSD auto.nethome wildcard pointing to Synology h2gt2g:/volume1/homes/&. No home mount was active and no mount was triggered. The current client role disables local home creation. The lab will reproduce this per-user autofs behavior using synthetic TrueNAS NFS storage and IPA-managed maps.
 - Acceptance requires two IPA users and two clients. Each user sees the same private home, files, dotfiles, UID/GID and modes from either client. Prove reciprocal write visibility and cross-user denial. Destroy and rebuild one lab client, reenroll it and verify the same homes are still present. Verify a PBS backup and restore of a consumer plus independent backup and restore of the home data to an alternate dataset, with ownership and isolation verified. TrueNAS-to-IPA integration and any TrueNAS-backed PBS datastore still require qualification.
+
+### Production DNS and DHCP chronology
+
+- Joy clarified the service transitions. LAN DNS moved from legacy IPA to Pi-hole and then to BIND on Services. DHCP moved from Services to Pi-hole and then back to Services. This is owner-reported chronology. Live DNS handoffs and resolver paths can be checked separately when relevant.
+- The lab design uses IPA for DNS and static IPs throughout, with no DHCP.
