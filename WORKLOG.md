@@ -1041,3 +1041,8 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 - Corrected the website source path to `ai-twiddles/www` for future playbook delivery. The live site files are identical.
 
 - Made Markdown the source for “How we got here” and rendered it through the website playbook on the controller. Compared the live article wording and links against the previous HTML.
+
+### 2026-11-29 — Split DNS for the Deepthot landing page
+
+- Added a persistent Pi-hole local DNS record for `www.deepthot.org` at the DMZ edge, `192.168.42.15`, and reloaded DNS on Services. The public CNAME and address remain in Cloudflare.
+- Added the DNS routing domain `~www.deepthot.org` to the active laptop's NetworkManager Deepthot WireGuard profile and reapplied the profile. Verified the system resolver now answers with the LAN address and HTTPS returns 200 through that address.
