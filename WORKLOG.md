@@ -1238,3 +1238,8 @@ Coventry v2: per Joy, pointed ATV toward gateway with party still outside, added
 Services imports an opt-in Authentik role. The first adoption validates the effective running signing key and database login before creating a managed Compose file. The existing named data volumes and working directory are preserved. Syntax, Compose rendering with synthetic credentials and read-only adoption checks passed. No application configuration was applied.
 
 Added a buildless Deepthot landing-page draft for nginx. Replacing the existing apex redirect remains an acceptance decision.
+
+### 2026-11-29 — Split DNS for the Deepthot landing page
+
+- Added a persistent Pi-hole local DNS record for `www.deepthot.org` at the DMZ edge, `192.168.42.15`, and reloaded DNS on Services. The public CNAME and address remain in Cloudflare.
+- Added the DNS routing domain `~www.deepthot.org` to the active laptop's NetworkManager Deepthot WireGuard profile and reapplied the profile. Verified the system resolver now answers with the LAN address and HTTPS returns 200 through that address.
