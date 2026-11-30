@@ -228,6 +228,7 @@ __marimo__/
 !/requirements.txt
 !/requirements-controller.lock.txt
 !/CONTROLLER.md
+!/README.md
 !/patches/
 !/inventory/
 /inventory/*
@@ -291,3 +292,8 @@ __marimo__/
 !/librechat.yaml
 !/librechat-authentik.yaml
 !/roles/librechat/
+
+# Public Deepthot website source and web-sized assets.
+!/ai-twiddles/
+/ai-twiddles/*
+!/ai-twiddles/www/

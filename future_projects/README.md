@@ -22,9 +22,13 @@ Bring the existing FreeNAS, Plex and Arr configurations under manageable, backed
 
 Document existing Traefik 3 and HTTPS, the external Cloudflare zone, and local DNS/DHCP. Assess where BIND belongs after checking the current Pi-hole setup. Keep Kubernetes as a later project.
 
-## Windows and network homes
+## Home directories across machines
 
-Work out how Windows machines should use network homes and decide how much machine management belongs in the same project.
+I'd like my home directory to feel like home whichever machine I'm on. The visible home should bring together the machine's local home and my home on the SAN. I also want explicit paths, either below home or alongside it, where I can say “put this on the local disk” or “put this in the system home on the SAN” and know which one I got.
+
+Downloads probably belong on the local side by default. Downloads consume god knows how much space. Work out how to make that predictable and how to move something worth keeping into the shared home. Also look at what happens when the SAN is offline, when both sides have a file with the same name, and what gets backed up. Find out how Windows can use the network home and whether its machine management belongs in the same project.
+
+Study the options and report back before choosing a design.
 
 ## WireGuard
 
