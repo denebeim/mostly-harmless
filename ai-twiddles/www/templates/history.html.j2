@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="joy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Joy’s long welcome to Deepthot, from the BBS years to Mostly Harmless.">
+<title>How we got here · Deepthot</title>
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+<main class="history">
+  <nav aria-label="Deepthot"><a href="./">← Deepthot</a></nav>
+  <article>
+    {{ lookup('ansible.builtin.file', playbook_dir ~ '/content/history.md') | deepthot_markdown }}
+  </article>
+  <footer><img src="images/scroll.webp" alt="Seize the Means of Computation" loading="lazy"></footer>
+</main>
+</body>
+</html>

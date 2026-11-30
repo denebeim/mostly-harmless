@@ -1023,3 +1023,21 @@ Coventry v2: per Joy, pointed ATV toward gateway with party still outside, added
 Services imports an opt-in Authentik role. The first adoption validates the effective running signing key and database login before creating a managed Compose file. The existing named data volumes and working directory are preserved. Syntax, Compose rendering with synthetic credentials and read-only adoption checks passed. No application configuration was applied.
 
 Added a buildless Deepthot landing-page draft for nginx. Replacing the existing apex redirect remains an acceptance decision.
+
+### 2026-11-29 — Heart of Gold landing page
+
+- Deployed the standalone landing page at `www.deepthot.org` on DMZ using a dedicated nginx Compose service and the existing Traefik HTTPS edge. The apex still returns a 301 to Mastodon. PR #48 was open at deployment.
+- Confirmed public HTTPS, compared deployed HTML, CSS, JavaScript and images with the deployment files, and tested all six themes, slider keyboard navigation, a Drive transition, and both calendar modes with persistence after reload. Blogger uses April 1, 2020 as day one of Endless April.
+- Used the approved room artwork and sideways cloth scroll, selectable ASCII for Terminal Void, and CSS calendar illustrations. The certification ribbon remains open. The original long-form history was unavailable in the retrieved handoff and remains pending.
+
+- Recovered Joy's original long welcome from the shared chat, added it as `history.html`, and linked it from the sixth theme. Researched Heart of Gold and historical services in the Mostly Harmless work log, the legacy checkout, and Joy's Blogger posts. Service history reflects documented deployments and plans. No runtime inventory was queried for the article.
+
+- Moved the landing-page source to `ai-slop/www` for future playbook delivery. Full-size PNGs moved to Joy's Pictures directory, with links retained for the old previews. The repository contains the six reduced WebP files served by the site.
+- Deployed the left sidebar with the styled room dropdown and compact ship's calendar. Checked all six selections, a Drive transition, both calendar modes, and sidebar placement on the live site.
+- Updated the future-project entry for local and SAN homes, explicit placement paths, and Downloads.
+
+- Corrected the ship-controls layout regression that let theme artwork expand past the window. Verified all six themes with the dropdown open and closed at eleven viewport widths from 320 to 1600 CSS pixels on the live site.
+
+- Corrected the website source path to `ai-twiddles/www` for future playbook delivery. The live site files are identical.
+
+- Made Markdown the source for “How we got here” and rendered it through the website playbook on the controller. Compared the live article wording and links against the previous HTML.
