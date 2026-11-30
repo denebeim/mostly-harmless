@@ -1063,3 +1063,5 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 
 - Joy clarified the service transitions. LAN DNS moved from legacy IPA to Pi-hole and then to BIND on Services. DHCP moved from Services to Pi-hole and then back to Services. This is owner-reported chronology. Live DNS handoffs and resolver paths can be checked separately when relevant.
 - The lab design uses IPA for DNS and static IPs throughout, with no DHCP.
+
+- Production architecture decision: keep standalone BIND and DHCP on Services. Joy moved production DNS from IPA to Pi-hole after operational problems with IPA DNS. Joy reports that Mostly Harmless already controls the functionality previously handled by Pi-hole in the established Services architecture. IPA DNS is for the isolated test system. Lab acceptance does not imply a production DNS or DHCP migration.
