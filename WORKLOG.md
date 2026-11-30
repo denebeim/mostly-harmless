@@ -1046,3 +1046,15 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 
 - Added a persistent Pi-hole local DNS record for `www.deepthot.org` at the DMZ edge, `192.168.42.15`, and reloaded DNS on Services. The public CNAME and address remain in Cloudflare.
 - Added the DNS routing domain `~www.deepthot.org` to the active laptop's NetworkManager Deepthot WireGuard profile and reapplied the profile. Verified the system resolver now answers with the LAN address and HTTPS returns 200 through that address.
+
+## 2026-11-30 — FreeIPA, TrueNAS and PBS bootstrap discovery
+
+- Queried Heart of Gold and guest state read-only. IPA serves the UI and identity listeners. Direct IPA DNS and authenticated server configuration remain unverified. TrueNAS SCALE 24.10.1 has an online pool and active NFS exports with no directory integration. PBS package reports 3.4.9-2 and running version 3.2.7. PBS has PAM only and three datastores on distinct mount paths. Enabled PVE backup schedules still target the legacy Synology NFS datastore with a prior locking failure.
+- Drafted an isolated three-VM review plan. Use a separate host, a private virtual switch, distinct IPA realm, TrueNAS LDAP and NFS, and a block-backed ext4 PBS baseline. Keep TrueNAS-backed PBS storage qualification and full VM recovery explicit acceptance steps. No production configuration changed and no lab resources were allocated. Host, isolation, capacity and version matrix await review.
+
+## 2026-11-30 — Roaming homes are required for the infrastructure lab
+
+- Production IPA, TrueNAS and PBS stay untouched. Use no production storage, IPA or DNS. Keep reproducible configuration in Mostly Harmless and treat deepthot-configuration as reference. Lab allocation waits for review.
+- Use a new non-overlapping CIDR chosen after route inventory, static addressing throughout, no DHCP, and a distinct IPA DNS zone and Kerberos realm. IPA provides authoritative and recursive DNS for lab clients. The isolated lab has no default production route or resolver.
+- Read-only Eddie observation confirmed the IPA home attribute /nethome/denebeim, SSSD online and the IPA/SSSD auto.nethome wildcard pointing to Synology h2gt2g:/volume1/homes/&. No home mount was active and no mount was triggered. The current client role disables local home creation. The lab will reproduce this per-user autofs behavior using synthetic TrueNAS NFS storage and IPA-managed maps.
+- Acceptance requires two IPA users and two clients. Each user sees the same private home, files, dotfiles, UID/GID and modes from either client. Prove reciprocal write visibility and cross-user denial. Destroy and rebuild one lab client, reenroll it and verify the same homes are still present. Verify a PBS backup and restore of a consumer plus independent backup and restore of the home data to an alternate dataset, with ownership and isolation verified. TrueNAS-to-IPA integration and any TrueNAS-backed PBS datastore still require qualification.
