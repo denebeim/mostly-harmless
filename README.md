@@ -25,7 +25,7 @@ Mostly Harmless is how I keep track of what makes Deepthot work and how to put i
 
 | Playbook | What it does |
 | --- | --- |
-| [`ai-twiddles/www/deploy.yaml`](ai-twiddles/www/deploy.yaml) | Deploys Deepthot’s static landing and history pages to nginx on DMZ and checks HTTPS and the apex redirect. |
+| [`ai-twiddles/www/deploy.yaml`](ai-twiddles/www/deploy.yaml) | Renders Deepthot’s history from Markdown and deploys the static site to nginx on DMZ and checks HTTPS and the apex redirect. |
 | [`ai-twiddles/logitech-m705-chatgpt-voice/playbook.yaml`](ai-twiddles/logitech-m705-chatgpt-voice/playbook.yaml) | Sets up the Logitech M705 shortcut for ChatGPT voice on a local desktop. |
 | [`ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml`](ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml) | Sets up the Logitech M705 shortcut for Gemini dictation on a local desktop. |
 

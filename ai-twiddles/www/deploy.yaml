@@ -15,14 +15,19 @@
         - site
         - site/images
 
-    - name: Copy the public pages and their styles and scripts
+    - name: Render How we got here from Markdown
+      ansible.builtin.template:
+        src: history.html.j2
+        dest: "{{ deepthot_www_root }}/site/history.html"
+        mode: '0644'
+
+    - name: Copy the landing page, styles and scripts
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/{{ item }}"
         dest: "{{ deepthot_www_root }}/site/{{ item }}"
         mode: '0644'
       loop:
         - index.html
-        - history.html
         - landing.css
         - landing.js
 
