@@ -14,8 +14,13 @@ def rewrite(payload):
         tokens = shlex.split(command)
     except ValueError:
         tokens = []
-    if tokens[:5] == ["python3", LOGGER, "bash", "-o", "pipefail"] and len(tokens) == 7 and tokens[5] == "-c":
-        return {}
+    if tokens[:2] == ["python3", LOGGER]:
+        if command.strip() == shlex.join(tokens):
+            return {}
+        return {"action": "block", "message": (
+            "This command already invokes the logger but is not canonical. "
+            "Send the plain command instead; the terminal hook wraps it automatically."
+        )}
     args["command"] = shlex.join(["python3", LOGGER, "bash", "-o", "pipefail", "-c", command])
     return {"action": "modify", "args": args}
 
