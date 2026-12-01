@@ -1188,3 +1188,39 @@ Today's separate Hermes proposal test drive remains prepared but stopped.
 
 Joy clarified: roadmap only, no timed reminder. Marked issue #52 as a roadmap
 item and retained its parked branch. No automation was created.
+
+## 2026-12-01 — IPA-managed direct Docker socket access prepared
+
+Author: OpenAI Codex
+
+Joy reported plain Docker socket permission denial and initially suggested a
+private docker_uids list, then clarified that IPA must own membership. No
+environment user list was added. Read-only live checks confirmed the socket is
+root-owned with the local docker group, containing only the Hermes service
+account. Joy's login already includes IPA docker-admins and sudo docker works;
+there is no separate directory docker group in the NSS lookup. The trailing
+zero in numeric ls output is socket size, not its group ID. Historical NIS
+compat plus entries and NSS merge behavior do not merge these distinct groups.
+
+Prepared commit 7bbc0d0 on codex/ipa-docker-socket-access. The Docker role retains
+the local service group and adds an ACL for the directory group's numeric GID,
+after central IPA host authorization succeeds. A docker.socket startup hook
+reapplies it on socket creation; reconciliation updates the current socket
+without an explicit Docker/socket restart. Disabling the policy or removing the
+IPA tag removes the previous role-owned grant. Existing sudo policy is retained.
+Missing directory groups fail before installing an override.
+
+All 21 offline tests passed, including real disposable Unix-socket ACL checks
+for additive access, recreation, restrictive masks and scoped removal. Ansible
+task syntax and systemd unit verification passed. Initial restricted-execution
+tests could not create internal test sockets; required-permission reruns passed.
+These are not live membership/revocation, idempotence or reboot acceptance.
+
+Published PR #53 targeting acceptance/ipa-docker-socket-access, created from
+current main. PR is open and unmerged. No live ACL, group membership, package,
+Docker configuration or service change was applied. Normal sudo Docker access
+remains the current working path pending owner review/deployment authorization.
+
+The earlier temporary work-log checkout was gone; created a fresh isolated
+codex/docker-access-work-log checkout from origin/work-log rather than touching
+the owner's dirty checkout or pruning other worktree metadata.
