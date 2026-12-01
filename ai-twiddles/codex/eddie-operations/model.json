@@ -1,0 +1,8 @@
+{
+  "model": "qwen3.5:eddie-operations",
+  "from": "qwen3.5:4b",
+  "parameters": {
+    "num_ctx": 65536
+  },
+  "stream": false
+}
