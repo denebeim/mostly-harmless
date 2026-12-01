@@ -1168,3 +1168,20 @@ without submitting a task. Actual research, full first-turn execution and
 disconnect/reconnect remain for Joy's test. tmux survives SSH/laptop disconnect,
 not container restart or host reboot; saved reports/checkpoints support manual
 recovery. No new services, model downloads, cloud calls or production changes.
+
+## 2026-12-01 — Eddie frontend migration parked as issue 52
+
+Author: OpenAI Codex
+
+Joy requested a separate project for replacing LibreChat with tag-managed
+Hermes, retaining Authentik household logins and Eddie's identity/URL. Requested
+Linux-first local/native/browser/CLI/TUI/GUI paths, optional consented laptop
+worker access versus Deepthot-only access, Windows support where possible,
+web-accessible installation guidance and the landing-page visual theme.
+
+Opened issue #52 and created codex/52-eddie-hermes-migration. Saved scope,
+existing tag-removal behavior, authentication caveats and next steps under
+ai-twiddles/codex/eddie-hermes-migration/HANDOFF.md. Joy then asked to park the
+project and be reminded later; implementation and deployment were not started.
+A reminder time has been requested and is not scheduled until resolved.
+Today's separate Hermes proposal test drive remains prepared but stopped.
