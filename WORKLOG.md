@@ -1185,3 +1185,6 @@ ai-twiddles/codex/eddie-hermes-migration/HANDOFF.md. Joy then asked to park the
 project and be reminded later; implementation and deployment were not started.
 A reminder time has been requested and is not scheduled until resolved.
 Today's separate Hermes proposal test drive remains prepared but stopped.
+
+Joy clarified: roadmap only, no timed reminder. Marked issue #52 as a roadmap
+item and retained its parked branch. No automation was created.
