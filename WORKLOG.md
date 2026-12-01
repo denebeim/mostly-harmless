@@ -1132,3 +1132,39 @@ Preserved the newer entries already present on origin/work-log while replaying
 the approved Eddie checkpoint. The append-only conflict was resolved by
 retaining both sections. Work-log publication and remote hash verification
 remain pending.
+
+## 2026-12-01 — Eddie-local Hermes proposal test drive prepared
+
+Author: OpenAI Codex
+
+Joy requested a detailed prompt for Hermes to investigate the local-first,
+multi-machine assistant design and write a concrete command-by-command proposal
+without changing production or pushing. The task must continue when the laptop
+shuts down and personal/network drives are unavailable.
+
+Published codex/hermes-test-drive with ai-twiddles/hermes/AGENTS.md and a
+self-contained prompt, profile preparer, tmux launcher and operator runbook.
+PR #51 targets acceptance/hermes-test-drive and remains unmerged. The prompt
+requires REPORT.md, PROPOSAL.md, RUNBOOK.md, ACCEPTANCE.md and CHECKPOINT.md under
+the Hermes test-drive output directory. It covers web/native interfaces, laptop
+workers, optional cloud help, durable context, recovery and hardware limits.
+Production changes, secrets, paid inference, installs, all Ansible execution
+and publication are forbidden for the research agent.
+
+Cloned the public branch into /opt/data/eddie-test-drive/mostly-harmless inside
+Eddie's existing Hermes container, as local hermes UID 1001. This is backed by
+Eddie's ext4 root disk through /opt/hermes/data; no laptop or NFS home is needed.
+Fetched the existing Eddie experiment and work-log refs. Disabled the clone's
+Git push URL. Prepared only the separate eddie-proposal profile using existing
+local 64K Qwen inference, terminal/file/todo tools, no cloud fallback and the
+fail-closed terminal logging hook. The proposal agent has NOT been started.
+
+Python syntax and configuration checks passed. A detached tmux file-marker
+test passed and retained an exited pane. The first display-marker checks failed
+because tmux replaced the exited pane with its status banner, then the safer
+file-based check confirmed execution. An empty TUI reached the normal interface
+after declining optional telemetry; the disposable smoke session was closed
+without submitting a task. Actual research, full first-turn execution and
+disconnect/reconnect remain for Joy's test. tmux survives SSH/laptop disconnect,
+not container restart or host reboot; saved reports/checkpoints support manual
+recovery. No new services, model downloads, cloud calls or production changes.
