@@ -1065,3 +1065,70 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 - The lab design uses IPA for DNS and static IPs throughout, with no DHCP.
 
 - Production architecture decision: keep standalone BIND and DHCP on Services. Joy moved production DNS from IPA to Pi-hole after operational problems with IPA DNS. Joy reports that Mostly Harmless already controls the functionality previously handled by Pi-hole in the established Services architecture. IPA DNS is for the isolated test system. Lab acceptance does not imply a production DNS or DHCP migration.
+## 2026-12-01 — Task-capable Eddie through Hermes
+
+Author: OpenAI Codex
+
+Joy requested a collaborator that chats while delegating log inspection,
+playbooks and system maintenance. Reviewed current operating contract, worklog,
+owning roles and live Eddie. LibreChat currently has persona-only custom chat;
+Hermes already supplies terminal, files, delegation, memory and task planning.
+OpenCode was not installed. Joy accepted Hermes as the interface when useful.
+
+Installed a separate laptop-side eddie Hermes profile and Eddie Operations
+launcher; local inference stays on Eddie and tools use the existing laptop
+controller. No credentials were copied into Eddie's container. Existing default
+profile configuration and LibreChat service remain unchanged. Selected the
+local desktop gateway after backing up obsolete SSH routing/selection settings;
+saved remote entries remain and still generate background connection warnings.
+Visual desktop chat acceptance remains pending.
+
+Eddie's rebuilt SSH host key was verified through the trusted Proxmox guest
+agent before connection; only the controller's Eddie address/FQDN entries were
+refreshed, with a private original backup. Strict SSH passed afterward.
+The current local model served a 4K context, insufficient for installed Hermes'
+64K minimum. Created a separate 64K operations model preset. Observed GPU load
+was about 5.2 decimal GB, entirely GPU resident on the 8 GB K5200. Joy explicitly
+reminded us of this hardware limit; configured one child at a time.
+
+Real terminal test passed with a logged marker and exit 0 (165.2 seconds cold).
+Real delegated child correctly read the newest worklog checkpoint and returned
+its pending task through the parent (281.2 seconds total). Child over-read the
+log, showing the small model's inefficiency. The one-shot test joined its child
+synchronously; interactive background steering remains unaccepted. Logger hook
+probes covered quotes, stdout/stderr, exit 7, failed pipelines and avoiding a
+second canonical wrapper. Existing Eddie playbook syntax passed under direnv;
+the historical standalone hermes.yaml entrypoint no longer exists. No
+maintenance playbook was applied, paid model enabled or main merge performed.
+
+One setup heredoc quoting error emitted trailing shell-parser diagnostics
+outside the wrapper. The wrapped failure was logged; intended files were not
+written, and execution returned to the shared logger. The log was not rewritten.
+Source and detailed acceptance are isolated on codex/eddie-operations.
+
+Future project explicitly requested by Joy: retain Eddie's personality at
+https://eddie regardless of which agent runs underneath. Website/endpoint
+rearrangement is deferred; immediate priority is task capability. Recorded
+the requested hardware reminder and this deferred project in personal notes.
+
+Publication checkpoint: experiment saved locally as 405ae90 on
+codex/eddie-operations. Automatic approval review rejected the combined
+commit/push request before execution because the configuration/acceptance notes
+contain internal infrastructure details and it did not find specific user
+authorization to export that payload to GitHub. No push, acceptance-branch
+creation, PR or merge occurred. A subsequent local-only commit succeeded.
+Publication remains pending explicit owner approval; no connector workaround
+was attempted. Detailed acceptance is in the isolated experiment checkout.
+
+### Publication approved — December 1
+
+Joy explicitly approved publishing the saved configuration and worklog.
+Published experiment commit 405ae90 on codex/eddie-operations and created
+acceptance/eddie-operations from current origin/main (2c22830). Opened
+https://github.com/denebeim/mostly-harmless/pull/50 targeting acceptance.
+The PR is open and unmerged; no main integration or new deployment.
+
+Preserved the newer entries already present on origin/work-log while replaying
+the approved Eddie checkpoint. The append-only conflict was resolved by
+retaining both sections. Work-log publication and remote hash verification
+remain pending.
