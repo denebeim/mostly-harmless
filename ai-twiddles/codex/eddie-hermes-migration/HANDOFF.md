@@ -3,7 +3,8 @@
 Issue: https://github.com/denebeim/mostly-harmless/issues/52
 Branch: codex/52-eddie-hermes-migration
 Owner: Joy. Author of this handoff: OpenAI Codex.
-Status: parked at Joy's request on December 1, 2026. No implementation or live
+Status: roadmap only, parked at Joy's request on December 1, 2026.
+No timed reminder or automatic implementation requested. No implementation or live
 service change has been made. Resume after the separate Hermes research drive.
 
 ## Requested outcome
