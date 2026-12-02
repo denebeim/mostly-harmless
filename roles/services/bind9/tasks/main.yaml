@@ -87,12 +87,34 @@
     - bind9_dns_port | int == 53
     - "'pihole-FTL.service' in ansible_facts.services"
 
-- name: Enable and start bind9
+- name: Enable and start named
   ansible.builtin.systemd:
-    name: bind9
+    name: named
     enabled: true
     state: started
   when: bind9_activate | bool
+
+- name: Reconcile static CNAME records for arr services via nsupdate
+  ansible.builtin.shell: |
+    nsupdate -y "hmac-sha256:{{ bind9_ddns_key_name }}:{{ bind9_ddns_key_secret }}" <<'EOF'
+    server 127.0.0.1 {{ bind9_dns_port | int }}
+    zone {{ bind9_domain_name }}.
+    update delete {{ item }}.{{ bind9_domain_name }}. CNAME
+    update add {{ item }}.{{ bind9_domain_name }}. 300 CNAME arr.{{ bind9_domain_name }}.
+    send
+    EOF
+  loop:
+    - qbittorrent
+    - jackett
+    - sonarr
+    - prowlarr
+    - radarr
+    - homepage-arr
+    - bazarr
+    - cleanuparr
+  when: bind9_activate | bool
+  no_log: true
+  changed_when: false
 
 - name: Apply BIND9 listener changes before updating DNS records
   ansible.builtin.meta: flush_handlers

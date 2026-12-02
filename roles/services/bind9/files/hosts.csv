@@ -13,4 +13,5 @@ k8s-cont1,192.168.42.21,bc:24:11:d5:9f:45,false,system
 giles,192.168.42.98,9c:6b:00:3a:3d:dc,false,user
 willow,192.168.42.99,d8:43:ae:c3:14:28,false,user
 freenas,192.168.42.115,bc:24:11:87:3f:b5,true,infra
+arr,192.168.42.131,,false,app
 eddie,192.168.42.132,bc:24:11:47:69:b9,false,app

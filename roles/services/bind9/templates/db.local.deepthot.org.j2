@@ -11,3 +11,12 @@ $TTL 300
 {% for h in isc_hosts_list %}
 {{ h.name }}    IN  A   {{ h.ip }}
 {% endfor %}
+
+qbittorrent     IN  CNAME   arr
+jackett         IN  CNAME   arr
+sonarr          IN  CNAME   arr
+prowlarr        IN  CNAME   arr
+radarr          IN  CNAME   arr
+homepage-arr    IN  CNAME   arr
+bazarr          IN  CNAME   arr
+cleanuparr      IN  CNAME   arr
