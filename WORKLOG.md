@@ -1224,3 +1224,14 @@ remains the current working path pending owner review/deployment authorization.
 The earlier temporary work-log checkout was gone; created a fresh isolated
 codex/docker-access-work-log checkout from origin/work-log rather than touching
 the owner's dirty checkout or pruning other worktree metadata.
+
+## 2026-12-01 — Hermes reports published for Codium review
+
+Author: OpenAI Codex
+
+At Joy's request, copied Eddie's five original research reports into
+ai-twiddles/hermes/test-drive/output/ on codex/hermes-test-drive, with a short
+review-status README. Credential-pattern checks passed. Findings were preserved
+without correction; drafts remain unvalidated and original files remain on
+Eddie. Published and verified commit 4470d2c, included in open PR #51. No merge
+or deployment. Opened the local report folder in a new Codium window for Joy.
