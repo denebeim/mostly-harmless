@@ -1,0 +1,77 @@
+{
+  "model": {
+    "default": "qwen3.5:eddie-operations",
+    "provider": "custom",
+    "base_url": "http://192.168.42.132:11434/v1",
+    "context_length": 65536,
+    "ollama_num_ctx": 65536
+  },
+  "fallback_providers": [],
+  "terminal": {
+    "backend": "local",
+    "cwd": "/home/denebeim/projects/mostly-harmless",
+    "timeout": 180,
+    "lifetime_seconds": 300
+  },
+  "agent": {
+    "max_turns": 40
+  },
+  "delegation": {
+    "max_iterations": 20,
+    "max_concurrent_children": 1,
+    "max_spawn_depth": 1,
+    "subagent_auto_approve": false,
+    "fallback_providers": []
+  },
+  "platform_toolsets": {
+    "cli": [
+      "terminal",
+      "file",
+      "delegation",
+      "memory",
+      "todo",
+      "session_search"
+    ]
+  },
+  "memory": {
+    "enabled": true
+  },
+  "skills": {
+    "auto_create": false
+  },
+  "auxiliary": {
+    "title_generation": {
+      "enabled": false,
+      "model_upgrade_enabled": false
+    },
+    "background_review": {
+      "enabled": false
+    },
+    "compression": {
+      "provider": "custom",
+      "model": "qwen3.5:eddie-operations",
+      "base_url": "http://192.168.42.132:11434/v1"
+    },
+    "session_search": {
+      "provider": "custom",
+      "model": "qwen3.5:eddie-operations",
+      "base_url": "http://192.168.42.132:11434/v1"
+    }
+  },
+  "hooks": {
+    "pre_tool_call": [
+      {
+        "matcher": "^terminal$",
+        "command": "python3 /home/denebeim/.hermes/profiles/eddie/log-terminal.py",
+        "timeout": 5,
+        "fail_closed": true
+      }
+    ]
+  },
+  "display": {
+    "in_app_tips": false,
+    "in_app_tours": false,
+    "tool_progress": "all",
+    "interim_assistant_messages": true
+  }
+}
