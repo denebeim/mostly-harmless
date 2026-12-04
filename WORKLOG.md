@@ -1235,3 +1235,41 @@ review-status README. Credential-pattern checks passed. Findings were preserved
 without correction; drafts remain unvalidated and original files remain on
 Eddie. Published and verified commit 4470d2c, included in open PR #51. No merge
 or deployment. Opened the local report folder in a new Codium window for Joy.
+
+### 2026-12-04 16:11 MST — Debian 13 published; golden-image acceptance PR
+
+Joy requested Debian completion and integration into main. Gemini's completed
+Rocky 9/10 builds were acknowledged and left unchanged. Built Debian 13 with
+the corrected repacker and the existing verified upstream source. Debian upstream
+has root plus EFI, not a separate /boot; its mount layout was preserved.
+Prepared image: 2147483648 virtual bytes, 384760832 file bytes, SHA256
+a62e2342323c6f0d307fcaa46c7deb9e2b49e182308dd0c8c6b83638f89d7d65.
+
+Both real clones passed at 512 MiB RAM. Clone A verified cloud-init, hostname,
+packages, active agent, SSH/sudo, zero pending updates, root growth at first
+boot and subsequent online growth with unchanged root UUID. Clone B booted
+at exactly 2 GiB, retained site bootstrap public keys, and had distinct machine,
+hardware and SSH host identities. Candidate 201200 and tests 81200/181200 were
+removed. Canonical template 1200 deepthot-debian-13 is published and was checked
+live (template=1, validated=true, scsi0=2G, memory=512).
+
+The existing template collision guard had an uninitialized variable; fixed it
+to reject occupied IDs before reading/importing an artifact, with a regression
+test. Separate upstream /boot is now preserved at original capacity, UUID and
+partition GUID; root remains physically last. Removed merged-boot fstab and EFI
+rewrites, corrected BLS paths, and added layout regression checks. Too-small
+targets fail rather than merging boot. Existing published Rocky artifacts still
+have the old merged layout; the corrected Rocky path has not been built or
+boot-tested. Eddie was not redeployed or enabled.
+
+All 38 repository unit tests passed in the project .venv. Initial system-Python
+test failed for missing PyYAML; the project environment passed. Initial Ansible
+syntax check lacked collection paths; rerun with installed project collections
+passed. Whitespace checks passed. No secrets or image artifacts were committed.
+
+Source commits a4428cd and 8534d46 are on codex/golden-images-finish.
+PR https://github.com/denebeim/mostly-harmless/pull/55 targets
+acceptance/golden-images, created from current main 2c22830. The operating
+contract reserves the two merges for Joy; requested clarification whether her
+main-integration instruction authorizes performing those merges on her behalf.
+No main merge yet. Original checkout changes remain untouched.
