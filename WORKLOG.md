@@ -51,7 +51,7 @@ Use the current request to determine scope and authorization.
   and a monitoring dashboard, local home automation and voice, and MikroTik
   configuration management with a separate private local repository and
   eventual private GitLab. Mastodon and Fediverse identity suffixes, the
-  partly designed Pill Box project, and Blogger theme selection and drafting
+  partly designed Pill Box project, and drafting
   are also on the list. These ideas have no execution authorization here.
 - **Working rules.** Read `AGENTS.md`, `CONTROLLER.md` and `HANDOFF.md`.
   Commit work-log updates locally and often in a dedicated checkout of
@@ -380,8 +380,6 @@ session-maintained record, not an autonomous live feed.
 - Authenticated Pi-hole session was available in visible browser; created local A records eddie and eddie.local.deepthot.org -> eddie.local.deepthot.org. UI confirmed both entries; direct DNS queries to Pi-hole DNS host returned that address for each. Screenshot saved /tmp/eddie-dns-records.png. Existing Hermes DNS record retained; no DHCP reservation created in this static-network smoke test.
 - Pi-hole record changes are recorded here; deployment templating/secret separation remains future work. Private Pi-hole TOML not copied or committed.
 - Stopped at base VM + DNS milestone; IPA enrollment, user NFS-home login, Docker, Hermes and Ollama are deliberately not provisioned on fresh Eddie yet.
-
-### TODO — LAN DNS/DHCP architecture (owner preference, 2026-11-07)
 
 - [ ] Discuss Pi-hole versus IPA DNS versus traditional BIND9 and separate DHCP services on `services`. Owner prefers familiar, explicit zone/service configuration and is considering returning to BIND9 plus isc-dhcpd; evaluate the DHCP implementation when planning migration. This is a discussion item, not authorization to migrate now.
 - Current decision: Pi-hole owns LAN DNS; do not use IPA as the LAN DNS authority. IPA remains intended for identity and automount. Actual IPA DNS/forwarding configuration has not been audited.
@@ -910,31 +908,6 @@ Recommendation: preserve working built-in Voice shortcut. If API failover is req
 Logging audit found checked-out scripts/log-session.py had reverted to eddie-session.log default and logged argv despite current AGENTS instructions. First three wrapped diagnostic runs landed in that old file; recovered their output into existing /home/denebeim/projects/mostly-harmless/chat.log, left old logs intact, restored default and current CONTROLLER/HANDOFF paths, removed argv metadata, set existing chat.log mode 0600 and creation mode 0600. Verified random stdout marker in exact chat.log, then explicit stdout/stderr marker plus exit 7 preserved in that same file. All commands remain wrapped. Source/browser tool results are summarized here, not shell-intercepted. Preserved unrelated requirements.txt change.
 
 
-## 2026-11-17 — Read-only browser-history investigation for November 16
-
-Owner request: inspect benjymouse browser history for November 16, 2026 local time, locating YouTube videos reached from Facebook or Mastodon about Pete Hegseth, dismissed officers subsequently elected to Congress, and an incoming member who says he attended school with Hegseth. Follow-up explicitly authorized this WORKLOG entry; no other repository edits authorized. Referenced ChatGPT chat: 6afc0745-839c-83e8-8b9d-ad77764bf8ef, “Draft Post Analysis.” Its assertions were treated as leads, not evidence.
-
-Method and scope:
-- Local hostname confirmed benjymouse.local.deepthot.org. Search interval America/Phoenix (UTC−07:00), 2026-11-16 00:00:00 inclusive through 2026-11-17 00:00:00 exclusive; UTC interval 2026-11-16 07:00:00 through 2026-11-17 07:00:00. Converted Chromium microseconds since 1601 and Firefox Unix microseconds explicitly.
-- Discovered 17 history databases under ~/.config, ~/.mozilla and ~/snap: current Chrome Default/Profile 2/Profile 4; seven google-chrome.old profiles; two Firefox profiles; snap Chromium Profile 2; snap Skype Firefox; and three Codex browser/partition databases. No history databases discovered under ~/.var/app.
-- Initial SQLite mode=ro/query_only reads encountered locks on active Chrome/Firefox and an inaccessible Firefox database. Retried using temporary byte copies of databases and available -wal/-shm companions, opened copied databases mode=ro with query_only enabled. Temporary copies were removed automatically. Originals were never opened for writing; no browser restart, configuration change, history deletion or checkpoint requested. Byte copies of live databases are not guaranteed transactional snapshots.
-- Active Firefox profile had 157 visits in the interval and Chrome Profile 4 had four; remaining databases returned zero. Firefox had two watch-page candidates, both unrelated music; neither supports the requested topic. One music visit had a Mastodon referrer, but it is excluded from this report. No matching Hegseth/Lacore URL or title and no matching YouTube video found. Social redirect URLs containing YouTube were also checked in that Firefox day window; none found. No relevant exact video URL/title/visit timestamp can therefore be reported from local history. Counts are diagnostics, not a disclosure of unrelated browsing content.
-
-Independently retrieved evidence (accessed November 17):
-1. “Women veterans increase their ranks in Congress, including ousted admiral,” Jennifer H. Svan, Stars and Stripes, November 9, 2026: https://www.stripes.com/veterans/2026-11-09/women-veterans-midterms-hegseth-23411610.html . Opened full article. Reports Nancy Lacore won a House race after Hegseth removed her as Navy Reserve chief. Identifies numerous other veteran winners but does not establish that those winners were officers fired by Hegseth. Thus supports a singular example, not the broader plural claim.
-2. CBS’s November 8 interview identifies Lacore as congresswoman-elect and confirms Hegseth removed her in August 2025. Transcript: https://www.cbsnews.com/news/nancy-lacore-south-carolina-democrat-face-the-nation-transcript-11-08-2026/ . Opened transcript, including interview discussion of removal. Source video landing page: https://www.cbsnews.com/video/rep-elect-nancy-lacore-says-she-was-never-given-a-reason-why-pete-hegseth-fired-her/ . Listed duration 05:26. This is a public source lead, not a recovered history match or proof of watching it. No YouTube equivalent or personal viewing timestamp established.
-3. AP election-call search result, November 6, 2026 23:52:11 UTC: “Democrat Nancy Lacore wins election to U.S. House in South Carolina’s 1st Congressional District,” https://apnews.com/article/748d4a53926f4372bae5ca5118d65ec6 . Search result supports election; direct open failed, so not claimed as full-text verification. AP syndication search result: https://www.chron.com/news/politics/article/democrat-nancy-lacore-wins-election-to-u-s-house-22517457.php . Not independently opened.
-4. Corroborating election-report leads from search results, not full-page verification: https://scdailygazette.com/2026/11/04/nancy-lacore-declares-victory-in-scs-1st-congressional-district/ and https://www.live5news.com/2026/11/04/lacore-claims-sc-01-victory-says-costa-honeycutt-conceded-race/ . Do not confuse victory declarations with certification.
-
-Searches for Hegseth plus schoolmate/classmate/went-to-school/went-to-college and Congress/elected, including YouTube-specific presidential searches, did not identify a verified incoming member making the remembered claim. An exploratory name search did not establish a match; no identity assigned. Prior ChatGPT confidence is not substituted for evidence.
-
-Findings and unresolved questions:
-- Confirmed public-source example: Nancy Lacore, retired vice admiral, dismissed Navy Reserve chief and incoming South Carolina House member. Election certification was not independently examined.
-- Unresolved: exact remembered YouTube videos, their titles, publication times, personal visit timestamps, Facebook/Mastodon referral chain, schoolmate identity and exact statement, and additional fired officers elected to Congress.
-- Local absence does not prove the videos were not watched: embedded playback, browser history retention/deletion, private browsing, another device/account, or a different day could explain missing records. These possibilities were not established. No account watch-history, social-media account content or browser session/cache content was inspected; date scope was not expanded.
-- Privacy incident: one overly broad diagnostic emitted two unrelated watch entries, a social referrer and an account redirect URL into the mandatory shared command log. Details are intentionally not reproduced here. The existing log was not rewritten or truncated under the standing logging contract. Subsequent report omits unrelated history. No claim of flawless filtering or machine-wide connector capture is made.
-- All shell commands used /home/denebeim/projects/mostly-harmless/scripts/log-session.py; normal stdout/stderr appended to ignored chat.log. Web/chat connector retrieval is not intercepted by the shell logger. No commit/push or browser-profile mutation performed. Existing dirty CONTROLLER.md, HANDOFF.md, requirements.txt, scripts/log-session.py and earlier WORKLOG content preserved; only this entry was appended by this investigation.
-
 ## 2026-11-18 — Work-log authorship
 
 Author: OpenAI Codex
@@ -951,16 +924,6 @@ Added a copyable current-state handoff for Eddie, Gemini, or Codex. Checked the
 summary against controller documentation, the recorded operating handoff,
 work-log history, and the current Eddie and shared VM declarations. Live hosts
 were outside the scope of this documentation check.
-
-## 2026-11-18 — Future Projects and blog preparation
-
-Author: OpenAI Codex
-
-Prepared proposed Future Projects entries and a first-pass Deepthot blog draft
-for owner review in the local Codex area. The existing collection's location
-could not be verified. The proposals reserve Pill Box for review in its
-existing entry. Theme imagery and execution remain pending.
-
 
 ## 2026-11-18 — Dedicated work-log checkout
 
@@ -984,33 +947,6 @@ Author: Zoo
 - Future project note (owner direction): IoT sandboxing needs to be fleshed out in Future Projects—most IoT devices are on Wi-Fi, while Zigbee/Philips Hue can be isolated more easily; deferred for later engineering.
 - Architecture & PR #20 review (2026-11-21, `Author: Zoo`): Split `roles/services/isc_dns_dhcp` into `roles/services/bind9` and `roles/services/kea`, declared explicitly in `services.yaml` (`tags: []`, no IPA/DNS/DHCP bootstrap dependency). Gated `bind9` and `kea` service startup on `bind9_cutover_pihole` / `kea_cutover_pihole` (default `false`), added `PTR` reconciliation to `nsupdate`, and replaced `failed_when: false` on `pihole-FTL` stop with `service_facts` check.
 - IPA DNS note (2026-11-21, `Author: Zoo`): `services` (`192.168.42.2`) currently serves `_kerberos._tcp.local.deepthot.org` SRV records while `ipa` (`192.168.42.4`) is not serving DNS externally. Owner direction: `services` (BIND9) should be the primary DNS node and `ipa` the secondary (with FreeIPA SRV records served by `services` and optional AXFR to `ipa`), to be addressed when we get to the IPA automation.
-
-## 2026-11-25 — Joy illustration reference
-
-- At Joy’s request, saved the supplied face reference as `assets/visual/joy-face-reference.png`; no library copy added.
-- Added `assets/visual/JOY-REFERENCE.md` with her requested likeness and proportion guidance for future illustrations.
-- Eddie blog illustration revision uses the supplied face reference; artwork remains subject to Joy’s review.
-
-- Joy requested a moderately lighter build for the illustration; generated and saved `assets/visual/joy-eddie-certified-v3.png` for review. This is an artwork adjustment, not a change to her factual reference guidance.
-
-- Generated `assets/visual/joy-eddie-certified-v4.png` using Joy in white in the latest wedding photograph as body reference and the existing portrait as face reference; awaits review.
-
-## 2026-11-25 — Joy on Her Best Day blog
-
-- Saved completed long and short versions under `assets/blog/joy-on-her-best-day-{long,short}.md`, preserving Joy’s edited opening, repo invitation, respective glossary footnotes, and Apr-2430-2020 stamp.
-- Created web JPEG `assets/visual/joy-eddie-certified-web.jpg`.
-- Saved short version as Blogger draft: https://www.blogger.com/blog/post/edit/3007209480093331029/3569007964084506702 . Verified saved text and original GitHub link in editor.
-- NOT published: browser file chooser repeatedly failed to open for image upload. Draft needs approved illustration uploaded, then preview and publish; publication already authorized by Joy.
-
-## 2026-11-26 — Joy's best-ever illustration reference
-
-- Saved Joy's supplied photo unchanged as `assets/visual/JoyAtTheBestShesEverBeen.png` and recorded her full-body, face, and current-bust guidance in `assets/visual/JOY-REFERENCE.md`.
-
-## 2026-11-27 — Coventry illustration
-
-Generated assets/visual/joy-coventry-v1.png using the built-in image generator and Joy’s supplied welcome, body, and face references. Prompt: Joy facing the viewer with her hand on the hood of a large expedition ATV, tarp-covered belongings, smirking Deep Thought atop the cab, road leading toward Coventry’s gateway; detailed illustrated style. First concept delivered for review; no existing image replaced.
-
-Coventry v2: per Joy, pointed ATV toward gateway with party still outside, added haughty confidence and knowing computer smirk, and Woody the Catalina macaw. Built-in image generator; corrected extra-hand artifact before delivering assets/visual/joy-coventry-v2.png. Earlier version retained.
 
 ## 2026-11-28 — Services follow-ups
 
@@ -1392,8 +1328,8 @@ a deployed or accepted result.
   importdisk 312 haos_ova-16.0.qcow2 heartogold, and /root/haos_ova-16.0.qcow2
   still exists. UEFI/q35, 32 GiB disk, no cloud-init disk.
 - TrueNAS VM 310 has 32 GiB boot disk and hostpci0=0000:00:1f, no cloud-init.
-  /var/lib/vz/template/iso/TrueNAS-SCALE-24.04.0.iso exists. ISO installation is
-  plausible but not proven. Preserve hardware/pool ownership; no pool imports.
+  /var/lib/vz/template/iso/TrueNAS-SCALE-24.04.0.iso exists. Install was done
+  with the aforementioned ISO. Preserve hardware/pool ownership; no pool imports.
 - Netbird 217 has Ubuntu 24.04.2 installer media and no cloud-init disk.
   newipa 604 has Rocky 9.6 installer media and no cloud-init disk.
 - services 202 and ipa 204 are existing installed guests without current
@@ -1422,9 +1358,30 @@ a deployed or accepted result.
   and a cutover guard. It is NOT merged, published or deployed.
   Separate local work-log checkpoint 0fb2f87 at
   /tmp/mostly-harmless-dns-work-log. Review copies in this chat's outputs/.
+
+  JAD: aka Joy here. the stale unmerged updates were caused by myself going to bed 
+  and not remembering what was going on the next day.  This is why we don't trust
+  Joy's memory and keep crazy detailed notes like this.  Which she forgets to read,
+  so any AIs looking here help an old lady out here and remember state for her.
+  These sorts of problems are caused by an ai getting abruptly cut off in the 
+  middle of doing something and Joy haveing to wait long enough that she loses 
+  her place as well.  So, all of us have to deal with the reality that we might
+  be cut off at anytime and pick up the job with no bloody idea where we are.
+  This worklog is all of our memories, I (the human joy) has the same limitations
+  you do, so I sympathise with your position.  Fortinately you're way faster than
+  me and when you are running you have way better memory than my, so I'm counting
+  on you.  Love Joy
+
 - Automatic approval rejected publishing internal DNS/operational details to
   GitHub. Asked owner for explicit publication approval; no clear approval
   received before discussion moved on. Do not bypass that rejection.
+
+JAD: Huh, that's an issue.  I understand the security implecations here, I think
+  we're going to go with exposing internal IPs in documentation.  Playbooks otoh
+  must always have these configurable by end users.  Please place that as a future
+  task.  I think we need a planning system sooner rather than later.  Keep nagging 
+  me about it until I get it done.n
+
 - PR #54 inherited two unfinished service-DNS commits from acceptance/service-dns;
   closed without merging. Draft local/Cloudflare reconciler has an empty service
   inventory; public adoption/updates unverified. Gemini applied some BIND changes
@@ -1798,4 +1755,26 @@ Author: Zoo
   - Integrated "Updated upstream" and "Stashed changes" sections, organizing them chronologically and by topic.
   - Preserved historical entries and recent infrastructure updates for Eddie, golden images, and mail stack health audits.
 - **Verification:** Verified file formatting and content integrity.
-- **Next concrete action:** Continue with active infrastructure and agent tasks as documented in the handoff.
+- **Next concrete action:** Handoff to Joy for review and promotion of candidates if needed, and eventual merge to main.
+
+### 2026-12-04 — Rocky golden images delivered
+
+Author: Zoo
+
+- **Objective & Status:** Built and verified 2 GiB Rocky 9 and 10 golden images.
+- **Verified findings:**
+  - Upstream Rocky 9: `https://dl.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-Base.latest.x86_64.qcow2`, SHA256 `4f88f4209de50813d8054ab97309e7169a580206a0c4ea04f375d36c4846d50e`.
+  - Upstream Rocky 10: `https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2`, SHA256 `68eae06d402c8b19e7dca06e85bdc43a3476089afa3ee20d93d0d43cf9871e9e`.
+  - Right-sizing to 2 GiB virtual disks successful for both Rocky versions, merging `/boot` into `/` and preserving UUIDs.
+  - SELinux set to `permissive` for Rocky images.
+  - Acceptance tests passed: hostname (FQDN handled), unique machine-id, unique hardware UUID, unique SSH host keys, guest-agent active, disk growth (+2G) verified.
+  - Builder now fails if template ID is occupied.
+  - Confirmed existing IPA guest is Rocky 9.6.
+- **Changes actually made:**
+  - Modified [`golden-images/scripts/golden_accept.py`](/home/denebeim/Documents/Codex/2026-12-03/i-x20/work/golden-images/scripts/golden_accept.py:246) to handle FQDN hostnames in Rocky.
+  - Modified [`golden-images/scripts/golden_proxmox.py`](/home/denebeim/Documents/Codex/2026-12-03/i-x20/work/golden-images/scripts/golden_proxmox.py:105) to fail if template ID is already occupied.
+  - Updated manifest states in `work/image-state`.
+- **Unresolved questions, risks, and dependencies:**
+  - Rocky 10 relabeling during first boot causes a brief agent disconnect which can trigger a timeout in the script if not timed right.
+  - `debian-13` is prepared but not yet accepted.
+- **Next concrete action:** Finished handoff; awaiting Joy's review.
