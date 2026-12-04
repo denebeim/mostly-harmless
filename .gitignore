@@ -297,3 +297,8 @@ __marimo__/
 !/ai-twiddles/
 /ai-twiddles/*
 !/ai-twiddles/www/
+
+# Infrastructure proposal for review.
+!/docs/
+/docs/*
+!/docs/infrastructure-bootstrap-proposal.md
