@@ -1,0 +1,415 @@
+# Deepthot golden images and cloud init
+
+The image contains the operating system and the small set of tools we always
+want. The configuration drive tells a new machine who it is. Applications,
+directory enrollment and service data belong in the machine's playbook, not in
+the shared image.
+
+This workflow starts with the distribution's cloud image, updates its packages,
+installs the guest agent and Emacs, removes instance-specific state, and tests
+real Proxmox clones. A template is ready only after those checks pass.
+
+## Releases and image identities
+
+| Distribution | Maintained release | Template ID | Template name |
+| --- | --- | --- | --- |
+| Ubuntu LTS | 26.04 | 1000 | deepthot-ubuntu-26-04 |
+| Ubuntu LTS | 24.04 | 1001 | deepthot-ubuntu-24-04 |
+| Rocky Linux | 10 | 1100 | deepthot-rocky-10 |
+| Rocky Linux | 9 | 1101 | deepthot-rocky-9 |
+| Debian stable | 13, trixie | 1200 | deepthot-debian-13 |
+
+Ubuntu owns IDs 1000–1099, Rocky 1100–1199 and Debian 1200–1299.
+The initial current release gets the first slot and its previous release the
+next slot. Each release keeps its assigned ID permanently. New releases take
+the first unused slot in their distribution's range; retired releases retain
+their slot. IDs do not wrap or shift when a release becomes the previous one.
+Point releases refresh the existing template.
+
+At Joy's request, old templates 902, 911, 915, 931, 1001, 1100 and 1102
+were removed after checking 58 existing VM file disks for backing dependencies. Existing machine creation
+now defaults to deepthot-ubuntu-24-04, preserving the previous default release
+while using its accepted replacement. Existing guests are not rebuilt.
+
+Upstream release information: [Ubuntu](https://wiki.ubuntu.com/Releases),
+[Rocky image formats](https://docs.rockylinux.org/teams/rel_eng/image/),
+[Debian](https://www.debian.org/releases/).
+
+## What belongs in the image
+
+The common package list is qemu-guest-agent, emacs-nox, cloud-init,
+openssh-server, sudo and python3. The last four provide initialization and
+Ansible access. Ubuntu/Debian also use cloud-guest-utils; Rocky uses
+cloud-utils-growpart. Rocky may resolve emacs-nox to the emacs-nw package; acceptance checks the
+installed provider and runs emacs --batch. The executable is emacs.
+
+The QEMU guest agent lets Proxmox discover addresses and run guest operations.
+It is different from installing a full QEMU hypervisor inside every guest.
+
+No application stacks, IPA enrollment, user passwords, controller private keys,
+DHCP leases, previous SSH host keys or previous machine identity are baked in.
+Extra packages can be added to images/catalog.json. Keep the baseline small.
+
+## Resources and disk size
+
+The starting virtual disks are Ubuntu Minimal 4 GiB, Debian genericcloud
+3 GiB and Rocky Base 10 GiB. Ubuntu Minimal arrives at 3.5 GiB; a 4 GiB floor
+provides room for the requested editor and future package transactions. The
+builder preserves partition identifiers while growing that root partition.
+These sparse QCOW2 disks consume less physical storage than their virtual
+capacity. The builder never shrinks upstream partitions.
+
+The catalogue starts Ubuntu/Debian at one core and 512 MiB and Rocky at one core
+and 1024 MiB; actual acceptance results determine whether those are viable.
+Offline package preparation uses a separate 1536 MiB, two-vCPU appliance.
+
+CPU and RAM can generally be reduced again with a guest shut down. Disk growth
+is the difficult one-way choice: Proxmox disk enlargement does not safely imply
+that the guest partition and filesystem have grown. Check all three layers:
+virtual disk, partition or logical volume, and filesystem.
+
+Rocky's Base cloud image is selected instead of its LVM variant to keep root
+growth simple. Appliance minimums are separate; these numbers do not apply to
+TrueNAS or Home Assistant.
+
+## The configuration drive
+
+For Linux, Proxmox normally generates a NoCloud seed drive. cloud-init discovers
+a filesystem labeled cidata; the seed contains these standard files:
+
+| File | Purpose |
+| --- | --- |
+| meta-data | instance-id and local-hostname; identifies this particular machine |
+| user-data | #cloud-config settings, users, SSH keys, packages and commands |
+| network-config | Interface addresses, DHCP, routes and DNS |
+| vendor-data | Optional site or provider defaults |
+
+These templates use UEFI (OVMF), q35 hardware, a virtio-SCSI root disk on
+scsi0 and the initialization disk on scsi1. An IDE seed on this hardware was
+detected too late in real boot testing. The seed drive slot and volume filename
+are Proxmox details; cidata and its contents are the NoCloud convention.
+
+The seed may be mounted temporarily during discovery; it need not remain
+mounted at a familiar permanent directory. cloud-init caches instance data in
+/var/lib/cloud. Do not confuse that cache with the authoritative seed drive.
+
+The baked image retains the distribution's generic default identity until
+initialization supplies another one. Proxmox's VM name normally becomes the
+guest hostname. Merely changing a VM's display name after it has initialized
+does not guarantee all once-per-instance initialization will rerun.
+
+Source: [NoCloud datasource](https://docs.cloud-init.io/en/latest/reference/datasources/nocloud.html).
+
+## Proxmox controls
+
+These controls were checked against qm help set on the actual hypervisor.
+
+| Proxmox setting | Meaning and Deepthot use |
+| --- | --- |
+| name | VM display name and input to generated guest hostname data |
+| ciuser | Guest account to receive injected access; ansible for managed clones |
+| sshkeys | Path to a public-key file on the Proxmox host, not key text |
+| cipassword | Sets a guest password; leave unset and use SSH keys |
+| ciupgrade | Proxmox defaults to 1; explicitly set 0 for these pre-updated images |
+| citype | nocloud for these Linux images; other providers and Windows differ |
+| ipconfig0 | DHCP or static IPv4/IPv6 and gateways for net0 |
+| ipconfigN | Configuration matching the corresponding additional virtual NIC |
+| nameserver | DNS server addresses supplied to the guest |
+| searchdomain | DNS search suffixes |
+| cicustom | Override user, network, meta and/or vendor data with snippet volumes |
+| ide2 / scsiN | Attach the storage:cloudinit seed volume on a suitable bus |
+| agent | Enable the Proxmox side; the agent package must also run in the guest |
+| serial0 / vga | Serial console configuration for a headless cloud image |
+| scsihw / scsi0 | Disk controller and root disk attachment |
+| cores / memory | Starting resources; independent of the disk's minimum capacity |
+| cpu / machine / bios | CPU features, virtual hardware and firmware compatibility |
+| boot | Root boot order; do not accidentally boot installation media |
+| onboot / startup | Whether and when this VM starts with the hypervisor |
+
+A custom user-data file replaces the generated user-data section. Include the
+user, keys and other settings you still need; do not assume replacement merges
+them automatically. Custom snippets must be on storage that supports snippets
+and is available to any node that might run the VM.
+
+Useful inspection commands:
+
+```sh
+qm cloudinit dump VMID user
+qm cloudinit dump VMID meta
+qm cloudinit dump VMID network
+qm cloudinit pending VMID
+qm cloudinit update VMID
+```
+
+Regenerating the drive changes the data available to the guest. It is not the
+same as making cloud-init repeat every first-boot operation.
+
+## cloud config controls
+
+The table covers the controls relevant to our machines. Each tested image also
+has a cloud-init-schema.txt captured from its installed version using
+cloud-init schema --docs all where supported, or its installed JSON schema. Those version-specific references are the full
+module option lists; a feature in today's online manual may be absent from an
+older image.
+
+| Area | Common keys | What to decide |
+| --- | --- | --- |
+| Identity | hostname, fqdn, preserve_hostname, prefer_fqdn_over_hostname, manage_etc_hosts | Short name versus FQDN and whether cloud-init may change it |
+| Accounts | users, name, groups, shell, homedir, sudo, lock_passwd, expiredate | Bootstrap account and privilege policy |
+| SSH access | ssh_authorized_keys, ssh_pwauth, disable_root, allow_public_ssh_keys | Who can log in and by what method |
+| SSH host identity | ssh_deletekeys, ssh_genkeytypes, ssh_keys | Generate new host keys; never clone private host keys |
+| Passwords | chpasswd, password, lock_passwd | Avoid cleartext or shared passwords in templates and seed data |
+| Package work | package_update, package_upgrade, packages, package_reboot_if_required | Optional first-boot work; defaults here do not force upgrades |
+| APT | apt sources, mirrors, primary/security, preserve_sources_list | Debian/Ubuntu repositories and signing configuration |
+| RPM repositories | yum_repos and distro-supported package configuration | Rocky repositories, keys and package-manager differences |
+| Partition growth | growpart mode, devices, ignore_growroot_disabled | Expand the root partition when the virtual disk is larger |
+| Filesystem growth | resize_rootfs | Expand supported filesystems; LVM needs additional treatment |
+| Extra disks | disk_setup, fs_setup, mounts | Partition, format and mount explicitly selected non-root disks |
+| Swap | swap filename, size, maxsize | Optional swap; do not bake machine-specific allocations casually |
+| Files | write_files path, content, permissions, owner, defer, append | Small bootstrap files, with correct ownership and timing |
+| Commands | bootcmd, runcmd | Early every-boot commands versus later once-per-instance work |
+| Time and locale | timezone, locale, keyboard, ntp | Guest time zone, locale and time synchronization |
+| Proxy and trust | ca_certs, apt proxy and service-specific proxy controls | Trusted CA roots and package proxy configuration |
+| Completion | final_message, phone_home, power_state | Reporting and shutdown/reboot behavior |
+| Engine | datasource_list, datasource, cloud_init_modules, cloud_config_modules, cloud_final_modules | Data discovery and enabled initialization stages |
+
+Network configuration has its own versioned schema rather than an ordinary
+user-data network setting. Version 1 commonly describes physical interfaces and
+subnets; version 2 describes ethernets, matches, DHCP, addresses, routes,
+nameservers, bonds, bridges and VLANs. Renderer support varies. Proxmox normally
+generates the network data, so do not duplicate competing configuration inside
+the image.
+
+Source: [cloud config reference](https://docs.cloud-init.io/en/latest/reference/cloud-config.html)
+and the installed per-image schema references.
+
+## When settings run
+
+cloud-init has local, network, configuration and final stages. Module frequency
+matters: some work is once per instance and some runs on every boot. runcmd
+prepares commands for the final-stage script runner; bootcmd is earlier and
+normally repeats. Network availability and user creation timing matter when
+writing commands or files.
+
+The instance-id is part of first-boot determination. Reusing cached state or
+copied identifiers can cause initialization to be skipped. Changing metadata
+is not a general configuration-management replacement; ongoing desired state
+belongs in Ansible.
+
+## Updating and cleaning
+
+Packages are upgraded during the build, before the image is sealed. Build-time
+repository failures are fatal. A stale package cache must not produce a false
+report that nothing needs upgrading.
+
+Build DNS is supplied explicitly because a host's loopback DNS stub may not
+work from the libguestfs appliance. The original guest resolver configuration
+is restored afterward; the build resolver is not baked into every clone.
+
+Before templating, the builder clears cloud-init logs, cache/seed state and
+machine ID with cloud-init clean. It then explicitly leaves a regular
+/etc/machine-id file containing uninitialized, so systemd creates a fresh ID
+before networkd needs DHCP. It removes SSH host keys and old leases, clears
+package caches and logs, and compacts the QCOW2 image. The template stays
+powered off. Each clone then creates its own identity and host keys.
+
+Both image defaults package_update/package_upgrade and Proxmox ciupgrade are
+set deliberately. User-data has higher precedence than baked defaults, so a
+caller can explicitly request package work when needed. This does not disable
+the distribution's normal security-update services.
+
+Reference: [cloud-init clean](https://docs.cloud-init.io/en/latest/reference/cli.html).
+
+## Distribution differences
+
+| Distribution | Image and configuration differences |
+| --- | --- |
+| Ubuntu | Use released LTS server cloud images, not daily/development or desktop images. APT, distro cloud-init defaults and netplan/systemd networking apply. Match CPU architecture variants deliberately. |
+| Debian | Use genericcloud for this virtual hardware, not the separately named nocloud image that may have different initialization assumptions. APT, default user, image kernel and network renderer differ from Ubuntu. |
+| Rocky | Use released GenericCloud Base, not EC2, Azure or LVM by accident. DNF/RPM and SELinux apply. Rocky 10 CPU feature requirements must match the physical host. |
+| HAOS and TrueNAS | Vendor appliances have their own initialization, upgrades and recovery. Do not inject generic Linux packages or assume NoCloud support. Treat imported disk, hypervisor hardware and vendor configuration as separate managed layers. |
+
+## Monthly refresh and retirement
+
+The schedule is the first Sunday at 03:00 America/Phoenix. A server-side
+job avoids depending on the laptop being awake. Only one build/test sequence
+runs at a time, and failures stop promotion.
+
+The monthly job discovers released LTS/major versions from Ubuntu's official
+meta-release-lts feed, Rocky's official release directories and Debian's stable
+Release metadata. It maintains two Ubuntu LTS releases, two Rocky majors and
+one Debian stable. It creates a proposed catalogue, builds and tests candidates,
+and commits the new active/retired catalogue only after the entire selected run
+passes. A failed run leaves the accepted catalogue unchanged.
+
+Retired entries keep their last accepted artifact and template. Explicit
+--image RELEASE --regenerate-retired permits a deliberate security rebuild.
+Frozen does not mean still security-current. A new Rocky major requires a
+verified signing_fingerprint added to images/catalog.json before it can build;
+unknown signing keys stop the job. IDs do not wrap or reuse retired identities.
+
+Ubuntu checksum signatures use the installed Ubuntu cloud-image keyring. Rocky
+checksum signatures use pinned distribution signing-key fingerprints. Debian's
+cloud directory supplies SHA512SUMS over official HTTPS but no signature there;
+this workflow records that weaker verification honestly.
+
+Refresh means replacing the prepared artifact and accepted template generation,
+not upgrading existing VMs. Full clones retain their own disks.
+
+## Acceptance
+
+For every release, use a disposable clone with a larger disk than the template.
+Verify cloud-init completion, supplied hostname, DHCP/network access, injected
+SSH key and sudo, installed agent/editor/management packages, running guest
+agent and root filesystem growth. Query fresh package metadata and record
+remaining updates.
+
+Then enlarge the running clone's disk again, grow its partition and filesystem,
+and verify additional usable space. Boot another clone and compare machine ID
+and SSH host key against the first. They must differ.
+
+Capture the actual cloud-init reference from each release. Retain failures for
+inspection; clean up only test VMs positively owned by this workflow. Record
+per-release results in acceptance.json and build provenance in manifest.json.
+A source download or successful offline customization alone is not acceptance.
+
+## Commands
+
+Run commands through the project logger. State and images belong outside Git
+on persistent storage; the source repository contains code and catalogue only.
+
+```sh
+python3 scripts/golden_images.py plan --state /persistent/image-state
+python3 scripts/golden_refresh.py --state /persistent/image-state --discover
+python3 scripts/golden_refresh.py --state /persistent/image-state --resume
+python3 scripts/golden_refresh.py --state /persistent/image-state --image ubuntu-24-04
+python3 scripts/golden_refresh.py --state /persistent/image-state --image ubuntu-24-04 --regenerate-retired
+```
+
+Use --resume after inspecting a stopped run. Remove only positively owned failed
+test guests before retrying; an occupied ID is never assumed disposable. The
+retired-release example applies once that known release has become inactive.
+The deployment and refresh-promotion implementation must pass actual worker
+acceptance before the timer is enabled.
+
+## Bootstrap access and worker ownership
+
+Proxmox templates use the ansible account, public-key authentication and the
+site's bootstrap public keys in root-owned /etc/deepthot-images/bootstrap.pub.
+The initial commissioning adopted only public keys from old template 1102;
+that template is no longer an ongoing dependency. For a new installation, set
+DEEPTHOT_IMAGE_BOOTSTRAP_KEY_FILE to a local public-key file. The playbook refuses
+to proceed without an existing or explicitly supplied key file. Use the same
+setting to rotate approved keys. No private key or password is embedded in an
+image. Clone-specific sshkeys can override the inherited set.
+
+The worker runs as imagebuilder on Eddie with KVM access, two CPU cores worth
+of build capacity, a 4 GiB memory cap and private state in
+/var/lib/deepthot-images. Root-owned source lives in /opt/deepthot-images. A
+root helper makes the installed kernel readable for libguestfs without changing
+/boot permissions; its version selects matching modules. The worker-local
+network selector uses libguestfs SLIRP networking because passt selected the
+wrong network on the multi-interface controller. This changes no host routes.
+
+A dedicated worker SSH key can reach only the restricted publisher on Heart of
+Gold, from Eddie's address. It cannot open an administrator shell. The endpoint
+permits catalogue image uploads, owned candidate/template operations and bounded
+disposable tests. The publisher host key is pinned through the existing trusted
+administrator connection. Only one golden test guest runs at a time.
+
+Candidate templates use canonical ID + 200000. Test A uses + 80000 and test B
+uses + 180000. Ownership markers and release keys are checked before changes.
+The canonical ID changes only after both clones pass; existing full clones keep
+their disks. One prior root disk is retained during refresh and the older one
+is removed on the next successful replacement. Build failure leaves the prior
+canonical generation available. Failed test guests remain for inspection and
+must be explicitly removed before retrying; ordinary resume never destroys an
+unexpected VM occupying an ID.
+
+The timer is intentionally disabled during commissioning. The accepted worker
+run and final deployment state are recorded separately in the worklog/results.
+Use systemctl status deepthot-golden-images.service and journalctl -u
+ deepthot-golden-images.service on Eddie to inspect execution. The worker's
+append-only command log is /opt/deepthot-images/chat.log.
+
+## Filesystem UUID policy
+
+Persistent mounts use filesystem UUIDs. The builder converts upstream LABEL,
+PARTLABEL, PARTUUID or device-path entries in fstab to the filesystem's UUID.
+Offline root growth discovers the operating system, reads its UUID, then
+resolves the device required by the partition tool. Live growth resolves the
+mounted root UUID in the same way. Device names are temporary tool inputs,
+never the saved identity. Acceptance verifies UUID-based mounts and an unchanged
+root filesystem UUID after expansion.
+
+Full disk clones preserve filesystem UUIDs, which is useful for consistent boot
+references inside each separate VM. They must not be attached together to one
+operating system with duplicate identifiers. Moving a cloned filesystem between
+guests preserves its identity; converting LVM layouts is a separate operation
+and is not performed by this builder.
+
+## What the older machines tell us
+
+The live inventory contained 36 non-template VMs when inspected. Existing
+Linux templates include 1102 deepthot-24-04, 1001 ubuntu-cloud and the older
+902 Debian 12, 911 Ubuntu 22.04, 915 Ubuntu 24.04 and 931 Rocky 9 templates.
+Template 1100 showed zero disk capacity in the VM summary, while its detailed
+configuration later showed a 3 GiB disk; its usability was not established. The
+old resources are not mapped to new releases by guessing from their numbers.
+
+The old /root/getimages.sh on Heart of Gold and the legacy configuration
+repository's image/template scripts downloaded distribution cloud images and
+imported them into Proxmox. They evolved per image and contain stale releases,
+inconsistent error checking and destructive replacement before successful
+acceptance. They must not be run as the new monthly workflow. The replacement
+builds a separate candidate and tests it before touching the canonical template.
+
+HAOS VM 312 has a recorded import of haos_ova-16.0.qcow2. TrueNAS VM 310 has an
+associated TrueNAS SCALE 24.04.0 ISO and controller passthrough, but the ISO alone
+does not prove its original installation path. Their future adoption should
+record source version/checksum, virtual hardware, passthrough, storage ownership,
+backup/restore and vendor-supported configuration. Generic package injection
+into either appliance is outside this Linux-image workflow. Neither appliance
+was changed during this work.
+
+## Compatibility observed during commissioning
+
+This Proxmox version generates cloud-init's older string `user` field. Recent
+cloud-init records a deprecation warning and says it will be removed in 27.2.
+Acceptance records that warning while requiring no actual initialization errors;
+other recoverable errors fail acceptance. Before a cloud-init release removes
+this field, update Proxmox's generator or provide supported custom user data
+with a users list. Do not suppress all cloud-init warnings to work around it.
+
+The worker's temporary build resolver uses the catalogue DNS server explicitly.
+Its original resolver is restored before sealing. Eddie's older libguestfs
+could not resolve names through the inherited SLIRP DNS address in its first
+commissioning run; strict metadata refresh stopped the build rather than
+reporting stale packages as current.
+
+Eddie's appliance networking also requires isc-dhcp-client explicitly. The
+minimal tool installation omitted it even though libguestfs lists it in its
+appliance package set. A read-only appliance showed eth0 present but without an
+address or route. Installing dhcpcd-base alone does not satisfy that older
+appliance initialization path. The role now declares the required package.
+
+The restricted publisher keeps a persistent release-to-ID registry so future
+release discovery cannot reuse an occupied or retired slot for another release.
+Proxmox operations require numeric VMIDs; these API identifiers are separate
+from the filesystem and hardware UUID policy.
+
+## Watching Eddie work
+
+Your normal login has read-only access to the worker command log through a named
+user ACL. The log starts with mode 0600; the setup preserves the named reader ACL
+on later runs. It does not grant access to the worker's private state or SSH keys.
+
+```sh
+ssh eddie 'tail -n 50 -F /opt/deepthot-images/chat.log'
+```
+
+The role maintains the reader list in golden_images_log_readers. The log shows
+commands, preparation stages, candidate publication and real clone checks.
+Package operations may be quiet until the underlying tool completes. The
+current build work is a script running on Eddie; local model reviews are
+separate evidence and their responses are checked independently.

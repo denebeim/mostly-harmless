@@ -1,0 +1,183 @@
+---
+- name: Check whether the worker has already been installed
+  ansible.builtin.stat:
+    path: "{{ golden_images_code }}/scripts/golden_refresh.py"
+  register: golden_worker_existing
+
+- name: Check worker free space before installing build tools
+  ansible.builtin.assert:
+    that:
+      - (ansible_facts.mounts | selectattr('mount', 'equalto', '/') | first).size_available > (8 if golden_worker_existing.stat.exists else 12) * 1024 ** 3
+    fail_msg: The worker needs at least 12 GiB free before initial installation.
+
+- name: Install the offline image worker tools
+  ansible.builtin.apt:
+    name:
+      - acl
+      - libguestfs-tools
+      # Required inside the libguestfs 1.50 appliance; dhcpcd is not a substitute.
+      - isc-dhcp-client
+      - qemu-utils
+      - qemu-system-x86
+      - openssh-client
+      - curl
+      - gnupg
+      - python3
+      - ubuntu-keyring
+    state: present
+    update_cache: true
+    install_recommends: false
+    policy_rc_d: 101
+
+- name: Create the unprivileged image worker
+  ansible.builtin.user:
+    name: "{{ golden_images_worker_user }}"
+    system: true
+    create_home: true
+    home: "{{ golden_images_state }}"
+    shell: /bin/bash
+    groups: kvm
+    append: true
+
+- name: Create code and private state directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /usr/local/libexec, owner: root, mode: "0755"}
+    - {path: "{{ golden_images_code }}", owner: root, mode: "0755"}
+    - {path: "{{ golden_images_code }}/scripts", owner: root, mode: "0755"}
+    - {path: "{{ golden_images_code }}/scripts/image-worker-bin", owner: root, mode: "0755"}
+    - {path: "{{ golden_images_code }}/images", owner: root, mode: "0755"}
+    - {path: "{{ golden_images_state }}", owner: "{{ golden_images_worker_user }}", mode: "0700"}
+    - {path: "{{ golden_images_state }}/.ssh", owner: "{{ golden_images_worker_user }}", mode: "0700"}
+    - {path: /var/cache/deepthot-image-kernel, owner: root, mode: "0755"}
+
+- name: Install the worker source
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/scripts/{{ item }}"
+    dest: "{{ golden_images_code }}/scripts/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - golden_images.py
+    - golden_prepare.py
+    - golden_accept.py
+    - golden_refresh.py
+    - golden_releases.py
+    - golden_proxmox.py
+    - log-session.py
+
+- name: Install the worker-local network backend selector
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/scripts/image-worker-bin/passt"
+    dest: "{{ golden_images_code }}/scripts/image-worker-bin/passt"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the release catalogue
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/images/catalog.json"
+    dest: "{{ golden_images_code }}/images/catalog.json"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Check whether the append-only command log already exists
+  ansible.builtin.stat:
+    path: "{{ golden_images_code }}/chat.log"
+  register: golden_worker_log
+
+- name: Initialize the append-only command log without replacing existing contents
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ golden_images_code }}/chat.log"
+    owner: "{{ golden_images_worker_user }}"
+    group: "{{ golden_images_worker_user }}"
+    mode: "0600"
+    force: false
+  when: not golden_worker_log.stat.exists
+
+- name: Maintain the command log ownership without changing its reader ACL
+  ansible.builtin.file:
+    path: "{{ golden_images_code }}/chat.log"
+    owner: "{{ golden_images_worker_user }}"
+    group: "{{ golden_images_worker_user }}"
+
+- name: Allow the owner to follow the worker command log without administrator access
+  ansible.posix.acl:
+    path: "{{ golden_images_code }}/chat.log"
+    entity: "{{ item }}"
+    etype: user
+    permissions: r
+    state: present
+  loop: "{{ golden_images_log_readers }}"
+
+- name: Generate the dedicated worker key when absent
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - "{{ golden_images_worker_user }}"
+      - --
+      - ssh-keygen
+      - -q
+      - -t
+      - ed25519
+      - -N
+      - ""
+      - -C
+      - deepthot-imagebuilder
+      - -f
+      - "{{ golden_images_state }}/.ssh/id_ed25519"
+    creates: "{{ golden_images_state }}/.ssh/id_ed25519"
+
+- name: Read only the worker public key
+  ansible.builtin.slurp:
+    src: "{{ golden_images_state }}/.ssh/id_ed25519.pub"
+  register: golden_worker_public_key
+  no_log: true
+
+- name: Pin the publisher host key from the trusted hypervisor connection
+  ansible.builtin.copy:
+    content: >-
+      heartogold.local.deepthot.org
+      {{ hostvars['heartogold'].golden_publisher_host_key.content | b64decode | trim }}
+    dest: "{{ golden_images_state }}/.ssh/known_hosts"
+    owner: "{{ golden_images_worker_user }}"
+    group: "{{ golden_images_worker_user }}"
+    mode: "0600"
+
+- name: Install the privileged appliance-kernel preparation helper
+  ansible.builtin.copy:
+    src: prepare-kernel.py
+    dest: /usr/local/libexec/deepthot-image-kernel
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the worker service and monthly timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - deepthot-golden-images.service
+    - deepthot-golden-images.timer
+  notify: Reload golden-image units
+
+- name: Load the current service definitions before timer reconciliation
+  ansible.builtin.meta: flush_handlers
+
+- name: Converge the monthly timer's requested state
+  ansible.builtin.systemd:
+    name: deepthot-golden-images.timer
+    enabled: "{{ golden_images_schedule_enabled | bool }}"
+    state: "{{ 'started' if golden_images_schedule_enabled | bool else 'stopped' }}"

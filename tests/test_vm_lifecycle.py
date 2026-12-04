@@ -60,7 +60,7 @@ class VMTests(unittest.TestCase):
         def run(*args):
             calls.append(args)
             if args[:3] == ('pvesh', 'get', '/cluster/resources'):
-                return json.dumps([{'vmid': 8000, 'name': 'deepthot-24-04', 'template': 1}])
+                return json.dumps([{'vmid': 8000, 'name': 'deepthot-ubuntu-24-04', 'template': 1}])
             if args[:2] == ('pvesh', 'get'):
                 return json.dumps(config)
             if args[:2] == ('qm', 'set'):

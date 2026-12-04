@@ -15,7 +15,7 @@ def main(spec):
     if any(v.get('name')==name and v.get('vmid')!=vmid for v in resources):raise ValueError('VM name belongs to another ID')
     created=target is None;changed=False
     if created:
-        template=next(v for v in resources if v.get('name')==spec.get('template','deepthot-24-04') and v.get('template')==1)
+        template=next(v for v in resources if v.get('name')==spec.get('template','deepthot-ubuntu-24-04') and v.get('template')==1)
         run('qm','clone',str(template['vmid']),str(vmid),'--name',name,'--full','1','--storage',spec.get('storage','heartogold'),'--format','qcow2');changed=True
     cfg=json.loads(run('pvesh','get',f'/nodes/{node}/qemu/{vmid}/config','--output-format','json'))
     desired={'name':name,'cores':spec.get('cores',2),'memory':spec.get('memory',2048),'cpu':'host','agent':'enabled=1,fstrim_cloned_disks=1','ciupgrade':0,'vga':'serial0','serial0':'socket','boot':'order=scsi0','ipconfig0':f"gw={spec.get('gateway','192.168.42.1')},ip={ip}",'nameserver':spec.get('dns','192.168.42.2'),'searchdomain':spec.get('domain','local.deepthot.org')}
