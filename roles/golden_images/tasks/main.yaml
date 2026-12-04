@@ -66,6 +66,7 @@
   loop:
     - golden_images.py
     - golden_prepare.py
+    - golden_repack.py
     - golden_accept.py
     - golden_refresh.py
     - golden_releases.py

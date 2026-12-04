@@ -15,11 +15,34 @@ import golden_releases as releases
 import golden_refresh as refresh
 import golden_prepare as prepare
 import golden_dispatch as dispatch
+import golden_repack as repack
 import tempfile
 import subprocess
 
 
 class GoldenImageTests(unittest.TestCase):
+    def test_repack_preserves_separate_boot_capacity_and_root_growth(self):
+        filesystems=[{"point":"/"}, {"point":"/boot/efi","bytes":200*repack.MIB},
+                     {"point":"/boot","bytes":1024*repack.MIB}]
+        layout=repack.partition_layout(filesystems,4*1024**3)
+        self.assertEqual((layout["/boot"][1]-layout["/boot"][0]+1)*512,1024*repack.MIB)
+        self.assertGreater(layout["/"][0],layout["/boot"][1])
+        self.assertGreater(layout["/boot"][0],layout["/boot/efi"][1])
+
+    def test_repack_does_not_invent_or_remove_boot_to_fit(self):
+        filesystems=[{"point":"/"}, {"point":"/boot/efi","bytes":200*repack.MIB}]
+        self.assertNotIn("/boot",repack.partition_layout(filesystems,2*1024**3))
+        filesystems.append({"point":"/boot","bytes":1800*repack.MIB})
+        with self.assertRaisesRegex(ValueError,"separate /boot"):
+            repack.partition_layout(filesystems,2*1024**3)
+
+    def test_occupied_template_fails_before_reading_image_or_mutating(self):
+        with mock.patch.object(proxmox,"config",return_value={"name":"existing"}):
+            with mock.patch.object(proxmox,"call") as call:
+                with self.assertRaisesRegex(ValueError,"Template ID already exists"):
+                    proxmox.main({"action":"template","key":"debian-13","vmid":201200})
+                call.assert_not_called()
+
     def test_checksum_exact_filename(self):
         sha="a"*64
         text=sha+"  image.qcow2.old\n"+"b"*64+" *image.qcow2\n"
@@ -93,7 +116,7 @@ class GoldenImageTests(unittest.TestCase):
                                        ({"WARNING":["network failure"]},[],False),
                                        ({},["module failed"],False)]:
             reply={"exitcode":2,"out-data":json.dumps({"status":"done","errors":errors,"recoverable_errors":warnings})}
-            with mock.patch.object(accept,"remote",return_value=reply):
+            with mock.patch.object(accept,"execute",return_value=reply):
                 if allowed:self.assertEqual(accept.cloud_status({}, {"key":"x"},1000,wait=True)["status"],"done")
                 else:
                     with self.assertRaises(RuntimeError):accept.cloud_status({}, {"key":"x"},1000,wait=True)
@@ -157,6 +180,18 @@ class GoldenImageTests(unittest.TestCase):
                 with self.assertRaises(ValueError):dispatch.identity("rocky-11",1002)
                 self.assertEqual(dispatch.identity("ubuntu-28-04",1002),1002)
                 self.assertEqual(dispatch.identity("ubuntu-28-04"),1002)
+
+
+    def test_ssh_host_key_must_match_controlled_console(self):
+        with tempfile.TemporaryDirectory() as directory:
+            scanned=subprocess.CompletedProcess([],0,"192.168.42.200 ssh-ed25519 AAAA\n","")
+            with mock.patch.object(accept,"remote",return_value={"keys":["ssh-ed25519 AAAA"]}),mock.patch.object(accept.subprocess,"run",return_value=scanned):
+                accept.prepare_ssh({}, {"key":"test"},81000,"192.168.42.200",Path(directory)/"key",Path(directory))
+            self.assertIn("StrictHostKeyChecking=yes",accept.SSH_SESSIONS.pop(81000))
+            with mock.patch.object(accept,"remote",return_value={"keys":["ssh-ed25519 DIFFERENT"]}),mock.patch.object(accept.subprocess,"run",return_value=scanned),mock.patch.object(accept.time,"monotonic",side_effect=[0,0,999]),mock.patch.object(accept.time,"sleep"):
+                with self.assertRaises(TimeoutError):
+                    accept.prepare_ssh({}, {"key":"test"},81000,"192.168.42.200",Path(directory)/"key",Path(directory))
+            self.assertNotIn(81000,accept.SSH_SESSIONS)
 
 
 if __name__=="__main__":

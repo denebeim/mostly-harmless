@@ -52,12 +52,31 @@ Extra packages can be added to images/catalog.json. Keep the baseline small.
 
 ## Resources and disk size
 
-The starting virtual disks are Ubuntu Minimal 4 GiB, Debian genericcloud
-3 GiB and Rocky Base 10 GiB. Ubuntu Minimal arrives at 3.5 GiB; a 4 GiB floor
-provides room for the requested editor and future package transactions. The
-builder preserves partition identifiers while growing that root partition.
-These sparse QCOW2 disks consume less physical storage than their virtual
-capacity. The builder never shrinks upstream partitions.
+The target starting disk is 2 GiB for all five releases, accepted only after a
+clone boots at that exact capacity and the separate growth test passes.
+Upstream images are larger (Ubuntu Minimal 3.5 GiB, Debian 3 GiB and Rocky Base
+10 GiB); those are temporary build sources rather than the desired VM minimum.
+The builder copies files into new native filesystems on a smaller disk, keeps
+all filesystem UUIDs and partition GUIDs. An upstream separate /boot remains
+a separate filesystem at its original capacity; its files are never merged into
+root. EFI filesystem bytes are copied intact. Root occupies the remaining
+space after EFI and boot. If the requested disk cannot hold the separate
+filesystems with the required headroom, the build fails; increase the per-image
+target_disk_gib rather than removing the boot partition. Images without a
+separate upstream /boot retain their existing mount layout.
+
+Rocky templates retain the latest installed kernel and omit duplicate rescue
+images. Emacs remains a required package, including its native-compilation
+compiler dependencies. Package updates happen on the larger temporary source
+before the final small image is assembled. Existing VM disks are never shrunk.
+
+The published Ubuntu generation remains 4 GiB. Rocky 9 and 10 were accepted
+and published at 2 GiB with the earlier merged-boot recipe. Those existing
+artifacts are unchanged by the source correction: future builds preserve an
+upstream separate /boot and may require a larger target_disk_gib. The worker
+must receive the corrected source before another scheduled build is allowed.
+Debian upstream already stores /boot within root, with a separate EFI filesystem;
+the repacker preserves that layout rather than merging a boot filesystem.
 
 The catalogue starts Ubuntu/Debian at one core and 512 MiB and Rocky at one core
 and 1024 MiB; actual acceptance results determine whether those are viable.
@@ -413,3 +432,55 @@ commands, preparation stages, candidate publication and real clone checks.
 Package operations may be quiet until the underlying tool completes. The
 current build work is a script running on Eddie; local model reviews are
 separate evidence and their responses are checked independently.
+
+## Rocky SELinux mode
+
+Joy selected permissive mode for the Rocky baseline. Denials are logged and do
+not block operation. The catalogue setting rocky_selinux_mode supplies the
+default; an individual image can override it with selinux_mode. Supported values
+are permissive, enforcing and disabled. The build configures both SELINUX in
+/etc/selinux/config and the early kernel command line, and acceptance checks the
+actual running mode. No policy exceptions are generated automatically.
+
+RPM kernel updates performed inside an offline appliance can inherit that
+appliance's kernel arguments. The finalizer replaces those with explicit VM
+arguments, uses the root filesystem UUID, and regenerates a generic dracut image.
+This prevents the build appliance's root UUID and boot flags from reaching the
+new VM.
+
+## Deferred follow-up work
+
+Mkosi evaluation and broader per-project release packaging are parked for later.
+A future release bundle can contain images, profiles and a matching update
+repository, including offline delivery when a project requires it. The current
+Deepthot image refresh remains monthly.
+
+Restore the previous netboot.xyz service separately for bare-metal installation
+and recovery. Its old compose definition is in the legacy configuration's
+netbootxyz directory. VM provisioning continues to use templates and cloud-init.
+
+## Debian commissioning — December 4, 2026
+
+Debian 13 passed real Proxmox clone acceptance with a 2 GiB starting disk and
+512 MiB RAM. The first clone passed cloud-init, injected SSH/sudo access, required
+packages and guest-agent checks, with no pending package upgrades. Its root
+filesystem grew at first boot on a larger disk and again after online disk
+enlargement, retaining the root filesystem UUID. The second clone booted at
+exactly 2 GiB and had distinct machine, virtual hardware and SSH host identities,
+while retaining the site's bootstrap public keys. Both disposable clones were
+removed after their checks. Canonical template ID is 1200.
+
+Prepared artifact SHA256:
+`a62e2342323c6f0d307fcaa46c7deb9e2b49e182308dd0c8c6b83638f89d7d65`.
+The upstream checksum was verified over official HTTPS; Debian's cloud directory
+did not provide a signed manifest. Build and acceptance records remain in the
+private persistent image-state directory alongside the package inventory and
+installed cloud-init schema. This is a tested recipe with provenance, not a
+bit-for-bit reproducible build: upstream latest URLs and package repositories
+can change.
+
+All 38 repository unit tests passed in the project virtual environment. The
+golden_images.yaml syntax check passed with the installed project collections.
+The corrected separate-/boot Rocky path has regression coverage but has not
+been built or boot-tested; the owner requested no Rocky rebuild. Eddie's worker
+was not redeployed or enabled during this Debian commissioning.

@@ -51,7 +51,7 @@ def discover(catalog):
     for year,codename in ubuntu_releases(text("https://changelogs.ubuntu.com/meta-release-lts")):
         key="ubuntu-"+str(year)+"-04"
         desired.append(dict(key=key,family="ubuntu",release=str(year)+".04",
-            template_id=None,active=True,memory_mib=512,minimum_disk_gib=4,
+            template_id=None,active=True,memory_mib=512,
             extra_packages=["cloud-guest-utils"],
             url=f"https://cloud-images.ubuntu.com/minimal/releases/{codename}/release/ubuntu-{year}.04-minimal-cloudimg-amd64.img",
             checksum="SHA256SUMS",signature="SHA256SUMS.gpg",

@@ -27,8 +27,7 @@
       "extra_packages": [
         "cloud-guest-utils"
       ],
-      "memory_mib": 512,
-      "minimum_disk_gib": 4
+      "memory_mib": 512
     },
     {
       "key": "ubuntu-24-04",
@@ -43,8 +42,7 @@
       "extra_packages": [
         "cloud-guest-utils"
       ],
-      "memory_mib": 512,
-      "minimum_disk_gib": 4
+      "memory_mib": 512
     },
     {
       "key": "rocky-10",
@@ -92,5 +90,7 @@
       ],
       "memory_mib": 512
     }
-  ]
+  ],
+  "default_disk_gib": 2,
+  "rocky_selinux_mode": "permissive"
 }

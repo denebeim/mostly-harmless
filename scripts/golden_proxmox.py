@@ -91,6 +91,8 @@ def main(data):
     if not (1000 <= vmid < 1300 or 81000 <= vmid < 81300 or 181000 <= vmid < 181300 or 201000 <= vmid < 201300) or not all(c.isalnum() or c == "-" for c in key):
         raise ValueError("Invalid image identity")
     if action == "template":
+        if config(vmid) is not None:
+            raise ValueError("Template ID already exists; inspect before reuse")
         image = Path(data["path"]).resolve()
         expected = data["sha256"]
         if not image.is_relative_to("/mnt/pve/heartogold/deepthot-images"):
@@ -102,8 +104,6 @@ def main(data):
         if h.hexdigest() != expected:
             raise ValueError("Transferred image checksum mismatch")
         keyfile,keys,fingerprints = bootstrap_access()
-        if existing:
-            raise ValueError("Template ID already exists; inspect before reuse")
         description = json.dumps({"owner": MARKER, "kind": "template", "key": key, "sha256": expected})
         call("qm", "create", vmid, "--name", "deepthot-" + key + ("-candidate" if vmid >= 200000 else ""), "--ostype", "l26",
              "--memory", data["memory_mib"], "--cores", 1, "--cpu", "host",

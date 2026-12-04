@@ -71,7 +71,7 @@ def dispatch(data, stream):
     allowed = {
         "template":candidates, "mark-accepted":candidates,
         "delete-candidate":candidates, "promote":{template_id},
-        "clone":tests, "ready":tests, "exec":tests,
+        "clone":tests, "ready":tests, "exec":tests, "console-keys":tests,
         "grow":tests, "delete":tests,
     }
     if action not in allowed or vmid not in allowed[action]:
