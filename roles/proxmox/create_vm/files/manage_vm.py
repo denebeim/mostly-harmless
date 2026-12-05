@@ -6,6 +6,8 @@ def run(*args):
     return subprocess.run(list(args),check=True,capture_output=True,text=True).stdout.strip()
 
 def main(spec):
+    first_boot_updates=spec.get('first_boot_updates',True)
+    if not isinstance(first_boot_updates,bool):raise ValueError('first_boot_updates must be a boolean')
     vmid=int(spec['id']);name=spec['name'];node=spec.get('node','heartogold')
     if vmid < 100 or not re.fullmatch(r'[a-z][a-z0-9-]+',name):raise ValueError('Invalid VM identity')
     ip=ipaddress.ip_interface(spec['ip'] if '/' in spec['ip'] else spec['ip']+'/24')
@@ -18,7 +20,7 @@ def main(spec):
         template=next(v for v in resources if v.get('name')==spec.get('template','deepthot-ubuntu-24-04') and v.get('template')==1)
         run('qm','clone',str(template['vmid']),str(vmid),'--name',name,'--full','1','--storage',spec.get('storage','heartogold'),'--format','qcow2');changed=True
     cfg=json.loads(run('pvesh','get',f'/nodes/{node}/qemu/{vmid}/config','--output-format','json'))
-    desired={'name':name,'cores':spec.get('cores',2),'memory':spec.get('memory',2048),'cpu':'host','agent':'enabled=1,fstrim_cloned_disks=1','ciupgrade':0,'vga':'serial0','serial0':'socket','boot':'order=scsi0','ipconfig0':f"gw={spec.get('gateway','192.168.42.1')},ip={ip}",'nameserver':spec.get('dns','192.168.42.2'),'searchdomain':spec.get('domain','local.deepthot.org')}
+    desired={'name':name,'cores':spec.get('cores',2),'memory':spec.get('memory',2048),'cpu':'host','agent':'enabled=1,fstrim_cloned_disks=1','ciupgrade':int(first_boot_updates),'vga':'serial0','serial0':'socket','boot':'order=scsi0','ipconfig0':f"gw={spec.get('gateway','192.168.42.1')},ip={ip}",'nameserver':spec.get('dns','192.168.42.2'),'searchdomain':spec.get('domain','local.deepthot.org')}
     if 'tags' in spec:
         preserved = set(spec.get('preserve_tags', []))
         requested = set(spec['tags'])

@@ -167,7 +167,7 @@ def main(data):
              data["storage"] + ":0,efitype=4m,pre-enrolled-keys=0,format=qcow2",
              "--net0", "virtio,bridge=" + data["bridge"], "--serial0", "socket", "--vga", "serial0",
              "--scsihw", "virtio-scsi-single", "--agent", "enabled=1,fstrim_cloned_disks=1",
-             "--scsi1", data["storage"] + ":cloudinit", "--ciuser", "ansible", "--ciupgrade", 0,
+             "--scsi1", data["storage"] + ":cloudinit", "--ciuser", "ansible", "--ciupgrade", 1,
              "--citype", "nocloud", "--sshkeys", keyfile, "--ipconfig0", "ip=dhcp", "--nameserver", data["dns"],
              "--searchdomain", data["search_domain"], "--tags", "deepthot-golden",
              "--description", description, "--scsi0",
@@ -257,6 +257,7 @@ def main(data):
                  "--description",json.dumps(description))
             call("qm", "set", vmid, "--description", json.dumps(description), "--tags", "deepthot-golden")
             call("qm", "template", vmid)
+        call("qm","set",vmid,"--ciupgrade",1)
         return {"status": "promoted", "vmid": vmid}
     owner(vmid, key, "test")
     if action == "console-keys":

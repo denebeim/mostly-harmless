@@ -8,7 +8,7 @@ module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 class VMTests(unittest.TestCase):
     def fixture(self):
         spec={'name':'fixture','id':8314,'ip':'192.168.42.250','tags':[]}
-        conf={'name':'fixture','cores':2,'memory':2048,'cpu':'host','agent':'enabled=1,fstrim_cloned_disks=1','ciupgrade':0,'vga':'serial0','serial0':'socket','boot':'order=scsi0','ipconfig0':'gw=192.168.42.1,ip=192.168.42.250/24','nameserver':'192.168.42.2','searchdomain':'local.deepthot.org','net0':'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0','scsi0':'heartogold:8314/root,size=12G'}
+        conf={'name':'fixture','cores':2,'memory':2048,'cpu':'host','agent':'enabled=1,fstrim_cloned_disks=1','ciupgrade':1,'vga':'serial0','serial0':'socket','boot':'order=scsi0','ipconfig0':'gw=192.168.42.1,ip=192.168.42.250/24','nameserver':'192.168.42.2','searchdomain':'local.deepthot.org','net0':'virtio=AA:BB:CC:DD:EE:FF,bridge=vmbr0','scsi0':'heartogold:8314/root,size=12G'}
         calls=[]
         def run(*args):
             calls.append(args)
@@ -18,6 +18,25 @@ class VMTests(unittest.TestCase):
             if args[:2]==('qm','set'):return ''
             raise AssertionError(args)
         return spec,conf,calls,run
+
+    def test_first_boot_updates_default_on_and_can_be_disabled(self):
+        spec,conf,calls,run=self.fixture()
+        conf['ciupgrade']=0
+        with patch.object(module,'run',run):module.main(spec)
+        self.assertIn(('qm','set','8314','--ciupgrade','1'),calls)
+        spec,conf,calls,run=self.fixture()
+        spec['first_boot_updates']=False
+        with patch.object(module,'run',run):module.main(spec)
+        self.assertIn(('qm','set','8314','--ciupgrade','0'),calls)
+        calls.clear();conf['ciupgrade']=0
+        with patch.object(module,'run',run):result=module.main(spec)
+        self.assertFalse(result['changed'])
+
+    def test_first_boot_updates_requires_boolean_before_mutation(self):
+        spec,conf,calls,run=self.fixture();spec['first_boot_updates']='false'
+        with patch.object(module,'run',run),self.assertRaisesRegex(ValueError,'boolean'):
+            module.main(spec)
+        self.assertEqual(calls,[])
 
     def test_existing_vm_is_unchanged_and_mac_preserved(self):
         spec,conf,calls,run=self.fixture()

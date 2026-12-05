@@ -129,7 +129,7 @@ These controls were checked against qm help set on the actual hypervisor.
 | ciuser | Guest account to receive injected access; ansible for managed clones |
 | sshkeys | Path to a public-key file on the Proxmox host, not key text |
 | cipassword | Sets a guest password; leave unset and use SSH keys |
-| ciupgrade | Proxmox defaults to 1; explicitly set 0 for these pre-updated images |
+| ciupgrade | Default 1 for normal clones; vm.first_boot_updates: false sets 0. Acceptance clones explicitly use 0. |
 | citype | nocloud for these Linux images; other providers and Windows differ |
 | ipconfig0 | DHCP or static IPv4/IPv6 and gateways for net0 |
 | ipconfigN | Configuration matching the corresponding additional virtual NIC |
@@ -178,7 +178,7 @@ older image.
 | SSH access | ssh_authorized_keys, ssh_pwauth, disable_root, allow_public_ssh_keys | Who can log in and by what method |
 | SSH host identity | ssh_deletekeys, ssh_genkeytypes, ssh_keys | Generate new host keys; never clone private host keys |
 | Passwords | chpasswd, password, lock_passwd | Avoid cleartext or shared passwords in templates and seed data |
-| Package work | package_update, package_upgrade, packages, package_reboot_if_required | Optional first-boot work; defaults here do not force upgrades |
+| Package work | package_update, package_upgrade, packages, package_reboot_if_required | Normal clones upgrade on first boot; the VM declaration can opt out |
 | APT | apt sources, mirrors, primary/security, preserve_sources_list | Debian/Ubuntu repositories and signing configuration |
 | RPM repositories | yum_repos and distro-supported package configuration | Rocky repositories, keys and package-manager differences |
 | Partition growth | growpart mode, devices, ignore_growroot_disabled | Expand the root partition when the virtual disk is larger |
@@ -232,10 +232,38 @@ before networkd needs DHCP. It removes SSH host keys and old leases, clears
 package caches and logs, and compacts the QCOW2 image. The template stays
 powered off. Each clone then creates its own identity and host keys.
 
-Both image defaults package_update/package_upgrade and Proxmox ciupgrade are
-set deliberately. User-data has higher precedence than baked defaults, so a
-caller can explicitly request package work when needed. This does not disable
-the distribution's normal security-update services.
+Normal VMs upgrade packages on first boot by default, even when the source image
+is current. Set the VM declaration's switch to false to disable that upgrade:
+
+```yaml
+vm:
+  name: example
+  id: 8316
+  ip: 192.168.42.250
+  first_boot_updates: false
+```
+
+Omitting first_boot_updates enables the upgrade. This controls Proxmox ciupgrade
+and therefore cloud-init's once-per-instance package upgrade. The base role waits
+for cloud-init before installing packages, so it does not race first-boot APT.
+Changing the flag on an already initialized guest changes its seed settings; it
+does not rerun first-boot modules or immediately upgrade that running guest.
+
+The sealed image keeps package_update and package_upgrade false as fallback
+values. Proxmox emits package_upgrade: true when ciupgrade is enabled, overriding
+the fallback; when disabled it omits that setting, allowing the false fallback
+to make the opt-out work. cloud-init refreshes package metadata when performing
+an upgrade. Custom user-data can override this policy and must be reviewed if
+cicustom is used.
+
+Image acceptance clones explicitly set ciupgrade to 0 so tests measure the
+prepared artifact rather than repair it at first boot. They independently check
+for pending upgrades. The separate vm.update_packages switch still defaults
+false: set it true to request an Ansible package upgrade on playbook runs,
+including existing guests. Package installation and repository-cache refreshes
+can still occur with first_boot_updates false; installing selected packages is
+not the same as upgrading every installed package. Distribution background
+security-update services are not disabled by this switch.
 
 Reference: [cloud-init clean](https://docs.cloud-init.io/en/latest/reference/cli.html).
 
