@@ -1364,3 +1364,11 @@ configuration references. Playbook syntax and whitespace checks passed. No code
 logic changed and no live playbook, service, file, ACL or package was touched.
 Repository cooperating-agent logging continues through the required shared
 wrapper; this change concerns the deployed image worker only.
+
+### 2026-12-04 18:20 MST — default new VMs to Ubuntu 26.04 LTS
+
+Joy explicitly replaced the compatibility-preserving Ubuntu 24.04 default with
+26 LTS. Both the role's clone default and manage_vm.py template fallback now
+use deepthot-ubuntu-26-04 (accepted template 1000). Updated operator docs, the
+existing new-VM fixture and decision D008. Nine VM lifecycle tests and whitespace
+checks passed. Existing guests and published templates were not changed.
