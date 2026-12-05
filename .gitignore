@@ -315,3 +315,13 @@ __marimo__/
 !/tests/test_golden_images.py
 !/tests/test_golden_recovery.py
 !/docs/decisions.md
+
+# Reviewed Magrathea lab source and synthetic examples only.
+!/magrathea_ipa.yaml
+!/docs/bootstrap-lab/
+/docs/bootstrap-lab/*
+!/docs/bootstrap-lab/foundation.md
+!/docs/bootstrap-lab/current-state.md
+!/docs/bootstrap-lab/ipa.md
+!/docs/bootstrap-lab/ipa-example.yaml
+!/docs/bootstrap-lab/ipa-inventory-example.ini
