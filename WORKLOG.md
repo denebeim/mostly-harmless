@@ -1818,3 +1818,10 @@ Author: sis
 
 - Closed and verified [#10](https://github.com/denebeim/mostly-harmless/pull/10) and [#17](https://github.com/denebeim/mostly-harmless/pull/17) without merging. #10 was an old Hermes CLI follow-up; #17 was superseded by the owner acceptance workflow.
 - Verified both original tips and saved a complete-history Git bundle. The remote branches remain; deletion needs write access for Git refs. No runtime changes.
+
+## 2026-12-05T23:00:38Z | Started the Magrathea lab IPA bootstrap
+
+Author: sis
+
+- Created [IPA issue #73](https://github.com/denebeim/mostly-harmless/issues/73) and pushed the initial guarded Rocky 9 source to [draft PR #69](https://github.com/denebeim/mostly-harmless/pull/69). Its default plan does not contact a guest. The isolated lab apply path is explicit; existing-machine mode is not enabled.
+- Pinned Ansible syntax passed. The synthetic plan and seven refusal cases passed on Ansible 2.19 with SSH disabled; the pinned 2.21 runtime could not start its local RPC server here. No VM allocation, live test or merge occurred. Next: verify lab isolation, target and prerequisites, then authorize a disposable apply and validation.
