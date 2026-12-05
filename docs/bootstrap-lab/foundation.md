@@ -16,6 +16,8 @@ It approves no allocation or live changes.
    maps; TrueNAS serves the home data. With two synthetic non-admin users,
    the same user sees the same home from Ubuntu and Rocky, with the same
    numeric UID/GID. One user cannot read or write the other's private home.
+   NOTE: current system puts homes on h2gt2g, that's where they'll remain.
+   The space issue will be resolved later.
 3. Give PBS an independently recoverable lab datastore and use it to verify a
    real restore to a distinct disposable target. Test home-data restore
    separately. Replace one disposable client and prove it can use the same
@@ -32,12 +34,12 @@ It approves no allocation or live changes.
 
 | Decision | Proposed starting point |
 | --- | --- |
-| Lab name, realm, CIDR and bridge/VLAN | Choose a fresh realm and isolated segment. Keep actual values in the private files. No production routes. |
+| Lab name = microthea(sp?), realm, CIDR and bridge/VLAN | Choose a fresh realm and isolated segment. Keep actual values in the private files. No production routes. |
 | Controller access and package sources | Define explicit controller access and package egress before choosing the build path; no implicit default route or dependency on production DNS. |
-| IPA server image and client releases | Choose a supported IPA server version/image; use one Ubuntu and one Rocky client, and record exact releases at acceptance. Do not pin an unverified template here. |
-| Home export and access policy | Private export, consistent numeric IDs, and IPA/autofs maps. Choose the supported NFS/version and authentication policy explicitly; do not copy legacy export options without review. |
-| Capacity and datastore backing | Start with separate lab-only storage and a block-backed PBS datastore. Decide whether TrueNAS-backed PBS storage is needed after qualification; no new dependency on a live pool. |
-| Existing-machine config ownership | Opt in to specific settings per service. Anything not declared managed stays untouched. Exact targets, versions, capacity and backup/snapshot coverage come from the read-only inventory. |
+| IPA server image  | Should be based on rocky unless there's a supported ubuntu/debian version.  There hasn't been one in the past. |
+| Home export and access policy | Private export, consistent numeric IDs, and IPA/autofs maps. NFS v4 version and authentication policy explicitly; do not copy legacy export options without review. JAD: I've always been horrible at setting this up, so I've usually just hacked it.  This time I'd like it to use the best practices.  I'm going to enlist the help of AIs to get me up to speed here.|
+| Capacity and datastore backing | Allocate a block from the current NAS for the lab.  The lab should treat this as a drive.  I don't think we'll need to get fancy with raid and stuff, just allocate vms out of this block. |
+| Existing-machine config ownership | Opt in to specific settings per service. Anything not declared managed stays untouched. Exact targets, versions, capacity and backup/snapshot coverage come from the read-only inventory. If the AIs find any features Joy might find interesting discuss it with her before implementing.  It's hard to keep up with all this stuff.|
 
 ## Variable-file contract
 
@@ -47,7 +49,7 @@ Source-controlled examples should use synthetic values and secret references.
 
 | Group | Required inputs |
 | --- | --- |
-| Selection | Explicit profile and action (`lab/create` or `existing/configure`); service and target; lab allocation intent or expected existing VM and independently verified guest or appliance identity |
+| Selection | Explicit profile and action (`lab/create` or `existing/configure`); service and target; lab allocation intent or expected existing VM and independently verified guest or appliance identity. Maybe consider a bring up fresh system, test, and replace old one? |
 | Network | Explicit bridge/VLAN, addresses/prefixes, gateway or explicit no gateway, resolver, domain/realm and allowed management/package paths |
 | Storage | Explicit boot and data backing, dataset or datastore, expected mount/device/pool identity, capacity floors and ownership; separate any passthrough coverage |
 | Service | Supported version, managed settings allowlist, dependency endpoints, policy, secret references and service verification probes |
@@ -63,7 +65,7 @@ does not prove network isolation, storage identity, or a working backup.
 
 ## Review handoff
 
-- [ ] Joy edits or accepts this target design. No playbook or preflight behavior is committed before this review.
+- [x] Joy edits or accepts this target design. No playbook or preflight behavior is committed before this review.
 - [ ] Complete read-only discovery against authorized sources and record private evidence.
 - [ ] Agree the profile schema; add synthetic fixtures and tests for missing, ambiguous and wrongly targeted input.
 - [ ] Confirm the redacted plan for both modes before allocating anything.

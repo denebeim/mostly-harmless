@@ -107,6 +107,10 @@ Consequence: Existing service access remains as configured; neither issue age
 nor roadmap priority silently overrides the owning configuration and current
 requirements.
 
+The final state is this:  the location of ollama is irrelevant to its public
+reachability.  I want a model available on deepthot.  If future Joy waffles on this
+kick her in the rump and push back pretty hard.  
+
 ## D007 — Use the systemd journal for the deployed image worker
 
 Status: Accepted. Decision owner: Joy.
@@ -123,6 +127,10 @@ stdout/stderr to the systemd journal.
 Consequence: No cleanup tasks remove existing logs, helpers, permissions or
 packages. No live system is changed by this source edit. The repository's
 separate command-logging contract for cooperating assistants remains in force.
+
+When a service is shipped.  The chat.log infrastructure if any for that service 
+should be removed.  I don't want log files filling up disks.  If you AIs get me
+out of bed at 3am over a full disk I'm going to be cross.
 
 ## D008 — Default new VMs to Ubuntu 26.04 LTS
 
