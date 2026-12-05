@@ -16,7 +16,22 @@ import time
 
 from golden_images import ROOT, atomic_json, digest, run, selected
 
-GROW_ROOT = 'set -eu\nuuid=$(findmnt -n -o UUID /)\n[ -n "$uuid" ]\nroot=$(readlink -f "$(findfs UUID="$uuid")")\npartition=$(basename "$root")\nparent=$(lsblk -n -o PKNAME "$root" | head -1)\nnumber=$(cat "/sys/class/block/$partition/partition")\ngrowpart "/dev/$parent" "$number"\nfstype=$(findmnt -n -o FSTYPE /)\ncase "$fstype" in\n  ext4) resize2fs "$root" ;;\n  xfs) xfs_growfs / ;;\n  *) echo "Unsupported root filesystem: $fstype" >&2; exit 1 ;;\nesac\ndf -B1 --output=size /\n'
+GROW_ROOT = """set -eu
+uuid=$(findmnt -n -o UUID /)
+[ -n "$uuid" ]
+root=$(readlink -f "$(findfs UUID="$uuid")")
+partition=$(basename "$root")
+parent=$(lsblk -n -o PKNAME "$root" | head -1)
+number=$(cat "/sys/class/block/$partition/partition")
+growpart "/dev/$parent" "$number"
+fstype=$(findmnt -n -o FSTYPE /)
+case "$fstype" in
+  ext4) resize2fs "$root" ;;
+  xfs) xfs_growfs / ;;
+  *) echo "Unsupported root filesystem: $fstype" >&2; exit 1 ;;
+esac
+df -B1 --output=size /
+"""
 
 SSH_SESSIONS = {}
 
