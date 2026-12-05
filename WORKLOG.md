@@ -1277,3 +1277,30 @@ No main merge yet. Original checkout changes remain untouched.
 Live Eddie read-only check at 16:11 MST: timer inactive/disabled; service
 failed/disabled from prior commissioning. No service reset, restart, deployment
 or scheduling change performed. PR #55 reports CLEAN/MERGEABLE.
+
+### 2026-12-04 17:22 MST — Sourcery findings addressed on PR #55
+
+Joy asked to fix all Sourcery bugs. Read all 20 review threads, including 12
+functional/security findings and eight subprocess audit warnings. Commit da083fd
+fixes the confirmed problems: HTTPS-only protocols and redirects; validated
+single-line restricted worker key; nonempty signing-keyring check; bounded
+publisher/upload/Proxmox calls; verified candidate reuse and lost-response
+recovery; pending-update rejection and rebuild; discovery proposal and exact
+batch-resume journal; stage-all-before-publication barrier; atomic clone
+ownership; preserved fallback volumes and imported-volume cleanup on rollback;
+and retryable retirement after successful publication.
+
+The keyring package diagnosis was corrected: the installed ubuntu-keyring owns
+/usr/share/keyrings/ubuntu-cloudimage-keyring.gpg, confirmed by dpkg-query. The
+registry-test recursion did not reproduce because its Path alias was independent
+of dispatch.Path; the alias is now explicit. All dynamic subprocess sites were
+audited: argv lists and explicit shell=False, quoted deliberate remote shell
+commands, validated hostname and test-LAN addresses. Findings are explained in
+the tracked guide. All 20 original threads were marked resolved.
+
+54 tests pass, including new failure-path coverage. Ansible syntax and diff
+whitespace checks pass. Live qm help clone confirmed --description support; no
+live resources were created or modified during these fixes. No rebuilds,
+deployments, timer changes or merges. Source branch is clean after push.
+GitGuardian passed on da083fd. As of 17:21 MST no new Sourcery review/check had
+appeared for that commit; do not claim a clean fresh automated review.
