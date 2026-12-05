@@ -123,3 +123,17 @@ stdout/stderr to the systemd journal.
 Consequence: No cleanup tasks remove existing logs, helpers, permissions or
 packages. No live system is changed by this source edit. The repository's
 separate command-logging contract for cooperating assistants remains in force.
+
+## D008 — Default new VMs to Ubuntu 26.04 LTS
+
+Status: Accepted. Decision owner: Joy.
+
+Context: The first golden-image integration kept Ubuntu 24.04 LTS as the default
+to preserve the previous release choice. Joy explicitly requested 26 LTS instead.
+
+Decision: The create-VM role and shared lifecycle helper default to
+deepthot-ubuntu-26-04, accepted template 1000. An explicit vm.template can
+select another release.
+
+Consequence: Newly created VMs that omit a template use Ubuntu 26.04 LTS.
+Existing VMs are not rebuilt or upgraded by changing this default.

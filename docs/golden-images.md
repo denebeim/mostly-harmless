@@ -28,8 +28,9 @@ Point releases refresh the existing template.
 
 At Joy's request, old templates 902, 911, 915, 931, 1001, 1100 and 1102
 were removed after checking 58 existing VM file disks for backing dependencies. Existing machine creation
-now defaults to deepthot-ubuntu-24-04, preserving the previous default release
-while using its accepted replacement. Existing guests are not rebuilt.
+now defaults to deepthot-ubuntu-26-04 (Ubuntu 26.04 LTS, template 1000),
+as requested by Joy on December 4. Explicit vm.template declarations can select
+a different accepted release. Existing guests are not rebuilt.
 
 Upstream release information: [Ubuntu](https://wiki.ubuntu.com/Releases),
 [Rocky image formats](https://docs.rockylinux.org/teams/rel_eng/image/),
