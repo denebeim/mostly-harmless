@@ -107,9 +107,20 @@ Consequence: Existing service access remains as configured; neither issue age
 nor roadmap priority silently overrides the owning configuration and current
 requirements.
 
-The final state is this:  the location of ollama is irrelevant to its public
-reachability.  I want a model available on deepthot.  If future Joy waffles on this
-kick her in the rump and push back pretty hard.  
+Clarification (December 5, 2026): Keep a model available through Deepthot's
+intended client-facing access path, regardless of where Ollama runs. Public
+or remote access, if approved, goes through the authenticated front end
+(such as LibreChat), not directly to the unauthenticated Ollama API. Do not
+publish or forward the raw Ollama port to the internet.
+
+For the Docker migration in #14, the target is an internal Docker network
+reachable only by approved stack services, with no host/LAN port published
+for the raw API. Inventory existing LAN consumers and agree on how each
+authorized client will reach the model before removing its current path.
+This clarifies the target boundary, not current state or authorization to
+change the listener. Push back on changes that would drop Deepthot's model
+availability or bypass its access controls.
+
 
 ## D007 — Use the systemd journal for the deployed image worker
 
@@ -128,9 +139,14 @@ Consequence: No cleanup tasks remove existing logs, helpers, permissions or
 packages. No live system is changed by this source edit. The repository's
 separate command-logging contract for cooperating assistants remains in force.
 
-When a service is shipped.  The chat.log infrastructure if any for that service 
-should be removed.  I don't want log files filling up disks.  If you AIs get me
-out of bed at 3am over a full disk I'm going to be cross.
+Release policy: Do not ship a service-specific `chat.log`, wrapper or
+unbounded debug log as a permanent service component. Use the normal
+bounded service logging path (the systemd journal for this worker).
+Preserve the separate controller-side `scripts/log-session.py` and shared
+`chat.log` command transcript required by [CONTROLLER.md](../CONTROLLER.md).
+This policy does not authorize deleting existing logs or changing live
+services.
+
 
 ## D008 — Default new VMs to Ubuntu 26.04 LTS
 
