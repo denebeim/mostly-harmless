@@ -4,12 +4,20 @@ Draft work package for the last two checklist items in [#59](https://github.com/
 Prerequisites: [foundation #66](https://github.com/denebeim/mostly-harmless/pull/66), [IPA #69](https://github.com/denebeim/mostly-harmless/pull/69), [TrueNAS #67](https://github.com/denebeim/mostly-harmless/pull/67), [PBS #68](https://github.com/denebeim/mostly-harmless/pull/68).
 No allocation or test result is claimed here.
 
+## Build and test order
+
+Finish and verify all three isolated lab servers first: IPA, then TrueNAS,
+then PBS. Enroll two disposable clients, **one Ubuntu and one Rocky**, and
+record each release/template. Run login, roaming-home and isolation checks
+from both clients (including writing a sentinel on each and reading it from
+the other). Rebuild at least one client and repeat the cross-client checks.
+
 ## Acceptance matrix
 
 | Case | Pass condition |
 | --- | --- |
 | Isolation | Authorized lab uses only declared static addresses and lab IPA DNS; no DHCP, production DNS/DHCP changes, production data, or lab routes to production |
-| Identity | Two synthetic users can log in on two clean test clients; each has consistent numeric UID/GID on both clients and in storage |
+| Identity | Two synthetic users can log in on both clean test clients (Ubuntu and Rocky); each has consistent numeric UID/GID on both clients and in storage |
 | Roaming homes | Each user creates a sentinel file on one client and sees it, with expected numeric ownership and permissions, on the other |
 | Negative access | Each user is denied read and write to the other's private home; an unprivileged client cannot perform unauthorized storage or PBS administration |
 | Repeat run | A second apply reports no unexplained changes; synthetic data and ownership survive |
