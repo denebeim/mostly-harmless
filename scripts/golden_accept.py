@@ -65,42 +65,79 @@ def prepare_ssh(catalog,image,vmid,address,private,directory):
 
 
 PACKAGE_REPORT = r"""python3 - <<'PY'
-import json,pathlib,subprocess,shutil,hashlib,base64
+import json, pathlib, subprocess, shutil, hashlib, base64
+
+
 def cmd(*args):
- r=subprocess.run(args,text=True,shell=False, capture_output=True)
- if r.returncode: raise RuntimeError(r.stderr+r.stdout)
- return r.stdout.strip()
-packages=['qemu-guest-agent','emacs-nox','cloud-init','openssh-server','sudo','python3']
-manager='dpkg-query' if shutil.which('dpkg-query') else 'rpm'
-installed={}
+    r = subprocess.run(args, text=True, shell=False, capture_output=True)
+    if r.returncode:
+        raise RuntimeError(r.stderr + r.stdout)
+    return r.stdout.strip()
+
+
+packages = [
+    'qemu-guest-agent',
+    'emacs-nox',
+    'cloud-init',
+    'openssh-server',
+    'sudo',
+    'python3',
+]
+manager = 'dpkg-query' if shutil.which('dpkg-query') else 'rpm'
+installed = {}
+
 for p in packages:
- if manager=='dpkg-query':
-  installed[p]=cmd('dpkg-query','-W','-f='+chr(36)+'{Status} '+chr(36)+'{Version}',p)
-  assert installed[p].startswith('install ok installed'),(p,installed[p])
- else: installed[p]=cmd('rpm','-q','--whatprovides',p)
-auth=pathlib.Path('/home/ansible/.ssh/authorized_keys').read_text().splitlines()
-fingerprints=['SHA256:'+base64.b64encode(hashlib.sha256(base64.b64decode(line.split()[1])).digest()).decode().rstrip('=') for line in auth if line.startswith(('ssh-','ecdsa-'))]
+    if manager == 'dpkg-query':
+        installed[p] = cmd(
+            'dpkg-query',
+            '-W',
+            '-f=' + chr(36) + '{Status} ' + chr(36) + '{Version}',
+            p,
+        )
+        assert installed[p].startswith('install ok installed'), (p, installed[p])
+    else:
+        installed[p] = cmd('rpm', '-q', '--whatprovides', p)
+
+auth = pathlib.Path('/home/ansible/.ssh/authorized_keys').read_text().splitlines()
+fingerprints = [
+    'SHA256:' + base64.b64encode(
+        hashlib.sha256(base64.b64decode(line.split()[1])).digest()
+    ).decode().rstrip('=')
+    for line in auth
+    if line.startswith(('ssh-', 'ecdsa-'))
+]
+
 print(json.dumps({
- 'authorized_key_fingerprints':fingerprints,
- 'hostname':cmd('hostname'),
- 'machine_id':pathlib.Path('/etc/machine-id').read_text().strip(),
- 'hardware_uuid':pathlib.Path('/sys/class/dmi/id/product_uuid').read_text().strip(),
- 'ssh_host_key':pathlib.Path('/etc/ssh/ssh_host_ed25519_key.pub').read_text().strip(),
- 'packages':installed,
- 'emacs_version':cmd('emacs','--batch','--eval','(princ emacs-version)'),
- 'agent_state':cmd('systemctl','is-active','qemu-guest-agent'),
- 'selinux_state':cmd('getenforce') if shutil.which('getenforce') else 'not-installed',
- 'root_bytes':int(cmd('df','-B1','--output=size','/').splitlines()[-1]),
- 'root_available_bytes':int(cmd('df','-B1','--output=avail','/').splitlines()[-1]),
- 'root_used_bytes':int(cmd('df','-B1','--output=used','/').splitlines()[-1]),
- 'efi_used_bytes':int(cmd('df','-B1','--output=used','/boot/efi').splitlines()[-1]),
- 'root_source':cmd('findmnt','-n','-o','SOURCE','/'),
- 'root_uuid':cmd('findmnt','-n','-o','UUID','/'),
- 'kernel_command_line':pathlib.Path('/proc/cmdline').read_text().strip(),
- 'fstab':pathlib.Path('/etc/fstab').read_text(),
- 'root_fstype':cmd('findmnt','-n','-o','FSTYPE','/'),
- 'os_release':pathlib.Path('/etc/os-release').read_text(),
- 'memory':cmd('free','-m'),
+    'authorized_key_fingerprints': fingerprints,
+    'hostname': cmd('hostname'),
+    'machine_id': pathlib.Path('/etc/machine-id').read_text().strip(),
+    'hardware_uuid': (
+        pathlib.Path('/sys/class/dmi/id/product_uuid').read_text().strip()
+    ),
+    'ssh_host_key': (
+        pathlib.Path('/etc/ssh/ssh_host_ed25519_key.pub').read_text().strip()
+    ),
+    'packages': installed,
+    'emacs_version': cmd('emacs', '--batch', '--eval', '(princ emacs-version)'),
+    'agent_state': cmd('systemctl', 'is-active', 'qemu-guest-agent'),
+    'selinux_state': (
+        cmd('getenforce') if shutil.which('getenforce') else 'not-installed'
+    ),
+    'root_bytes': int(cmd('df', '-B1', '--output=size', '/').splitlines()[-1]),
+    'root_available_bytes': (
+        int(cmd('df', '-B1', '--output=avail', '/').splitlines()[-1])
+    ),
+    'root_used_bytes': int(cmd('df', '-B1', '--output=used', '/').splitlines()[-1]),
+    'efi_used_bytes': (
+        int(cmd('df', '-B1', '--output=used', '/boot/efi').splitlines()[-1])
+    ),
+    'root_source': cmd('findmnt', '-n', '-o', 'SOURCE', '/'),
+    'root_uuid': cmd('findmnt', '-n', '-o', 'UUID', '/'),
+    'kernel_command_line': pathlib.Path('/proc/cmdline').read_text().strip(),
+    'fstab': pathlib.Path('/etc/fstab').read_text(),
+    'root_fstype': cmd('findmnt', '-n', '-o', 'FSTYPE', '/'),
+    'os_release': pathlib.Path('/etc/os-release').read_text(),
+    'memory': cmd('free', '-m'),
 }))
 PY"""
 
