@@ -1348,3 +1348,19 @@ updated at Joy's explicit request. No live services, builds or main merges.
 Whitespace checks passed; no code changed in this documentation checkpoint.
 Original root-checkout modifications and untracked infrastructure proposal were
 preserved and were not silently committed or published.
+
+### 2026-12-04 18:16 MST — remove deployed image-worker file logging from source
+
+Joy explicitly requested removal of all new-image chat.log setup from the
+playbook, without cleaning anything already installed on running systems.
+Removed log-session.py from worker source deployment, the logging-only acl
+package declaration, log stat/create/ownership/reader ACL tasks and reader
+defaults. The service now runs golden_refresh.py directly with journal output
+and no chat.log ReadWritePaths exception. Updated the guide to journalctl and
+recorded the scoped decision as D007. No absent/cleanup tasks were added.
+
+The image playbook, role and guide contain no chat.log, log-session.py or reader
+configuration references. Playbook syntax and whitespace checks passed. No code
+logic changed and no live playbook, service, file, ACL or package was touched.
+Repository cooperating-agent logging continues through the required shared
+wrapper; this change concerns the deployed image worker only.
