@@ -1841,3 +1841,13 @@ Author: sis
 - Leave production IPA, BIND/Kea, TrueNAS, PBS, existing VMs and backups alone.
 - Canonical checkout is on main at b34299477faf5b599960d570f9e69dfef18f8550; IPA draft head is 82fb9016f51587d55d5f8ff40506f086084f8c11.
 - Ansible Core 2.21.6 passed syntax, an offline plan with guest SSH disabled, and five controller-side refusal checks.
+
+## 2026-12-05T23:52:18Z | Created and checked the Magrathea bridge
+
+- Created vmbr73 on heartogold and persisted its isolated bridge stanza in /etc/network/interfaces without a host network reload.
+- Verified vmbr73 has no member ports, host addresses, or connected IPv4/IPv6 routes; bridge IPv6 is disabled.
+- Verified the physical LAN bridge is separate and no direct route to 192.168.50.0/24 existed on heartogold before the change.
+- Confirmed the heartogold storage is mounted over NFS and reports about 40 TB available; available capacity does not reserve a 1 TiB block.
+- Proxmox exposes heartogold as a shared storage entry; a separate directory can scope lab images but does not by itself guarantee a 1 TiB reservation.
+- Do not change storage-server quotas or datasets while TrueNAS remains outside this task; confirm whether a 1 TiB lab disk budget is acceptable or use a dedicated allocation supplied by the owner.
+- Neither lab VM is allocated; next steps are the storage boundary, router egress enforcement and testing, and then the Rocky 9 IPA guest.
