@@ -1861,3 +1861,14 @@ Author: sis
 - Re-read foundation merge b34299477faf5b599960d570f9e69dfef18f8550, including the NAS allocation that the lab treats as a drive.
 - The merged design calls for a dedicated allocation; a directory with a bookkeeping limit does not satisfy that design.
 - No additional live changes were made; a dedicated storage allocation is still required before creating either VM.
+
+## 2026-12-05T23:58:57Z | Plan the dedicated legacy TrueNAS lab allocation
+
+- Joy authorized use of legacy TrueNAS to create the dedicated Magrathea allocation and deferred cleanup of newipa VM 604.
+- Verified through Proxmox that heartogold mounts the existing /mnt/heartogold/deepthot NFS export from legacy TrueNAS VM 310.
+- The legacy Ansible checkout consumes that datastore and contains no matching TrueNAS provisioning workflow.
+- Verified TrueNAS SCALE 24.10.1, approximately 40 TB pool availability, and existing separate sibling datasets and NFS exports through the enabled guest agent.
+- Create the sibling dataset heartogold/magrathea with a 1 TiB quota and reservation using TrueNAS middleware.
+- Add its NFS export restricted to the heartogold Proxmox host, with the existing root mapping pattern.
+- Register a new node-scoped images-only Proxmox storage entry magrathea and verify its mount and write access.
+- Keep existing exports, pools, datasets, backup jobs, home storage, and VMs outside the change.
