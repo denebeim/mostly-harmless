@@ -1811,3 +1811,10 @@ Author: sis
 
 - [PR #66](https://github.com/denebeim/mostly-harmless/pull/66) now separates the editable target design from a repository-backed current-state inventory and gap analysis. The lab uses IPA, TrueNAS and PBS, with one Ubuntu and one Rocky client for regression.
 - Next: Joy edits or approves the target design before any playbook or preflight implementation. Live inventory is still unverified. No infrastructure changes or merges were made.
+
+## 2026-12-05T21:55:49Z | Closed stale Hermes and Codex PRs
+
+Author: sis
+
+- Closed and verified [#10](https://github.com/denebeim/mostly-harmless/pull/10) and [#17](https://github.com/denebeim/mostly-harmless/pull/17) without merging. #10 was an old Hermes CLI follow-up; #17 was superseded by the owner acceptance workflow.
+- Verified both original tips and saved a complete-history Git bundle. The remote branches remain; deletion needs write access for Git refs. No runtime changes.
