@@ -69,7 +69,7 @@ def dispatch(data, stream):
     candidates = {template_id + 200000}
     tests = {template_id + 80000, template_id + 180000}
     allowed = {
-        "template":candidates, "mark-accepted":candidates,
+        "template":candidates, "mark-accepted":candidates, "check-candidate":candidates,
         "delete-candidate":candidates, "promote":{template_id},
         "clone":tests, "ready":tests, "exec":tests, "console-keys":tests,
         "grow":tests, "delete":tests,

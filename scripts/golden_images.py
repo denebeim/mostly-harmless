@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def run(*args, capture=False, **kwargs):
     print("+", " ".join(str(x) for x in args), flush=True)
     return subprocess.run([str(x) for x in args], check=True, text=True,
-                          stdout=subprocess.PIPE if capture else None, **kwargs)
+                          stdout=subprocess.PIPE if capture else None, shell=False, **kwargs)
 
 
 def atomic_json(path, data):
@@ -33,7 +33,7 @@ def download(url, destination):
     if not url.startswith("https://"):
         raise ValueError("Only HTTPS upstream sources are accepted")
     partial = destination.with_suffix(destination.suffix + ".part")
-    run("curl", "-4", "--fail", "--location", "--retry", "3",
+    run("curl", "--proto", "=https", "--proto-redir", "=https", "-4", "--fail", "--location", "--retry", "3",
         "--connect-timeout", "20", "--max-time", "3600",
         "--silent", "--show-error", "--output", partial, url)
     os.replace(partial, destination)

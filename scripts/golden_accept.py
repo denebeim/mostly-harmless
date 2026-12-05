@@ -5,6 +5,8 @@ import datetime as dt
 import json
 import math
 import os
+import re
+import ipaddress
 from pathlib import Path
 import shlex
 import shutil
@@ -23,16 +25,19 @@ def execute(catalog,image,vmid,command,timeout=180):
     print("SSH CHECK",image["key"],vmid,flush=True)
     session=SSH_SESSIONS[vmid]
     result=subprocess.run(session+["sudo -n /bin/bash -lc "+shlex.quote(command)],
-        capture_output=True,text=True,timeout=timeout)
+        shell=False, capture_output=True,text=True,timeout=timeout)
     return {"exitcode":result.returncode,"out-data":result.stdout,"err-data":result.stderr}
 
 
 def prepare_ssh(catalog,image,vmid,address,private,directory):
+    address=str(ipaddress.IPv4Address(address))
+    if ipaddress.ip_address(address) not in ipaddress.ip_network("192.168.42.0/24"):
+        raise ValueError("Test SSH address must be on the controlled LAN")
     deadline=time.monotonic()+180
     known=directory/("known-hosts-"+str(vmid))
     while time.monotonic()<deadline:
         trusted=remote(catalog,dict(action="console-keys",key=image["key"],vmid=vmid))["keys"]
-        scanned=subprocess.run(["ssh-keyscan","-T","5","-t","ed25519",address],text=True,capture_output=True)
+        scanned=subprocess.run(["ssh-keyscan","-T","5","-t","ed25519",address],text=True,shell=False, capture_output=True,timeout=15)
         matches=[line for line in scanned.stdout.splitlines() if len(line.split())>=3 and " ".join(line.split()[1:3]) in trusted]
         if matches:
             known.write_text("\n".join(matches)+"\n")
@@ -47,7 +52,7 @@ def prepare_ssh(catalog,image,vmid,address,private,directory):
 PACKAGE_REPORT = r"""python3 - <<'PY'
 import json,pathlib,subprocess,shutil,hashlib,base64
 def cmd(*args):
- r=subprocess.run(args,text=True,capture_output=True)
+ r=subprocess.run(args,text=True,shell=False, capture_output=True)
  if r.returncode: raise RuntimeError(r.stderr+r.stdout)
  return r.stdout.strip()
 packages=['qemu-guest-agent','emacs-nox','cloud-init','openssh-server','sudo','python3']
@@ -88,10 +93,10 @@ PY"""
 PACKAGE_INVENTORY = r"""python3 - <<'PKGPY'
 import shutil,subprocess
 if shutil.which('dpkg-query'):
- result=subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}\t${Installed-Size}\t${Package}\t${Version}\n'],check=True,text=True,capture_output=True)
+ result=subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}\t${Installed-Size}\t${Package}\t${Version}\n'],check=True,text=True,shell=False, capture_output=True)
  rows=[str(int(size or '0')*1024)+'\t'+name+'\t'+version for status,size,name,version in (line.split('\t') for line in result.stdout.splitlines()) if status=='installed']
 else:
- result=subprocess.run(['rpm','-qa','--qf','%{SIZE}\t%{NAME}\t%{VERSION}-%{RELEASE}.%{ARCH}\n'],check=True,text=True,capture_output=True)
+ result=subprocess.run(['rpm','-qa','--qf','%{SIZE}\t%{NAME}\t%{VERSION}-%{RELEASE}.%{ARCH}\n'],check=True,text=True,shell=False, capture_output=True)
  rows=result.stdout.splitlines()
 print('package_payload_bytes\tpackage\tversion')
 print('\n'.join(sorted(rows,key=lambda line:line.split('\t')[1])))
@@ -101,13 +106,13 @@ PKGPY"""
 UPDATE_REPORT = r"""python3 - <<'PY'
 import json,subprocess,shutil
 if shutil.which('apt-get'):
- r=subprocess.run(['apt-get','-o','Acquire::ForceIPv4=true','-o','APT::Update::Error-Mode=any','-o','Acquire::http::Timeout=30','-o','Acquire::Retries=1','update'],text=True,capture_output=True)
+ r=subprocess.run(['apt-get','-o','Acquire::ForceIPv4=true','-o','APT::Update::Error-Mode=any','-o','Acquire::http::Timeout=30','-o','Acquire::Retries=1','update'],text=True,shell=False, capture_output=True)
  if r.returncode:raise RuntimeError(r.stdout+r.stderr)
- r=subprocess.run(['apt-get','-s','dist-upgrade'],text=True,capture_output=True)
+ r=subprocess.run(['apt-get','-s','dist-upgrade'],text=True,shell=False, capture_output=True)
  if r.returncode:raise RuntimeError(r.stdout+r.stderr)
  pending=[s for s in r.stdout.splitlines() if s.startswith('Inst ')]
 else:
- r=subprocess.run(['dnf','-q','check-update','--refresh'],text=True,capture_output=True)
+ r=subprocess.run(['dnf','-q','check-update','--refresh'],text=True,shell=False, capture_output=True)
  if r.returncode not in [0,100]:raise RuntimeError(r.stdout+r.stderr)
  pending=r.stdout.strip().splitlines() if r.returncode==100 else []
 print(json.dumps({'pending':pending,'manager_returncode':r.returncode}))
@@ -115,6 +120,8 @@ PY"""
 
 
 def ssh_command(catalog):
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?",catalog["host"]):
+        raise ValueError("Invalid publisher hostname")
     command = ["ssh", "-F", "/dev/null", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
     if os.environ.get("GOLDEN_SSH_KEY"):
         command += ["-i", os.environ["GOLDEN_SSH_KEY"], "-o", "IdentitiesOnly=yes",
@@ -131,40 +138,40 @@ def remote(catalog, data):
     else:
         command += ["python3 - " + shlex.quote(json.dumps(data))]
         payload = (ROOT / "scripts/golden_proxmox.py").read_text()
-    result = subprocess.run(command, input=payload, capture_output=True, text=True)
+    timeout = 60 if data["action"] in ["ready", "console-keys"] else 900
+    try:
+        result = subprocess.run(command, input=payload, shell=False, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise TimeoutError(f"Publisher {data['action']} for {data['key']} VM {data['vmid']} timed out after {timeout}s; inspect remote state before resuming") from error
     if result.returncode:
         raise RuntimeError(result.stderr + result.stdout)
     return json.loads(result.stdout)
 
 
 def upload(catalog, key, source, expected, target):
+    publisher = ssh_command(catalog)
     if not os.environ.get("GOLDEN_SSH_KEY"):
-        run("ssh", "-F", "/dev/null", "-o", "BatchMode=yes", "root@" + catalog["host"],
-            "mkdir -p " + shlex.quote(str(Path(target).parent)))
+        run(*publisher, "mkdir -p " + shlex.quote(str(Path(target).parent)), timeout=60)
         run("scp", "-F", "/dev/null", "-o", "BatchMode=yes", source,
-            "root@" + catalog["host"] + ":" + target)
+            "root@" + catalog["host"] + ":" + target, timeout=900)
         return
     print("UPLOAD", key, source.stat().st_size, "bytes", flush=True)
     header = dict(action="upload",key=key,template_id=next(i["template_id"] for i in catalog["images"] if i["key"]==key),bytes=source.stat().st_size,sha256=expected)
-    with tempfile.TemporaryFile() as errors:
-        process = subprocess.Popen(ssh_command(catalog), stdin=subprocess.PIPE,
-                                   stdout=subprocess.PIPE, stderr=errors)
+    # Spool the framed upload so one timeout covers sending data and reading its reply.
+    with tempfile.TemporaryFile() as payload:
+        payload.write((json.dumps(header)+"\n").encode())
+        with source.open("rb") as stream:
+            shutil.copyfileobj(stream,payload,8*1024*1024)
+        payload.seek(0)
         try:
-            process.stdin.write((json.dumps(header)+"\n").encode())
-            with source.open("rb") as stream:
-                shutil.copyfileobj(stream,process.stdin,8*1024*1024)
-            process.stdin.close()
-            reply = process.stdout.read()
-            code = process.wait(timeout=300)
-            if code:
-                errors.seek(0)
-                raise RuntimeError(errors.read().decode(errors="replace"))
-            if json.loads(reply)["status"] != "uploaded":
-                raise RuntimeError("Upload was not confirmed")
-        finally:
-            if process.poll() is None:
-                process.terminate()
-                process.wait(timeout=15)
+            result = subprocess.run(ssh_command(catalog),stdin=payload,
+                                    shell=False, capture_output=True,timeout=900)
+        except subprocess.TimeoutExpired as error:
+            raise TimeoutError(f"Publisher upload for {key} timed out after 900s") from error
+        if result.returncode:
+            raise RuntimeError(result.stderr.decode(errors="replace"))
+        if json.loads(result.stdout)["status"] != "uploaded":
+            raise RuntimeError("Upload was not confirmed")
 
 
 def template(image, catalog, state, candidate=False):
@@ -174,10 +181,15 @@ def template(image, catalog, state, candidate=False):
     if digest(source) != manifest["prepared_sha256"]:
         raise ValueError("Prepared image changed")
     target = "/mnt/pve/heartogold/deepthot-images/" + image["key"] + "/prepared.qcow2"
+    if manifest.get("candidate_template_id"):
+        remote(catalog, dict(action="check-candidate",key=image["key"],
+               vmid=manifest["candidate_template_id"],sha256=manifest["prepared_sha256"]))
+        return manifest["template"]
     if not manifest.get("candidate_template_id"):
         upload(catalog,image["key"],source,manifest["prepared_sha256"],target)
     result = remote(catalog, dict(
         action="template", vmid=image["template_id"] + (200000 if candidate else 0), key=image["key"],
+        resume_candidate=candidate,
         path=target, sha256=manifest["prepared_sha256"], memory_mib=image["memory_mib"],
         **{k:catalog[k] for k in ["storage","bridge","dns","search_domain"]},
     ))
@@ -269,15 +281,22 @@ def test(image, catalog, state):
             ssh = ["ssh","-F","/dev/null","-i",str(private),"-o","IdentitiesOnly=yes",
                    "-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
                    "-o","UserKnownHostsFile="+str(known_hosts),"ansible@"+details["ip"]]
-            result = subprocess.run(ssh+["sudo -n true"],capture_output=True,text=True,check=True)
+            result = subprocess.run(ssh+["sudo -n true"],shell=False, capture_output=True,text=True,check=True,timeout=60)
             details["injected_ssh_key_and_sudo"]="passed"
             inventory = checked_exec(catalog,image,vmid,PACKAGE_INVENTORY,timeout=180)
             (directory / "package-inventory.tsv").write_text(inventory)
             updates = checked_exec(catalog,image,vmid,UPDATE_REPORT,timeout=300)
             details["updates"]=json.loads(updates)
+            if details["updates"]["pending"]:
+                report.update(status="updates-pending",tests=[details])
+                atomic_json(report_file,report)
+                manifest["status"]="updates-pending"
+                atomic_json(directory/"manifest.json",manifest)
+                remote(catalog,dict(action="delete",key=image["key"],vmid=vmid))
+                raise RuntimeError("Candidate has pending package upgrades; rebuild before acceptance")
             schema_command = r"""python3 - <<'PYSCHEMA'
 import pathlib,subprocess,cloudinit
-helptext=subprocess.run(['cloud-init','schema','--help'],text=True,capture_output=True,check=True).stdout
+helptext=subprocess.run(['cloud-init','schema','--help'],text=True,shell=False, capture_output=True,check=True).stdout
 if '--docs' in helptext:
     subprocess.run(['cloud-init','schema','--docs','all'],check=True)
 else:

@@ -36,7 +36,10 @@ sock.close()
 
 
 def call(*args, check=True):
-    result = subprocess.run([str(a) for a in args], text=True, capture_output=True)
+    try:
+        result = subprocess.run([str(a) for a in args], text=True, shell=False, capture_output=True, timeout=840)
+    except subprocess.TimeoutExpired as error:
+        raise TimeoutError("Publisher command timed out: " + " ".join(str(a) for a in args[:3])) from error
     if check and result.returncode:
         raise RuntimeError(" ".join(str(a) for a in args[:3]) + ": " + result.stderr + result.stdout)
     return result
@@ -84,14 +87,67 @@ def bootstrap_access():
     return keyfile,keys,fingerprints
 
 
+def volume_slots(cfg):
+    return {slot:value.split(",")[0] for slot,value in cfg.items()
+            if re.fullmatch(r"(?:scsi|sata|ide|virtio|unused)\d+",slot)}
+
+
+def remove_unused(vmid, volumes):
+    # Re-read slots after restoring/attaching disks: Proxmox may renumber unusedN.
+    for slot,volume in volume_slots(config(vmid)).items():
+        if slot.startswith("unused") and volume in volumes:
+            call("qm","disk","unlink",vmid,"--idlist",slot,"--force",1)
+
+
+def replace_disk(vmid, data, existing, description):
+    old_drive=existing["scsi0"]
+    baseline=set(volume_slots(existing).values())
+    previous=json.loads(existing["description"]).get("previous_volume")
+    description["previous_volume"]=old_drive.split(",")[0]
+    if previous:
+        description["retire_volume"]=previous
+    try:
+        call("qm","set",vmid,"--scsi0",data["storage"]+":0,import-from="+data["path"]+",discard=on,format=qcow2")
+        call("qm","template",vmid,"--disk","scsi0")
+        keyfile,_,_=bootstrap_access()
+        call("qm","set",vmid,"--description",json.dumps(description),"--sshkeys",keyfile)
+    except Exception:
+        # Capture imported volumes before restoring the old drive. Never delete a
+        # pre-existing disk, including the older retained fallback.
+        imported=set(volume_slots(config(vmid)).values())-baseline
+        call("qm","set",vmid,"--scsi0",old_drive,"--description",existing["description"])
+        remove_unused(vmid,imported)
+        raise
+    finish_retirement(vmid,description)
+
+
+def finish_retirement(vmid, description):
+    previous=description.get("retire_volume")
+    if previous:
+        remove_unused(vmid,{previous})
+        description.pop("retire_volume")
+        call("qm","set",vmid,"--description",json.dumps(description))
+
+
 def main(data):
     action = data["action"]
     vmid = int(data["vmid"])
     key = data["key"]
     if not (1000 <= vmid < 1300 or 81000 <= vmid < 81300 or 181000 <= vmid < 181300 or 201000 <= vmid < 201300) or not all(c.isalnum() or c == "-" for c in key):
         raise ValueError("Invalid image identity")
+    if action == "check-candidate":
+        cfg=owner(vmid,key,"template")
+        if vmid < 200000 or cfg.get("template")!="1" or json.loads(cfg["description"]).get("sha256")!=data["sha256"]:
+            raise ValueError("Candidate does not match the prepared artifact")
+        return {"status":"candidate-matches","vmid":vmid}
     if action == "template":
-        if config(vmid) is not None:
+        existing=config(vmid)
+        if existing is not None:
+            if data.get("resume_candidate") and vmid >= 200000:
+                cfg=owner(vmid,key,"template")
+                if cfg.get("template")=="1" and json.loads(cfg["description"]).get("sha256")==data["sha256"]:
+                    _,_,fingerprints=bootstrap_access()
+                    return {"status":"existing","vmid":vmid,"bootstrap_fingerprints":fingerprints}
             raise ValueError("Template ID already exists; inspect before reuse")
         image = Path(data["path"]).resolve()
         expected = data["sha256"]
@@ -129,9 +185,11 @@ def main(data):
             raise ValueError("Insufficient hypervisor memory headroom for the test guest")
         if config(vmid):
             raise ValueError("Test ID already exists; inspect before reuse")
-        call("qm", "clone", data["template_id"], vmid, "--full", 1,
-             "--storage", data["storage"], "--format", "qcow2", "--name", data["name"])
         description = json.dumps({"owner": MARKER, "kind": "test", "key": key})
+        # The clone is identifiable as a test even if the next command fails.
+        call("qm", "clone", data["template_id"], vmid, "--full", 1,
+             "--storage", data["storage"], "--format", "qcow2", "--name", data["name"],
+             "--description", description)
         keyfile = Path("/run") / ("deepthot-golden-" + str(vmid) + ".pub")
         public_key=data.get("public_key")
         if data.get("extra_public_key"):
@@ -153,7 +211,7 @@ def main(data):
         console.write_bytes(b"")
         console.chmod(0o600)
         subprocess.Popen([sys.executable,"-c",CONSOLE_READER,str(vmid),str(console)],
-            stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+            shell=False,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
             start_new_session=True,close_fds=True)
         call("qm", "start", vmid)
         return {"status": "started", "vmid": vmid}
@@ -185,27 +243,18 @@ def main(data):
         existing = config(vmid)
         if existing:
             owner(vmid, key, "template")
-            old_description = json.loads(existing["description"])
-            previous = old_description.get("previous_volume")
-            if previous:
-                slots = [k for k,v in existing.items() if k.startswith("unused") and v.split(",")[0] == previous]
-                for slot in slots:
-                    call("qm", "disk", "unlink", vmid, "--idlist", slot, "--force", 1)
-            old_drive = existing["scsi0"]
-            description["previous_volume"] = old_drive.split(",")[0]
-            try:
-                call("qm", "set", vmid, "--scsi0",
-                     data["storage"] + ":0,import-from=" + data["path"] + ",discard=on,format=qcow2")
-                call("qm", "template", vmid, "--disk", "scsi0")
-                site_keyfile,_,_ = bootstrap_access()
-                call("qm", "set", vmid, "--description", json.dumps(description), "--sshkeys", site_keyfile)
-            except Exception:
-                call("qm", "set", vmid, "--scsi0", old_drive,
-                     "--description", existing["description"])
-                raise
+            current=json.loads(existing["description"])
+            if current.get("sha256")==description["sha256"]:
+                # A prior connected SSH call may have finished after the client timed out.
+                if existing.get("template")!="1":
+                    call("qm","template",vmid)
+                finish_retirement(vmid,current)
+            else:
+                replace_disk(vmid,data,existing,description)
         else:
             call("qm", "clone", data["candidate_id"], vmid, "--full", 1,
-                 "--storage", data["storage"], "--format", "qcow2", "--name", "deepthot-" + key)
+                 "--storage", data["storage"], "--format", "qcow2", "--name", "deepthot-" + key,
+                 "--description",json.dumps(description))
             call("qm", "set", vmid, "--description", json.dumps(description), "--tags", "deepthot-golden")
             call("qm", "template", vmid)
         return {"status": "promoted", "vmid": vmid}

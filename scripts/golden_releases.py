@@ -8,7 +8,7 @@ import subprocess
 
 
 def text(url):
-    return subprocess.run(["curl","-4","--fail","--location","--silent","--show-error",
+    return subprocess.run(["curl","--proto","=https","--proto-redir","=https","-4","--fail","--location","--silent","--show-error",
                            "--connect-timeout","15","--max-time","60",url],
                           check=True,capture_output=True,text=True).stdout
 

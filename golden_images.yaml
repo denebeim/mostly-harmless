@@ -87,6 +87,17 @@
     ansible_host: 192.168.42.3
     ansible_ssh_common_args: -F /dev/null
   tasks:
+    - name: Validate the worker public key before granting publisher access
+      ansible.builtin.assert:
+        that:
+          - worker_key is match('^ssh-ed25519 [A-Za-z0-9+/]+={0,2}( [^\r\n]*)?$')
+          - "'\n' not in worker_key"
+          - "'\r' not in worker_key"
+        fail_msg: The worker public key must contain exactly one unadorned Ed25519 key.
+      vars:
+        worker_key: "{{ hostvars['eddie'].golden_worker_public_key.content | b64decode | trim }}"
+      no_log: true
+
     - name: Maintain the dedicated restricted publisher key
       ansible.builtin.lineinfile:
         path: /root/.ssh/authorized_keys2
@@ -94,7 +105,7 @@
         regexp: '.* deepthot-imagebuilder$'
         line: >-
           from="192.168.42.132",restrict,command="/usr/local/libexec/deepthot-image-dispatch"
-          {{ hostvars['eddie'].golden_worker_public_key.content | b64decode | trim }}
+          {{ (hostvars['eddie'].golden_worker_public_key.content | b64decode | trim).split()[:2] | join(' ') }}
           deepthot-imagebuilder
         owner: root
         group: root

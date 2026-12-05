@@ -16,7 +16,7 @@ class Guestfish:
         command = ["guestfish", "--listen"]
         if readonly:
             command.append("--ro")
-        result = subprocess.run(command+["-a", str(path)], check=True, text=True, stdout=subprocess.PIPE)
+        result = subprocess.run(command+["-a", str(path)], check=True, text=True, shell=False, stdout=subprocess.PIPE)
         self.pid = int(re.search(r"GUESTFISH_PID=(\d+)", result.stdout)[1])
         try:
             self.call("run")
@@ -26,7 +26,7 @@ class Guestfish:
 
     def call(self, *args):
         result = subprocess.run(["guestfish", "--remote="+str(self.pid), *map(str,args)],
-                                check=False, text=True, capture_output=True)
+                                check=False, text=True, shell=False, capture_output=True)
         if result.returncode:
             raise RuntimeError("guestfish "+str(args[0])+": "+result.stderr.strip())
         return result.stdout.strip()

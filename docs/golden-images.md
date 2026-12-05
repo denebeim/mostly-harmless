@@ -484,3 +484,45 @@ golden_images.yaml syntax check passed with the installed project collections.
 The corrected separate-/boot Rocky path has regression coverage but has not
 been built or boot-tested; the owner requested no Rocky rebuild. Eddie's worker
 was not redeployed or enabled during this Debian commissioning.
+
+## Review fixes and interrupted runs
+
+Downloads and release metadata restrict both initial URLs and redirects to HTTPS.
+Worker installation requires a nonempty Ubuntu cloud-image signing keyring from
+ubuntu-keyring before configuring the timer. The worker public key must be a
+single unadorned Ed25519 key; only its algorithm and key bytes are placed on the
+forced-command line, with a fixed comment.
+
+A refresh stages and accepts the entire selected set before beginning promotion.
+refresh-run.json retains the exact catalogue, selection and staged releases, and
+proposed-catalog.json retains discovery proposals until the run succeeds. Use
+--resume for interrupted runs; a fresh run refuses to overwrite the run journal.
+A build or acceptance failure publishes none of that run's staged candidates.
+Promotion consists of separate Proxmox operations rather than a cluster-wide
+atomic transaction; a transport failure during promotion requires inspection
+and resume. Matching already-promoted generations are recognized without
+importing another disk.
+
+Existing candidates are verified against their ownership, template state and
+artifact checksum before reuse. Pending updates reject acceptance and trigger
+a rebuild on resume. Failed disposable guests remain available for inspection
+unless the workflow explicitly removes them after a known result; an occupied
+test slot still requires inspection before retrying. Clone ownership is set in
+the clone command so a later setup failure cannot leave a misidentified VM.
+
+The previous fallback disk is retained until replacement succeeds. Rollback
+restores the current disk and removes only newly imported volumes, never disks
+present before the attempt. Successful replacement records retirement cleanup
+in template metadata so interrupted cleanup can be retried. Publisher SSH calls,
+uploads and Proxmox commands have bounded timeouts; a timeout can leave a remote
+operation in progress, so inspect its state before resuming.
+
+The review's subprocess warnings were audited individually: local programs use
+argument lists with shell=False. Guest commands use a deliberately selected
+remote shell with the complete command quoted as one argument; publisher JSON
+is quoted on the administrator transport and sent over stdin on the restricted
+worker transport. Publisher hostnames and test LAN addresses are validated.
+Applying shell escaping to every argv element would corrupt arguments rather
+than improve these boundaries. The registry-test recursion warning did not
+reproduce; its local Path constructor was already independent of the mocked
+module constructor, and that independence is now explicit as RealPath.

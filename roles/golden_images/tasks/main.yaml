@@ -29,6 +29,19 @@
     install_recommends: false
     policy_rc_d: 101
 
+- name: Check for the Ubuntu cloud-image signing keyring
+  ansible.builtin.stat:
+    path: /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg
+  register: golden_ubuntu_keyring
+
+- name: Require the Ubuntu signing keyring before configuring refreshes
+  ansible.builtin.assert:
+    that:
+      - golden_ubuntu_keyring.stat.exists
+      - golden_ubuntu_keyring.stat.isreg | default(false)
+      - golden_ubuntu_keyring.stat.size | default(0) > 0
+    fail_msg: The Ubuntu cloud-image signing keyring is missing or empty; refusing to configure refreshes.
+
 - name: Create the unprivileged image worker
   ansible.builtin.user:
     name: "{{ golden_images_worker_user }}"

@@ -1,7 +1,7 @@
 """Regression checks for catalogue selection, checksum parsing and VM ownership."""
 import importlib.util
 import json
-from pathlib import Path
+from pathlib import Path, Path as RealPath
 import sys
 import unittest
 from unittest import mock
@@ -127,10 +127,10 @@ class GoldenImageTests(unittest.TestCase):
             original={"status":"promoted-awaiting-cleanup","candidate_template_id":201000}
             path.write_text(json.dumps(original))
             with mock.patch.object(refresh,"remote",side_effect=RuntimeError("offline")):
-                with self.assertRaises(RuntimeError):refresh.refresh({"key":"x"},{},state,True)
+                with self.assertRaises(RuntimeError):refresh.refresh({"key":"x","template_id":1000},{},state,True)
             self.assertEqual(json.loads(path.read_text()),original)
             with mock.patch.object(refresh,"remote",return_value={"status":"candidate-already-removed"}):
-                refresh.refresh({"key":"x"},{},state,True)
+                refresh.refresh({"key":"x","template_id":1000},{},state,True)
             self.assertEqual(json.loads(path.read_text()),{"status":"published"})
 
     def test_release_parsers_reject_nonstable_and_choose_latest_lts(self):
@@ -174,7 +174,7 @@ class GoldenImageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
             (root/"catalog.json").write_text((ROOT/"images/catalog.json").read_text())
-            with mock.patch.object(dispatch,"Path",side_effect=lambda name:root/Path(name).name):
+            with mock.patch.object(dispatch,"Path",side_effect=lambda name:root/RealPath(name).name):
                 self.assertEqual(dispatch.identity("ubuntu-26-04"),1000)
                 with self.assertRaises(ValueError):dispatch.identity("ubuntu-28-04",1000)
                 with self.assertRaises(ValueError):dispatch.identity("rocky-11",1002)
