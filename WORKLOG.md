@@ -1788,14 +1788,19 @@ Both trial resources were removed by session84515; a new clean trial is starting
 All35 regression tests pass, including the host-key mismatch case.
 Worker remains stopped until the isolated two-GiB trial passes; its installed recipe needs the latest SSH validation/helper updates before restart.
 
-## 2026-12-04 — Worklog conflict resolution
+## 2026-12-05 — Atomic Worklog Sync Protocol established
 
 Author: Zoo
 
-- **Objective & Status:** Resolved merge conflicts in `WORKLOG.md`.
-- **Changes made:**
-  - Removed git conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`).
-  - Integrated "Updated upstream" and "Stashed changes" sections, organizing them chronologically and by topic.
-  - Preserved historical entries and recent infrastructure updates for Eddie, golden images, and mail stack health audits.
-- **Verification:** Verified file formatting and content integrity.
-- **Next concrete action:** Continue with active infrastructure and agent tasks as documented in the handoff.
+- **Objective & Status:** Establish a strict atomic protocol for `WORKLOG.md` updates to prevent corruption and merge conflicts.
+- **Verified findings:**
+  - `WORKLOG.md` on `main` was in a conflicted state, which was resolved by restoring it to the upstream state.
+  - `.clinerules` was being ignored by `.gitignore`, preventing rule updates from being committed to `main`.
+- **Changes actually made:**
+  - Updated [`.clinerules`](.clinerules) with the **Atomic Worklog Sync Protocol**, requiring all worklog updates to happen on the `work-log` branch with immediate fetch/pull/push.
+  - Updated [`.gitignore`](.gitignore) to allowlist [`.clinerules`](.clinerules).
+  - Committed the rule changes to `main`.
+  - Switched to the `work-log` branch for this and future `WORKLOG.md` updates.
+- **Unresolved questions, risks, and dependencies:**
+  - Agents must remember to switch to `work-log` even when working on feature branches if they need to update the log.
+- **Next concrete action:** Await further instructions from the owner.
