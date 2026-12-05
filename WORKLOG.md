@@ -1825,3 +1825,19 @@ Author: sis
 
 - Created [IPA issue #73](https://github.com/denebeim/mostly-harmless/issues/73) and pushed the initial guarded Rocky 9 source to [draft PR #69](https://github.com/denebeim/mostly-harmless/pull/69). Its default plan does not contact a guest. The isolated lab apply path is explicit; existing-machine mode is not enabled.
 - Pinned Ansible syntax passed. The synthetic plan and seven refusal cases passed on Ansible 2.19 with SSH disabled; the pinned 2.21 runtime could not start its local RPC server here. No VM allocation, live test or merge occurred. Next: verify lab isolation, target and prerequisites, then authorize a disposable apply and validation.
+
+## 2026-12-05T23:51:32Z | Set the Magrathea lab boundaries before provisioning
+
+- Joy chose VM IDs 600–700 for test clusters and static subnet 192.168.50.0/24 for Magrathea.
+- Joy authorized new lab assets, a router for isolated internet egress, and a 1 TiB allocation on the heartogold store.
+- Use VM 600 for the router at 192.168.50.1/24 and VM 601 for Rocky 9 IPA at 192.168.50.10/24.
+- Both IDs were free during discovery; leave stopped newipa VM 604 and VM 617 alone.
+- Prior work-log guidance requires static addresses, no lab DHCP, and no production route or resolver.
+- Set up a separate bridge vmbr73 with no physical uplink or host address; verify isolation before attaching guests.
+- Permit only public IPv4 internet egress through the router, with private and special-use destinations blocked, unsolicited inbound denied, and IPv6 forwarding disabled.
+- Keep IPA on one lab NIC with no default route for bootstrap and use signed packages staged inside the lab.
+- Verify a lab-specific storage path and the enforceable capacity boundary before allocating any guest disk.
+- Verify console machine identity, SSH host key, guest time, and signed package access before applying IPA.
+- Leave production IPA, BIND/Kea, TrueNAS, PBS, existing VMs and backups alone.
+- Canonical checkout is on main at b34299477faf5b599960d570f9e69dfef18f8550; IPA draft head is 82fb9016f51587d55d5f8ff40506f086084f8c11.
+- Ansible Core 2.21.6 passed syntax, an offline plan with guest SSH disabled, and five controller-side refusal checks.
