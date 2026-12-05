@@ -10,7 +10,7 @@ The [decision record](docs/decisions.md) explains current choices and explicit r
 | Playbook | What it does |
 | --- | --- |
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
-| [`golden_images.yaml`](golden_images.yaml) | Installs the unprivileged Eddie image worker, restricted Proxmox publisher and monthly golden-image timer. |
+| [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
 | [`services.yaml`](services.yaml) | Configures the Services VM, BIND9 DNS, Kea DHCP and Authentik. |
 | [`authentik.yaml`](authentik.yaml) | Deploys the Authentik identity service on its inventory target. |
 | [`librechat.yaml`](librechat.yaml) | Reconciles the LibreChat service on Eddie according to its VM tag. |
