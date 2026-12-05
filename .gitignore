@@ -229,6 +229,7 @@ __marimo__/
 !/requirements-controller.lock.txt
 !/CONTROLLER.md
 !/README.md
+!/.clinerules
 !/patches/
 !/inventory/
 /inventory/*
