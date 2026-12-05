@@ -1851,3 +1851,13 @@ Author: sis
 - Proxmox exposes heartogold as a shared storage entry; a separate directory can scope lab images but does not by itself guarantee a 1 TiB reservation.
 - Do not change storage-server quotas or datasets while TrueNAS remains outside this task; confirm whether a 1 TiB lab disk budget is acceptable or use a dedicated allocation supplied by the owner.
 - Neither lab VM is allocated; next steps are the storage boundary, router egress enforcement and testing, and then the Rocky 9 IPA guest.
+
+## 2026-12-05T23:53:12Z | Reconciled package access with the merged Magrathea design
+
+- Joy clarified that the IPA guest needs live internet access for Rocky package updates; staged packages alone do not meet that requirement.
+- Current draft PR #69 rejects default and gateway routes inside the IPA guest, consistent with the original bootstrap handoff.
+- Plan to serve Rocky HTTPS package traffic through a lab-side proxy on router VM 600, with explicit repository endpoints, public destination checks and RPM signature verification.
+- Set the DNF proxy explicitly; verify signed updates work and production destinations are blocked before IPA apply.
+- Re-read foundation merge b34299477faf5b599960d570f9e69dfef18f8550, including the NAS allocation that the lab treats as a drive.
+- The merged design calls for a dedicated allocation; a directory with a bookkeeping limit does not satisfy that design.
+- No additional live changes were made; a dedicated storage allocation is still required before creating either VM.
