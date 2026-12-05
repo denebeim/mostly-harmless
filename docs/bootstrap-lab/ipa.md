@@ -1,28 +1,46 @@
-# IPA service playbook
+# Magrathea IPA server
 
-Draft work package for [#59](https://github.com/denebeim/mostly-harmless/issues/59).
-Blocked on [foundation PR #66](https://github.com/denebeim/mostly-harmless/pull/66).
-This document is an implementation brief, not a completed playbook or test result.
+Tracks [#73](https://github.com/denebeim/mostly-harmless/issues/73) under the
+[foundation](foundation.md). This is the first server in the isolated lab.
+The entrypoint does not create a VM or change any production host.
 
-## Scope
-Build one repeatable IPA server entrypoint for an isolated new server or an
-explicitly identified existing server. Do not reuse client enrollment as server
-bootstrap. Preserve existing users, groups, numeric IDs, maps and DNS ownership.
-For the lab, serve only its own DNS and realm; use static addresses, synthetic
-users and no DHCP. Production IPA version upgrades are deferred in #59.
+## Controller-only plan
 
-## Deliverables
-- Validate intended realm/FQDN, clock, DNS, host identity and existing installation
-  before mutation. Never initialize an already configured server in existing mode.
-- Manage the agreed users/groups, automount maps and policy without replacing
-  unrelated entries or duplicating identities. Keep credentials out of Git/logs.
-- Document and test version-appropriate identity backup and restore. Give the lab
-  two synthetic principals and export numeric identity and automount expectations
-  for TrueNAS and acceptance.
+From the checkout, with the repository's controller dependencies:
 
-## Exit gate
-- [ ] Offline syntax, schema and wrong-target refusal tests.
-- [ ] On the authorized lab: bootstrap, rerun with no unplanned changes, authenticate
-  and verify DNS, numeric identity, automount and recovery evidence.
-- [ ] Existing profile renders the same service entrypoint without server
-  reinitialization, a package/version upgrade, or a DNS ownership change.
+```sh
+ansible-playbook -i docs/bootstrap-lab/ipa-inventory-example.ini \
+  magrathea_ipa.yaml -e @docs/bootstrap-lab/ipa-example.yaml --check
+```
+
+The example is synthetic. The plan does not contact the guest. It requires
+one explicit lab target and validates the domain, realm, static address format,
+and inventory endpoint. It does not prove isolation or inspect a NAS.
+
+## Before any authorized apply
+
+Confirm the isolated Proxmox bridge, known guest SSH host key, private target
+inventory, expected machine ID captured independently, healthy time sync,
+and a supported Rocky 9 build. The guest must have one interface and no
+gateway route; arrange package access within the lab (or stage signed
+packages), and verify host DNS/addressing requirements before bootstrap.
+Prepare a suitable firewall policy independently. Do not give the guest
+access to production shares, DNS or the private controller inventory.
+DNS recursion or IPv6 is not a substitute for enforcing isolation at the
+virtual network boundary. Verify that boundary independently.
+
+The apply gate is false unless explicitly enabled in the private profile.
+The play refuses a wrong guest, platform, network, or partial install
+marker. It calls the pinned FreeIPA server role only if the disposable lab
+guest is not configured. An already configured server is checked, not
+reinstalled. Production / existing-machine mode is not enabled. Store
+Directory Manager and IPA admin passwords in Vault, not inventory or logs.
+
+## Still required
+
+- Prove bootstrap and a repeat run on an authorized disposable lab guest.
+- Verify forward/reverse DNS, authentication, private test users and numeric
+  identity. Add scoped synthetic identities, automount and recovery after
+  coordination with TrueNAS and the regression PR.
+- Complete read-only existing-server discovery and prove recovery before
+  adding any existing-machine mode. No IPA version upgrade is in scope.
