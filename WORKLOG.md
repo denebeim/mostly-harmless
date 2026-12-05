@@ -1872,3 +1872,12 @@ Author: sis
 - Add its NFS export restricted to the heartogold Proxmox host, with the existing root mapping pattern.
 - Register a new node-scoped images-only Proxmox storage entry magrathea and verify its mount and write access.
 - Keep existing exports, pools, datasets, backup jobs, home storage, and VMs outside the change.
+
+## 2026-12-05T23:59:38Z | Reserved and verified the Magrathea NFS datastore
+
+- Created heartogold/magrathea on legacy TrueNAS VM 310 with both quota and reservation set to 1,099,511,627,776 bytes.
+- Created dedicated NFS share ID 9, restricted to the heartogold Proxmox host; verified all prior share records still matched.
+- Registered magrathea in Proxmox as heartogold-scoped, images-only NFS 4.2 storage at /mnt/pve/magrathea.
+- Confirmed the mount origin, 1 TiB visible capacity, a successful write/read probe with cleanup, and the existing heartogold mount still present.
+- No VM disks or guests were allocated during this storage step.
+- Resume at router VM 600 egress and isolation, followed by the guarded IPA VM 601 bootstrap.
