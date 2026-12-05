@@ -1304,3 +1304,21 @@ live resources were created or modified during these fixes. No rebuilds,
 deployments, timer changes or merges. Source branch is clean after push.
 GitGuardian passed on da083fd. As of 17:21 MST no new Sourcery review/check had
 appeared for that commit; do not claim a clean fresh automated review.
+
+### 2026-12-04 17:30 MST — first-boot upgrades default on
+
+Joy requested first-boot package updates/upgrades by default with an opt-out in
+the VM builders. Source commit a9d3b1f on PR #55 adds typed boolean
+vm.first_boot_updates (default true) mapped to ciupgrade. false opts out. New
+and promoted template defaults become ciupgrade=1; acceptance clones remain 0.
+The image's package_update/package_upgrade fallbacks remain false so opting out
+works: read the installed Proxmox Cloudinit.pm and confirmed ciupgrade=0 omits
+package_upgrade rather than emitting false. Official cloud-init documentation
+confirms package_upgrade refreshes cache before upgrading and runs once per
+instance. vm.update_packages remains the separate default-false Ansible upgrade
+option for later playbook runs. Existing base tasks already wait for cloud-init
+before APT operations. Docs and CONTROLLER.md updated.
+
+56 tests pass, including default-on, explicit opt-out, repeat-run idempotence and
+invalid-boolean rejection. create_vm.yaml syntax and whitespace checks pass.
+No live template/guest changes, rebuilds, deployments, timer changes or merges.
