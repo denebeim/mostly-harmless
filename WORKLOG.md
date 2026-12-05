@@ -1382,3 +1382,10 @@ and bash -n passed. Reviewed the other builder constants for escaped script
 blobs; no other comparable single-line script constant was found. Updated the
 controller readability instruction and saved the explicitly requested enduring
 preference. Whitespace check passed. No runtime or live-system change.
+
+### 2026-12-04 18:31 MST — expand PACKAGE_REPORT formatting
+
+Joy clarified that PACKAGE_REPORT's embedded Python was the dense section she
+meant. Expanded its indentation, spacing, package list, fingerprint expression
+and report dictionary. Compared parsed Python ASTs before/after: identical.
+Shell syntax and whitespace checks passed. Formatting only; no live action.
