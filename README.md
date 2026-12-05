@@ -2,11 +2,15 @@
 
 Mostly Harmless is how I keep track of what makes Deepthot work and how to put it back together when something goes sideways. If you’re wondering where to start, here’s what the playbooks do. The [controller guide](CONTROLLER.md) covers setup and how to run them.
 
+Future work lives in the [Mostly Harmless roadmap](https://github.com/users/denebeim/projects/2).
+The [decision record](docs/decisions.md) explains current choices and explicit reversals.
+
 ## Machines and services
 
 | Playbook | What it does |
 | --- | --- |
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
+| [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
 | [`services.yaml`](services.yaml) | Configures the Services VM, BIND9 DNS, Kea DHCP and Authentik. |
 | [`authentik.yaml`](authentik.yaml) | Deploys the Authentik identity service on its inventory target. |
 | [`librechat.yaml`](librechat.yaml) | Reconciles the LibreChat service on Eddie according to its VM tag. |
@@ -30,3 +34,5 @@ Mostly Harmless is how I keep track of what makes Deepthot work and how to put i
 | [`ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml`](ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml) | Sets up the Logitech M705 shortcut for Gemini dictation on a local desktop. |
 
 When a playbook is added, moved, removed, or changes what it does, update this index in the same change.
+
+See [golden images and cloud-init controls](docs/golden-images.md) for the release catalogue, boot configuration, refresh policy and acceptance checks.

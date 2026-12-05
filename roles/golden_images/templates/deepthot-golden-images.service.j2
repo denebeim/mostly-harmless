@@ -1,0 +1,36 @@
+[Unit]
+Description=Build and verify Deepthot golden images
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ golden_images_worker_user }}
+Group={{ golden_images_worker_user }}
+SupplementaryGroups=kvm
+WorkingDirectory={{ golden_images_code }}
+StateDirectory=deepthot-images
+StateDirectoryMode=0700
+Environment=PYTHONNOUSERSITE=1
+Environment=GOLDEN_APPLIANCE_KERNEL=/var/cache/deepthot-image-kernel/vmlinuz
+Environment=GOLDEN_SSH_KEY={{ golden_images_state }}/.ssh/id_ed25519
+Environment=GOLDEN_SSH_KNOWN_HOSTS={{ golden_images_state }}/.ssh/known_hosts
+ExecStartPre=+/usr/local/libexec/deepthot-image-kernel
+ExecStart=/usr/bin/python3 {{ golden_images_code }}/scripts/golden_refresh.py --state {{ golden_images_state }} --discover
+StandardOutput=journal
+StandardError=journal
+Nice=10
+CPUQuota=200%
+MemoryHigh=3G
+MemoryMax=4G
+IOSchedulingClass=idle
+TimeoutStartSec=4h
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ golden_images_state }} /var/cache/deepthot-image-kernel
+
+[Install]
+WantedBy=multi-user.target

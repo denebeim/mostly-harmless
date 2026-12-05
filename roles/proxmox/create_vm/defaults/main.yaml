@@ -2,7 +2,7 @@
     api_password: "{{ lookup('ansible.builtin.env','PROXMOX_PASSWORD') }}"
     api_host: heartogold
     storage: heartogold
-    clone: ubuntu-cloud
+    clone: deepthot-ubuntu-26-04
     size: 8G
     autostart: false
     domain: "local.deepthot.org"

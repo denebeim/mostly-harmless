@@ -1,0 +1,6 @@
+---
+golden_images_schedule_enabled: false
+golden_images_calendar: "Sun *-*-01..07 03:00:00 America/Phoenix"
+golden_images_worker_user: imagebuilder
+golden_images_state: /var/lib/deepthot-images
+golden_images_code: /opt/deepthot-images
