@@ -70,7 +70,7 @@
 
 - name: Configure the monthly golden-image worker on Eddie
   hosts: eddie
-  remote_user: denebeim
+  remote_user: ansible
   become: true
   gather_facts: true
   vars:
