@@ -1322,3 +1322,29 @@ before APT operations. Docs and CONTROLLER.md updated.
 56 tests pass, including default-on, explicit opt-out, repeat-run idempotence and
 invalid-boolean rejection. create_vm.yaml syntax and whitespace checks pass.
 No live template/guest changes, rebuilds, deployments, timer changes or merges.
+
+### 2026-12-04 18:14 MST — GitHub roadmap and decision records
+
+Joy confirmed GitHub Projects as the home for future/deferred work and asked
+for the missing access to be fixed. gh auth refresh requested project scope;
+Joy completed GitHub's device authorization. No token or private key was printed.
+Reused the existing empty private project #2, titled Mostly Harmless — roadmap,
+linked it to the repository and preserved private visibility. Added Horizon
+(Now/Next/Later/Parked/Needs decision), Status and Decision note columns, a
+Roadmap table and a Work board. Fourteen items were verified: the five existing
+open issues, new issues #56–#63, and PR #55. Original issue scopes are intact.
+
+Mkosi and release packaging stay parked. Network boot is queued after image
+work. Infrastructure lab review and the corrected Rocky build remain gated.
+Recorded the real issue #14 conflict: its Docker-only Ollama plan would remove
+the currently intentional LAN API. Marked Needs decision, not approved. Added
+explicit follow-ups for worker commissioning and bootstrap key verification.
+
+Source commit d2ae41f on PR #55 replaces the image-guide deferred list with
+issue links, links the roadmap from README, adds docs/decisions.md with short
+architecture decision records and explicit supersession, and puts the owner's
+conflicting-decision reminder in CONTROLLER.md. Persistent preference note was
+updated at Joy's explicit request. No live services, builds or main merges.
+Whitespace checks passed; no code changed in this documentation checkpoint.
+Original root-checkout modifications and untracked infrastructure proposal were
+preserved and were not silently committed or published.
