@@ -1,4 +1,4 @@
-# Bootstrap foundation: target design
+# Bootstrap foundation: Magrathea target design
 
 **Review draft for Joy to edit.** Describe what you want the lab and eventual
 in-place configuration to do here. Record what exists today in the separate
@@ -9,8 +9,9 @@ It approves no allocation or live changes.
 ## Target behavior
 
 1. Build three new, isolated lab servers in order: IPA, TrueNAS, then PBS.
-   Use static IPs in a separate CIDR, no DHCP, and IPA as the lab's DNS.
-   Lab DNS and identity are separate from production. Production BIND and Kea
+   Use static IPs in a separate CIDR and no DHCP. Lab IPA is authoritative for
+   the internal DNS domain `magrathea.deepthot.org`. Do not publish this zone
+   in public DNS. Lab DNS and identity are separate from production. Production BIND and Kea
    keep their jobs. No production data, accounts, or credentials in the lab.
 2. Configure real roaming homes in the lab: IPA owns identities and automount
    maps; TrueNAS serves the home data. With two synthetic non-admin users,
@@ -34,7 +35,7 @@ It approves no allocation or live changes.
 
 | Decision | Proposed starting point |
 | --- | --- |
-| Lab name = microthea(sp?), realm, CIDR and bridge/VLAN | Choose a fresh realm and isolated segment. Keep actual values in the private files. No production routes. |
+| Lab name, DNS domain, realm and segment | **Magrathea**, using `magrathea.deepthot.org` internally. Proposed Kerberos realm: `MAGRATHEA.DEEPTHOT.ORG`. Keep the CIDR and bridge/VLAN selection in private variable files. No production routes. |
 | Controller access and package sources | Define explicit controller access and package egress before choosing the build path; no implicit default route or dependency on production DNS. |
 | IPA server image  | Should be based on rocky unless there's a supported ubuntu/debian version.  There hasn't been one in the past. |
 | Home export and access policy | Private export, consistent numeric IDs, and IPA/autofs maps. NFS v4 version and authentication policy explicitly; do not copy legacy export options without review. JAD: I've always been horrible at setting this up, so I've usually just hacked it.  This time I'd like it to use the best practices.  I'm going to enlist the help of AIs to get me up to speed here.|
