@@ -12,6 +12,21 @@ Run from this checkout; `~/ansible/deepthot-configuration` is the working refere
 - Per-machine playbooks declare a `vm` and import `vm.yaml`. Shared roles converge absent-to-installed. Do not add permanent fix/repair playbooks; apply the change, record it and update the owning role.
 - VM tags select optional applications. Optional application roles reconcile both the present and absent states. Eddie preserves the live Proxmox `librechat` tag and declares Ollama and Hermes as core features. An empty tag list is supported on general-purpose guests. IPA is optional and handles identity and automount. BIND9 serves LAN DNS.
 
+## Future work and decisions
+
+Use the [Mostly Harmless roadmap](https://github.com/users/denebeim/projects/2)
+for future projects and deferred work. Operational guides should link to the
+roadmap items rather than maintain competing task lists. Keep dated work-log
+entries as history, not a second live roadmap. A roadmap entry is not deployment
+authorization; check its current status, prerequisites and review requirements.
+
+Before acting on a new direction, read [the decision record](docs/decisions.md)
+and the owning issue and configuration. If the request conflicts with an
+existing choice, tell Joy what was chosen and why before making the reversal.
+Allow deliberate changes; record which decision is superseded and the reason.
+Do not ask for repeated permission when the current instruction already clearly
+acknowledges and replaces the earlier choice.
+
 ## Review and acceptance
 
 Develop in an isolated checkout and keep experiments under the appropriate

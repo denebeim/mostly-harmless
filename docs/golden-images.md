@@ -476,16 +476,20 @@ arguments, uses the root filesystem UUID, and regenerates a generic dracut image
 This prevents the build appliance's root UUID and boot flags from reaching the
 new VM.
 
-## Deferred follow-up work
+## Future projects
 
-Mkosi evaluation and broader per-project release packaging are parked for later.
-A future release bundle can contain images, profiles and a matching update
-repository, including offline delivery when a project requires it. The current
-Deepthot image refresh remains monthly.
+Deferred work is tracked in the [Mostly Harmless roadmap](https://github.com/users/denebeim/projects/2):
 
-Restore the previous netboot.xyz service separately for bare-metal installation
-and recovery. Its old compose definition is in the legacy configuration's
-netbootxyz directory. VM provisioning continues to use templates and cloud-init.
+- [Evaluate mkosi](https://github.com/denebeim/mostly-harmless/issues/56).
+- [Design per-project release bundles and update repositories](https://github.com/denebeim/mostly-harmless/issues/57).
+- [Restore menu-driven network installation](https://github.com/denebeim/mostly-harmless/issues/58).
+- [Commission unattended refresh on Eddie](https://github.com/denebeim/mostly-harmless/issues/61).
+- [Validate the corrected Rocky boot layout](https://github.com/denebeim/mostly-harmless/issues/62).
+- [Verify bootstrap access and document key rotation](https://github.com/denebeim/mostly-harmless/issues/63).
+
+Read each item's status and prerequisites before starting. Listing work does not
+authorize a deployment or reverse an existing decision. The
+[decision record](decisions.md) preserves the choices behind the current recipe.
 
 ## Debian commissioning — December 4, 2026
 

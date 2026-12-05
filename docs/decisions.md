@@ -1,0 +1,108 @@
+# Mostly Harmless decisions
+
+Short architecture decision records preserve the context behind choices. This
+is a record of decisions, not a future-work list; use the
+[roadmap](https://github.com/users/denebeim/projects/2) for work and priorities.
+Entries below were recorded on December 4, 2026. Earlier choices are identified
+as historical rather than assigned an invented decision date.
+
+When a decision changes, keep the old record, mark it Superseded and link the
+replacement. Before acting on a conflicting request, show Joy the earlier
+choice and its reason. An explicit informed reversal does not need another
+round of permission.
+
+## D001 — Keep future work in GitHub Projects
+
+Status: Accepted. Decision owner: Joy.
+
+Context: Deferred tasks were buried in the golden-image guide, and multiple
+assistants need a common place to find them. Joy confirmed GitHub Projects,
+rather than Google's similarly named tools.
+
+Decision: Use the Mostly Harmless roadmap, with linked issues for concrete work.
+Horizon distinguishes Now, Next, Later, Parked and Needs decision; Status tracks
+execution. Do not invent delivery dates. Keep source guides focused on current
+behavior and link to the work items.
+
+Consequence: Reprioritization happens in the project; issue descriptions retain
+requirements and acceptance criteria. Project membership alone authorizes no
+implementation, allocation or deployment.
+
+## D002 — Preserve an upstream separate boot filesystem
+
+Status: Accepted. Decision owner: Joy.
+
+Context: The earlier two-GiB Rocky recipe merged /boot into root to save disk
+space and avoid fixed boot-partition headroom. Joy wants the independent boot
+filesystem retained for boot and future root-storage flexibility.
+
+Decision: Preserve upstream /boot as a separate filesystem, its capacity,
+filesystem UUID and partition GUID. If a target is too small, fail instead of
+merging it. Preserve an upstream root-plus-EFI layout where there is no separate
+boot filesystem; adding one is a separate layout decision.
+
+Consequence: A future Rocky image may need a larger target. Published merged-boot
+Rocky artifacts remain historical results, not evidence that the corrected
+layout passed boot acceptance. Do not rebuild them without authorization.
+
+## D003 — Avoid upgrades on every first boot
+
+Status: Superseded by [D004](#d004--upgrade-normal-vms-on-first-boot-with-an-opt-out).
+Historical choice recorded in the December 3 golden-image planning checkpoint.
+
+Context: Images were updated during preparation, and acceptance needed to test
+the sealed artifact without fixing it during boot.
+
+Decision at that time: Disable forced first-boot package upgrades.
+
+Consequence: Normal clones could start with packages older than the current
+repositories. Joy explicitly revisited this tradeoff on December 4.
+
+## D004 — Upgrade normal VMs on first boot, with an opt-out
+
+Status: Accepted. Supersedes D003. Decision owner: Joy.
+
+Context: Joy prefers applying available updates even to a recently built image;
+normal provisioning often needs repository access for package installation.
+
+Decision: vm.first_boot_updates defaults true. false disables cloud-init's
+first-boot upgrade. Keep vm.update_packages as the separate default-false
+Ansible-run option. Image acceptance clones still explicitly disable upgrades
+and independently check package currency.
+
+Consequence: Normal first boot needs working repositories and may take longer.
+Opt-out is available for offline or controlled builds. Package installation is
+not a guarantee that all installed packages get upgraded. Image fallback values
+remain false because the installed Proxmox generator omits package_upgrade when
+ciupgrade is disabled; normal VM user-data enables the upgrade.
+
+## D005 — Keep monthly image refresh separate from release-bundle ideas
+
+Status: Accepted. Decision owner: Joy; confirmed in the December 4 worklog.
+
+Context: Joy described an earlier quarterly delivery process while discussing
+future per-project image/profile/repository bundles.
+
+Decision: Deepthot image refresh remains monthly, first Sunday at 03:00
+America/Phoenix. The quarterly example is design history, not a schedule change.
+Mkosi evaluation and release packaging are parked in the roadmap, not adopted.
+
+Consequence: A future packaging discussion does not silently alter the worker
+schedule or enable the currently disabled timer. Worker commissioning and
+schedule enablement remain separate outstanding work.
+
+## D006 — Treat the Ollama LAN-access proposal as an unresolved reversal
+
+Status: Current configuration recorded; replacement decision needed.
+
+Context: CONTROLLER.md intentionally keeps Eddie's Ollama API reachable from the
+trusted LAN. [Issue #14](https://github.com/denebeim/mostly-harmless/issues/14)
+proposes Docker-only reachability and removal of the LAN listener.
+
+Decision: Do not infer that listing the older issue in the roadmap approves
+removing LAN access. Mark it Needs decision and reconcile the intended clients
+and access policy with Joy before implementation.
+
+Consequence: Existing service access remains as configured; neither issue age
+nor roadmap priority silently overrides the owning configuration and current
+requirements.

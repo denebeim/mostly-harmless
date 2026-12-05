@@ -313,3 +313,4 @@ __marimo__/
 !/roles/golden_images/
 !/tests/test_golden_images.py
 !/tests/test_golden_recovery.py
+!/docs/decisions.md
