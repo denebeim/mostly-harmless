@@ -1372,3 +1372,13 @@ Joy explicitly replaced the compatibility-preserving Ubuntu 24.04 default with
 use deepthot-ubuntu-26-04 (accepted template 1000). Updated operator docs, the
 existing new-VM fixture and decision D008. Nine VM lifecycle tests and whitespace
 checks passed. Existing guests and published templates were not changed.
+
+### 2026-12-04 18:27 MST — readable embedded script strings
+
+Joy requested human-readable multiline constants and meaningful line breaks
+where source runs together. Converted GROW_ROOT to a triple-quoted multiline
+string; AST evaluation confirmed the string value is byte-for-byte unchanged,
+and bash -n passed. Reviewed the other builder constants for escaped script
+blobs; no other comparable single-line script constant was found. Updated the
+controller readability instruction and saved the explicitly requested enduring
+preference. Whitespace check passed. No runtime or live-system change.
