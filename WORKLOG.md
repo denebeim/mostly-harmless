@@ -1389,3 +1389,9 @@ Joy clarified that PACKAGE_REPORT's embedded Python was the dense section she
 meant. Expanded its indentation, spacing, package list, fingerprint expression
 and report dictionary. Compared parsed Python ASTs before/after: identical.
 Shell syntax and whitespace checks passed. Formatting only; no live action.
+
+### 2026-12-04 19:01 MST — Eddie deployment account
+
+At Joy's request, golden_images.yaml now uses remote_user: ansible for
+the Eddie worker play, retaining become: true. Syntax and whitespace checks
+passed. Source-only change on PR #55; no deployment or account changes.
