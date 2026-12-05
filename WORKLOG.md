@@ -1804,3 +1804,10 @@ Author: Zoo
 - **Unresolved questions, risks, and dependencies:**
   - Agents must remember to switch to `work-log` even when working on feature branches if they need to update the log.
 - **Next concrete action:** Await further instructions from the owner.
+
+## 2026-12-05T20:10:21Z | Bootstrap foundation design ready for owner edits
+
+Author: sis
+
+- [PR #66](https://github.com/denebeim/mostly-harmless/pull/66) now separates the editable target design from a repository-backed current-state inventory and gap analysis. The lab uses IPA, TrueNAS and PBS, with one Ubuntu and one Rocky client for regression.
+- Next: Joy edits or approves the target design before any playbook or preflight implementation. Live inventory is still unverified. No infrastructure changes or merges were made.
