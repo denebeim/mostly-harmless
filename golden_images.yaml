@@ -1,0 +1,112 @@
+---
+- name: Install the restricted golden-image publisher on Heart of Gold
+  hosts: heartogold
+  remote_user: root
+  gather_facts: false
+  vars:
+    ansible_host: 192.168.42.3
+    ansible_ssh_common_args: -F /dev/null
+  tasks:
+    - name: Create publisher code directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - /etc/deepthot-images
+        - /usr/local/lib/deepthot-images
+        - /usr/local/libexec
+    - name: Install explicitly supplied site bootstrap public keys
+      ansible.builtin.copy:
+        src: "{{ lookup('env', 'DEEPTHOT_IMAGE_BOOTSTRAP_KEY_FILE') }}"
+        dest: /etc/deepthot-images/bootstrap.pub
+        validate: >-
+          /usr/bin/python3 -c
+          "import pathlib,sys; lines=pathlib.Path(sys.argv[1]).read_text().splitlines();
+          assert lines and all(len(x.split()) >= 2 and x.split()[0].startswith(('ssh-', 'ecdsa-')) for x in lines), 'Expected only SSH public keys'"
+          %s
+        owner: root
+        group: root
+        mode: "0644"
+      when: lookup('env', 'DEEPTHOT_IMAGE_BOOTSTRAP_KEY_FILE') | length > 0
+    - name: Inspect the configured site bootstrap public keys
+      ansible.builtin.stat:
+        path: /etc/deepthot-images/bootstrap.pub
+      register: golden_bootstrap_keys
+    - name: Require explicit bootstrap public keys for a new installation
+      ansible.builtin.assert:
+        that:
+          - golden_bootstrap_keys.stat.exists
+          - golden_bootstrap_keys.stat.size | default(0) > 0
+        fail_msg: Set DEEPTHOT_IMAGE_BOOTSTRAP_KEY_FILE to the approved public-key file.
+    - name: Install the initial release identities
+      ansible.builtin.copy:
+        src: images/catalog.json
+        dest: /etc/deepthot-images/catalog.json
+        owner: root
+        group: root
+        mode: "0644"
+    - name: Install the owned Proxmox operation module
+      ansible.builtin.copy:
+        src: scripts/golden_proxmox.py
+        dest: /usr/local/lib/deepthot-images/golden_proxmox.py
+        owner: root
+        group: root
+        mode: "0644"
+    - name: Install the forced-command publisher
+      ansible.builtin.copy:
+        src: scripts/golden_dispatch.py
+        dest: /usr/local/libexec/deepthot-image-dispatch
+        owner: root
+        group: root
+        mode: "0755"
+    - name: Read the publisher host public key over the trusted connection
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: golden_publisher_host_key
+      no_log: true
+
+- name: Configure the monthly golden-image worker on Eddie
+  hosts: eddie
+  remote_user: ansible
+  become: true
+  gather_facts: true
+  vars:
+    ansible_host: 192.168.42.132
+    ansible_ssh_common_args: -F /dev/null
+  roles:
+    - golden_images
+
+- name: Authorize only the image worker's restricted publisher connection
+  hosts: heartogold
+  remote_user: root
+  gather_facts: false
+  vars:
+    ansible_host: 192.168.42.3
+    ansible_ssh_common_args: -F /dev/null
+  tasks:
+    - name: Validate the worker public key before granting publisher access
+      ansible.builtin.assert:
+        that:
+          - worker_key is match('^ssh-ed25519 [A-Za-z0-9+/]+={0,2}( [^\r\n]*)?$')
+          - "'\n' not in worker_key"
+          - "'\r' not in worker_key"
+        fail_msg: The worker public key must contain exactly one unadorned Ed25519 key.
+      vars:
+        worker_key: "{{ hostvars['eddie'].golden_worker_public_key.content | b64decode | trim }}"
+      no_log: true
+
+    - name: Maintain the dedicated restricted publisher key
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys2
+        create: true
+        regexp: '.* deepthot-imagebuilder$'
+        line: >-
+          from="192.168.42.132",restrict,command="/usr/local/libexec/deepthot-image-dispatch"
+          {{ (hostvars['eddie'].golden_worker_public_key.content | b64decode | trim).split()[:2] | join(' ') }}
+          deepthot-imagebuilder
+        owner: root
+        group: root
+        mode: "0600"

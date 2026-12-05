@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly verified Deepthot golden-image refresh
+
+[Timer]
+OnCalendar={{ golden_images_calendar }}
+Persistent=true
+Unit=deepthot-golden-images.service
+
+[Install]
+WantedBy=timers.target
