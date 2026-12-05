@@ -298,3 +298,20 @@ __marimo__/
 !/ai-twiddles/
 /ai-twiddles/*
 !/ai-twiddles/www/
+
+# Reviewed golden-image builder, catalogue, controls and worker deployment.
+!/golden_images.yaml
+!/images/
+/images/*
+!/images/catalog.json
+!/docs/
+/docs/*
+!/docs/golden-images.md
+!/scripts/golden_*.py
+!/scripts/image-worker-bin/
+/scripts/image-worker-bin/*
+!/scripts/image-worker-bin/passt
+!/roles/golden_images/
+!/tests/test_golden_images.py
+!/tests/test_golden_recovery.py
+!/docs/decisions.md
