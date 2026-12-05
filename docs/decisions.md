@@ -106,3 +106,20 @@ and access policy with Joy before implementation.
 Consequence: Existing service access remains as configured; neither issue age
 nor roadmap priority silently overrides the owning configuration and current
 requirements.
+
+## D007 — Use the systemd journal for the deployed image worker
+
+Status: Accepted. Decision owner: Joy.
+
+Context: The image playbook installed a separate session-log wrapper, log file
+and reader ACLs. Joy requested removal of that setup from future deployments
+while leaving installed files and running systems alone.
+
+Decision: The image role does not install the session-log helper, create or
+manage a worker log file, manage reader ACLs or grant write access to the code
+directory for logging. The worker runs golden_refresh.py directly and sends
+stdout/stderr to the systemd journal.
+
+Consequence: No cleanup tasks remove existing logs, helpers, permissions or
+packages. No live system is changed by this source edit. The repository's
+separate command-logging contract for cooperating assistants remains in force.

@@ -13,7 +13,6 @@
 - name: Install the offline image worker tools
   ansible.builtin.apt:
     name:
-      - acl
       - libguestfs-tools
       # Required inside the libguestfs 1.50 appliance; dhcpcd is not a substitute.
       - isc-dhcp-client
@@ -84,7 +83,6 @@
     - golden_refresh.py
     - golden_releases.py
     - golden_proxmox.py
-    - log-session.py
 
 - name: Install the worker-local network backend selector
   ansible.builtin.copy:
@@ -101,36 +99,6 @@
     owner: root
     group: root
     mode: "0644"
-
-- name: Check whether the append-only command log already exists
-  ansible.builtin.stat:
-    path: "{{ golden_images_code }}/chat.log"
-  register: golden_worker_log
-
-- name: Initialize the append-only command log without replacing existing contents
-  ansible.builtin.copy:
-    content: ""
-    dest: "{{ golden_images_code }}/chat.log"
-    owner: "{{ golden_images_worker_user }}"
-    group: "{{ golden_images_worker_user }}"
-    mode: "0600"
-    force: false
-  when: not golden_worker_log.stat.exists
-
-- name: Maintain the command log ownership without changing its reader ACL
-  ansible.builtin.file:
-    path: "{{ golden_images_code }}/chat.log"
-    owner: "{{ golden_images_worker_user }}"
-    group: "{{ golden_images_worker_user }}"
-
-- name: Allow the owner to follow the worker command log without administrator access
-  ansible.posix.acl:
-    path: "{{ golden_images_code }}/chat.log"
-    entity: "{{ item }}"
-    etype: user
-    permissions: r
-    state: present
-  loop: "{{ golden_images_log_readers }}"
 
 - name: Generate the dedicated worker key when absent
   ansible.builtin.command:

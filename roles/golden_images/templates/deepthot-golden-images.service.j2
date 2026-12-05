@@ -16,7 +16,9 @@ Environment=GOLDEN_APPLIANCE_KERNEL=/var/cache/deepthot-image-kernel/vmlinuz
 Environment=GOLDEN_SSH_KEY={{ golden_images_state }}/.ssh/id_ed25519
 Environment=GOLDEN_SSH_KNOWN_HOSTS={{ golden_images_state }}/.ssh/known_hosts
 ExecStartPre=+/usr/local/libexec/deepthot-image-kernel
-ExecStart=/usr/bin/python3 {{ golden_images_code }}/scripts/log-session.py /usr/bin/python3 {{ golden_images_code }}/scripts/golden_refresh.py --state {{ golden_images_state }} --discover
+ExecStart=/usr/bin/python3 {{ golden_images_code }}/scripts/golden_refresh.py --state {{ golden_images_state }} --discover
+StandardOutput=journal
+StandardError=journal
 Nice=10
 CPUQuota=200%
 MemoryHigh=3G
@@ -28,7 +30,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths={{ golden_images_state }} {{ golden_images_code }}/chat.log /var/cache/deepthot-image-kernel
+ReadWritePaths={{ golden_images_state }} /var/cache/deepthot-image-kernel
 
 [Install]
 WantedBy=multi-user.target

@@ -376,8 +376,7 @@ unexpected VM occupying an ID.
 The timer is intentionally disabled during commissioning. The accepted worker
 run and final deployment state are recorded separately in the worklog/results.
 Use systemctl status deepthot-golden-images.service and journalctl -u
- deepthot-golden-images.service on Eddie to inspect execution. The worker's
-append-only command log is /opt/deepthot-images/chat.log.
+ deepthot-golden-images.service on Eddie to inspect execution. Worker stdout and stderr go to the systemd journal.
 
 ## Filesystem UUID policy
 
@@ -447,19 +446,16 @@ from the filesystem and hardware UUID policy.
 
 ## Watching Eddie work
 
-Your normal login has read-only access to the worker command log through a named
-user ACL. The log starts with mode 0600; the setup preserves the named reader ACL
-on later runs. It does not grant access to the worker's private state or SSH keys.
+The image worker sends its output to the systemd journal. Follow the build with:
 
 ```sh
-ssh eddie 'tail -n 50 -F /opt/deepthot-images/chat.log'
+ssh -t eddie 'sudo journalctl -u deepthot-golden-images.service -n 50 -f'
 ```
 
-The role maintains the reader list in golden_images_log_readers. The log shows
-commands, preparation stages, candidate publication and real clone checks.
-Package operations may be quiet until the underlying tool completes. The
-current build work is a script running on Eddie; local model reviews are
-separate evidence and their responses are checked independently.
+The output includes preparation stages, candidate publication and real clone
+checks. Package operations may be quiet until the underlying tool completes.
+The build work is a script running on Eddie; local model reviews are separate
+evidence and their responses are checked independently.
 
 ## Rocky SELinux mode
 
