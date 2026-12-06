@@ -1935,3 +1935,13 @@ Author: sis
 - Permit new tunnel-to-lab SSH and IPA DNS only, with established replies in the other direction, no WAN forwarding, and source translation to 192.168.50.1 so guests need no default route.
 - Generate separate endpoint keys privately and remove the HoG listener with VM 600 and the laptop NetworkManager profile named Magrathea when retiring the lab.
 - Verify split DNS, strict SSH, absence of a changed default route, and prohibited guest-initiated traffic before declaring laptop access working.
+
+## 2026-12-06T00:18:55Z | Enabled authenticated inbound access from benjymouse
+
+- Added router VM 600 WireGuard service and stateful rules allowing laptop-initiated SSH to the lab and DNS to IPA, with only established lab-to-peer replies.
+- Bound HoG UDP 51873 to its LAN address in QEMU; the original router SSH hop remains loopback-only on port 22600.
+- Activated the Magrathea NetworkManager profile on benjymouse with autoconnect disabled, a lab-only route, and split DNS for magrathea.deepthot.org.
+- Verified a WireGuard handshake, direct pinned SSH to VM 601, expected stateful firewall counters, and unchanged laptop default routes.
+- Verified IPA has no route to either HoG’s or benjymouse’s LAN address.
+- Added strict lab-only laptop SSH settings and a dedicated known-hosts file; future cleanup removes the marked SSH block, that file, and the Magrathea profile.
+- Split DNS end-to-end still awaits the running IPA install and DNS probes.
