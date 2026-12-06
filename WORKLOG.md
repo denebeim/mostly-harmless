@@ -1984,3 +1984,17 @@ Author: Zoo
   - Confirmed `pbs.local.deepthot.org` resolves to `192.168.42.17` from the hypervisor.
   - Verified `pvesm status` on `heartogold` shows all PBS datastores as `active`.
 - **Next concrete action:** Await further instructions.
+
+## 2026-12-06T00:57:45Z | Cleanup Magrathea bootstrap DNS and verify IPA
+
+Author: Zoo (Gemini)
+
+- **Objective:** Finalize Magrathea FreeIPA bootstrap after interrupted installation.
+- **Intended changes:**
+  - Verify that the second FreeIPA installation attempt on VM 601 completed successfully.
+  - Stop and remove the temporary `dnsmasq` bootstrap resolver on router VM 600.
+  - Remove associated DNS firewall rules from router VM 600.
+  - Point VM 601 back to its own resolver (already verified as 127.0.0.1).
+  - Create synthetic identities `labcheck-one` and `labcheck-two` in IPA.
+  - Create router DNS record in IPA.
+  - Verify isolation and idempotency.
