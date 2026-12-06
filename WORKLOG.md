@@ -1912,3 +1912,16 @@ Author: sis
 - Add a lab-only cloud-init vendor and metadata seed on magrathea so the guest reports its machine ID and public SSH host key through the Proxmox serial console.
 - Capture those identifiers privately and use them to pin SSH and validate the one-host offline plan before live apply.
 - The two lab-only cloud-init snippets are additional teardown artifacts; keep them until VM 601 is retired.
+
+## 2026-12-06T00:14:29Z | Verified IPA prerequisites before live apply
+
+- Proxmox showed only tap600i0 and tap601i0 on the unnumbered vmbr73; no physical member or production bridge was attached to IPA.
+- The serial seed did not yield the expected marker in the capture window; the enabled Rocky agent still denies guest-exec.
+- Captured machine ID and the public SSH host key independently from the stopped guest root disk through a read-only HoG mapping, then unmounted and disconnected it.
+- Strict SSH through HoG and router 600 matched the independently captured key and machine ID.
+- Verified IPA has one static lab NIC and no IPv4 or IPv6 default route.
+- Rocky BaseOS, AppStream and Extras worked through the lab proxy with RPM signature checks enabled; DNF upgrade found no pending updates.
+- IPA guest clock synchronized to router 600 at 192.168.50.1.
+- Ansible Core 2.21.6 and FreeIPA collection 1.17.0 are present; the real-target apply:false plan passed with SSH disabled.
+- Next run guarded apply:true without check mode and verify IPA, internal DNS, Kerberos, and the unchanged repeat run.
+- Joy also requested laptop-to-lab routing and name resolution; plan an authenticated lab-only tunnel with split DNS and restricted SSH/DNS access, without production DNS changes.
