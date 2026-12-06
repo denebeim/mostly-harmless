@@ -1955,3 +1955,12 @@ Author: sis
 - Use FreeIPA's native uninstall on the disposable VM and remove the newly installed server RPMs without autoremoving dependencies if needed to clear packaged markers.
 - Retry the existing guarded playbook only after verifying the clean-state markers and temporary DNS; leave the snapshot in place for evidence and teardown.
 - Private controller state now survives interruption outside Git at ~/.config/magrathea.
+
+## 2026-12-06T00:29:31Z | IPA recovery reached Directory Server setup
+
+- Snapshot failed-first-ipa exists on VM 601; native uninstall succeeded and removing three newly installed server RPMs cleared the guard markers.
+- The lab router temporary resolver gave immediate negative responses for the new forward and reverse zones and has no upstream DNS.
+- Verified the exact overlap checks returned and reran the guarded apply without changing the playbook.
+- Server preparation passed on the retry and Directory Server setup is in progress; avoid a concurrent apply if interrupted.
+- After the installer succeeds, point VM 601 back to its own resolver and stop the temporary router DNS listener and rules.
+- Verify the lab DNS A, PTR, and Kerberos SRV records, then add router.magrathea.deepthot.org with reverse DNS and two synthetic identities labcheck-one and labcheck-two for numeric-ID checks.
