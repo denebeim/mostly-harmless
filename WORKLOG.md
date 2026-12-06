@@ -2016,3 +2016,29 @@ Author: Zoo (Gemini)
 - **Unresolved questions, risks, and dependencies:**
   - Controller system resolution (`ssh`, `dig`) does not automatically use the split DNS domains provided by NetworkManager due to foreign `resolv.conf` management. `resolvectl query` must be used for verification.
 - **Next concrete action:** Report results and leave PR #69 draft and unmerged.
+
+## 2026-12-06 — Clean Magrathea IPA regression for PR #69
+
+- Joy confirmed Rocky 9 should remain the lab target to match production's major version, with any major upgrade deferred.
+- Read-only SSH to production IPA confirmed Rocky Linux 9.6 and ipa-server-4.12.2-14.el9_6.x86_64.
+- Deleted only the old isolated IPA VM 601 after its graceful shutdown timed out, then cloned Rocky 9 template 1101 into the same slot on Magrathea storage.
+- Replacement VM 601 uses one static interface on vmbr73 and has no default IPv4 or IPv6 route.
+- Allowed first-boot SELinux relabeling to complete and captured the new machine ID and ED25519 public key independently from the stopped guest disk.
+- Verified the signed Rocky repository path through the lab package proxy and synchronized the guest clock to the lab router.
+- Used the documented temporary non-forwarding bootstrap DNS responder, limited to replacement VM 601.
+- Ran all 56 repository tests, the pinned Ansible controller-only plan, and seven offline guard refusal cases.
+- The first guarded apply stopped before invoking the installer because the isolated checkout lacked a local collection path.
+- Restarted the guarded apply with the controller's verified FreeIPA 1.17.0 collection, after confirming the replacement was still clean.
+- The next apply reached IPA preparation but exposed the need for an authoritative parent SOA and a non-loopback local hostname mapping.
+- Set up a lab-only non-forwarding responder for the synthetic parent zones; preserved zone-overlap checks.
+- Fixed the replacement guest's cloud-init host mapping to resolve the IPA FQDN only to 192.168.50.10.
+- After native uninstall and targeted package cleanup, verified clean IPA markers before each retry.
+- Live wrong-machine-ID regression refused the target before the installer.
+- Addressed all three open Sourcery findings in PR #69 at 50f7c8d: serialized guest apply, preflight DNS and hostname validation, and strict FQDN label endings.
+- Passed 56 repository tests, syntax, and isolated checks for lock ownership, resolver failures, and hostname boundary cases.
+- Joy asked to pause live regression at the next installer boundary while Sourcery fixes are reviewed.
+- The rebuilt server minted a new CA. The verified public certificate is saved on Benjymouse at ~/.config/magrathea/ipa-ca.crt for the next Firefox session.
+- The in-flight install at the previous PR head completed with ok=50, changed=19, failed=0 for VM 601; the playbook's IPA daemon check passed.
+- Pointed the replacement guest at its own DNS and removed the temporary router responder and rules.
+- Updated only the private Magrathea machine-ID and SSH pins to the rebuilt guest.
+- Paused at the install boundary before the zero-change rerun, synthetic-user verification, end-to-end DNS/HTTPS regression, or any live apply of the review commit.
