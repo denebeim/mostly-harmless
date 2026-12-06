@@ -1945,3 +1945,13 @@ Author: sis
 - Verified IPA has no route to either HoG’s or benjymouse’s LAN address.
 - Added strict lab-only laptop SSH settings and a dedicated known-hosts file; future cleanup removes the marked SSH block, that file, and the Magrathea profile.
 - Split DNS end-to-end still awaits the running IPA install and DNS probes.
+
+## 2026-12-06T00:24:44Z | Preserve and diagnose the first IPA preparation failure
+
+- Guarded apply passed target checks and installed the signed IPA server RPMs but stopped in the FreeIPA preparation module.
+- The IPA log reports a DNS timeout against the guest's own address before IPA DNS is listening; both the IPA framework and packaged Kerberos config markers now exist.
+- Preserve the failed state in a lab-only VM 601 snapshot named failed-first-ipa, with no RAM capture.
+- Provide an isolated temporary negative-answer resolver on router 600 for the forward and reverse lab zones only; allow only VM 601 to query it and use no upstream DNS.
+- Use FreeIPA's native uninstall on the disposable VM and remove the newly installed server RPMs without autoremoving dependencies if needed to clear packaged markers.
+- Retry the existing guarded playbook only after verifying the clean-state markers and temporary DNS; leave the snapshot in place for evidence and teardown.
+- Private controller state now survives interruption outside Git at ~/.config/magrathea.
