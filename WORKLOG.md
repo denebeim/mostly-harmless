@@ -1903,3 +1903,12 @@ Author: sis
 - Before attaching any other guest, preserve the router proxy allowlist, WAN firewall, and host-loopback management boundary.
 - Next create VM 601 from Rocky 9 template 1101 on magrathea, 2 vCPU, 4 GiB RAM, 20 GiB disk, one NIC on vmbr73 at 192.168.50.10/24 with no gateway.
 - On retirement, remove lab VMs 601 and 600 and their lab disks, then the lab storage registration, NFS share 9, dataset reservation, and vmbr73 once empty; follow separate approval for destructive teardown.
+
+## 2026-12-06T00:10:15Z | Allocated IPA VM 601 and prepared trusted identity capture
+
+- Created Rocky 9 VM 601 as a full clone on magrathea with 2 vCPU, 4 GiB RAM and a 20 GiB disk.
+- First boot performed a SELinux relabel; the restarted guest reported eth0 at 192.168.50.10/24 over its only NIC on vmbr73.
+- The Rocky guest agent rejects guest-exec as configured; preserve that restriction.
+- Add a lab-only cloud-init vendor and metadata seed on magrathea so the guest reports its machine ID and public SSH host key through the Proxmox serial console.
+- Capture those identifiers privately and use them to pin SSH and validate the one-host offline plan before live apply.
+- The two lab-only cloud-init snippets are additional teardown artifacts; keep them until VM 601 is retired.
