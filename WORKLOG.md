@@ -1881,3 +1881,12 @@ Author: sis
 - Confirmed the mount origin, 1 TiB visible capacity, a successful write/read probe with cleanup, and the existing heartogold mount still present.
 - No VM disks or guests were allocated during this storage step.
 - Resume at router VM 600 egress and isolation, followed by the guarded IPA VM 601 bootstrap.
+
+## 2026-12-06T00:04:33Z | Prepare router VM 600
+
+- Joy authorized the remaining Magrathea lab assets and asked for a checkpoint when creating resources on HoG.
+- VM IDs 600 and 601 and HoG loopback port 22600 were free; vmbr73 still had no host address.
+- Clone Debian 13 template 1200 into magrathea as VM 600, replace its inherited LAN NIC before first boot, and keep onboot off.
+- Give the router lab IP 192.168.50.1/24 without DHCP; use a separate QEMU user-mode WAN and bind router management forwarding to HoG loopback only.
+- Bootstrap router packages while vmbr73 has no other guests. Keep kernel forwarding disabled; provide Rocky package and time access as application services.
+- Verify WAN private-address blocking, lab proxy and time access, no production DNS dependency, and trusted SSH identity before attaching IPA.
