@@ -1890,3 +1890,16 @@ Author: sis
 - Give the router lab IP 192.168.50.1/24 without DHCP; use a separate QEMU user-mode WAN and bind router management forwarding to HoG loopback only.
 - Bootstrap router packages while vmbr73 has no other guests. Keep kernel forwarding disabled; provide Rocky package and time access as application services.
 - Verify WAN private-address blocking, lab proxy and time access, no production DNS dependency, and trusted SSH identity before attaching IPA.
+
+## 2026-12-06T00:07:42Z | Router 600 operational; prepare IPA VM 601
+
+- Created Debian 13 VM 600 as a full clone on magrathea, 2 vCPU, 2 GiB RAM, 8 GiB disk, onboot disabled.
+- Replaced the inherited LAN attachment before first boot; tap600i0 is on vmbr73 and WAN uses QEMU user networking.
+- Router management listens only on HoG 127.0.0.1:22600; verified the controller SSH login with the host key captured from the guest agent.
+- Persisted the WAN setup and private-address egress rejection inside the disposable router; forwarding stays disabled.
+- Tinyproxy at 192.168.50.1:8888 retrieved Rocky BaseOS metadata and refused both a production address and an unrelated public host.
+- Chrony listens at 192.168.50.1:123 and synchronized with a public source.
+- Joy confirmed router setup is ephemeral and asked for teardown notes rather than a persistent playbook.
+- Before attaching any other guest, preserve the router proxy allowlist, WAN firewall, and host-loopback management boundary.
+- Next create VM 601 from Rocky 9 template 1101 on magrathea, 2 vCPU, 4 GiB RAM, 20 GiB disk, one NIC on vmbr73 at 192.168.50.10/24 with no gateway.
+- On retirement, remove lab VMs 601 and 600 and their lab disks, then the lab storage registration, NFS share 9, dataset reservation, and vmbr73 once empty; follow separate approval for destructive teardown.
