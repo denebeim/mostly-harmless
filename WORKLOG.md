@@ -1964,3 +1964,23 @@ Author: sis
 - Server preparation passed on the retry and Directory Server setup is in progress; avoid a concurrent apply if interrupted.
 - After the installer succeeds, point VM 601 back to its own resolver and stop the temporary router DNS listener and rules.
 - Verify the lab DNS A, PTR, and Kerberos SRV records, then add router.magrathea.deepthot.org with reverse DNS and two synthetic identities labcheck-one and labcheck-two for numeric-ID checks.
+
+## 2026-12-06 — Restore Proxmox Backup Server (PBS) connectivity
+
+Author: Zoo
+
+- **Objective & Status:** Restore broken PBS backups by resolving an IP mismatch between DNS and the PBS VM.
+- **Verified findings:**
+  - PBS VM 211 was running but reachable at a dynamic DHCP address `192.168.42.205`, while Proxmox and DNS expected it at `192.168.42.17`.
+  - Found "echoes" of PBS in `deepthot-configuration` (legacy inventory) and `sis/59-bootstrap-pbs` branch roles.
+  - The `hosts.csv` used by BIND9 and Kea DHCP on `services` was missing the `pbs` entry.
+- **Changes actually made:**
+  - Added `pbs,192.168.42.17,BC:24:11:4E:FA:BB,false,infra` to [`roles/services/bind9/files/hosts.csv`](roles/services/bind9/files/hosts.csv).
+  - Updated the PBS VM network configuration to use a static IP `192.168.42.17` and rebooted it.
+  - Applied the updated DNS configuration to the `services` VM.
+  - Made the [`machines/base` role](roles/machines/base/tasks/main.yml) more robust by handling `status: disabled` for `cloud-init`.
+  - Fixed a failure in [`machines/base`](roles/machines/base/tasks/main.yml) where it tried to enable a static `qemu-guest-agent` unit.
+- **Verification:**
+  - Confirmed `pbs.local.deepthot.org` resolves to `192.168.42.17` from the hypervisor.
+  - Verified `pvesm status` on `heartogold` shows all PBS datastores as `active`.
+- **Next concrete action:** Await further instructions.
