@@ -1925,3 +1925,13 @@ Author: sis
 - Ansible Core 2.21.6 and FreeIPA collection 1.17.0 are present; the real-target apply:false plan passed with SSH disabled.
 - Next run guarded apply:true without check mode and verify IPA, internal DNS, Kerberos, and the unchanged repeat run.
 - Joy also requested laptop-to-lab routing and name resolution; plan an authenticated lab-only tunnel with split DNS and restricted SSH/DNS access, without production DNS changes.
+
+## 2026-12-06T00:15:19Z | Plan inbound-only laptop access before changing HoG
+
+- Joy wants her laptop to initiate SSH and resolve Magrathea names while lab guests cannot initiate connections to the LAN or laptop.
+- Use a WireGuard peer for benjymouse, with a lab-only route to 192.168.50.0/24 and split DNS for magrathea.deepthot.org via IPA.
+- Use 192.168.50.240/32 for the laptop peer and 192.168.50.254/32 for the router tunnel interface within the existing lab CIDR.
+- Bind UDP 51873 on the HoG LAN address only and forward it through the existing QEMU WAN backend to router 600; avoid LAN router and production DNS changes.
+- Permit new tunnel-to-lab SSH and IPA DNS only, with established replies in the other direction, no WAN forwarding, and source translation to 192.168.50.1 so guests need no default route.
+- Generate separate endpoint keys privately and remove the HoG listener with VM 600 and the laptop NetworkManager profile named Magrathea when retiring the lab.
+- Verify split DNS, strict SSH, absence of a changed default route, and prohibited guest-initiated traffic before declaring laptop access working.
