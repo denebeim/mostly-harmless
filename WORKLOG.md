@@ -2042,3 +2042,16 @@ Author: Zoo (Gemini)
 - Pointed the replacement guest at its own DNS and removed the temporary router responder and rules.
 - Updated only the private Magrathea machine-ID and SSH pins to the rebuilt guest.
 - Paused at the install boundary before the zero-change rerun, synthetic-user verification, end-to-end DNS/HTTPS regression, or any live apply of the review commit.
+
+## 2026-12-06 — Resuming Magrathea FreeIPA completion
+
+Author: Zoo (Gemini)
+
+- **Objective:** Complete the FreeIPA implementation, verify connectivity, run full tests, and merge PR #69.
+- **Starting State:**
+  - VM 601 (ipa.magrathea.deepthot.org) reported running with IPA services.
+  - PR #69 at 50f7c8d.
+  - Lab connectivity (WireGuard) needs verification.
+- **Next Actions:**
+  - Verify connectivity to heartogold and Magrathea lab.
+  - Perform idempotence and functional tests.
