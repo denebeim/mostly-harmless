@@ -23,7 +23,15 @@ Confirm the isolated Proxmox bridge, known guest SSH host key, private target
 inventory, expected machine ID captured independently, healthy time sync,
 and a supported Rocky 9 build. The guest must have one interface and no
 gateway route; arrange package access within the lab (or stage signed
-packages), and verify host DNS/addressing requirements before bootstrap.
+packages). The IPA FQDN must resolve only to the guest's static address.
+Check cloud-init's host-file settings if it adds the FQDN to loopback.
+
+Arrange lab-only bootstrap DNS before apply. The forward zone lookup needs
+an SOA for a parent of the new IPA zone and a negative answer for the
+new zone itself. A non-forwarding lab resolver can supply these answers.
+The play checks the resolver before invoking the installer. Return the
+guest to its own DNS service after installation and remove temporary
+resolver access.
 Prepare a suitable firewall policy independently. Do not give the guest
 access to production shares, DNS or the private controller inventory.
 DNS recursion or IPv6 is not a substitute for enforcing isolation at the
@@ -35,6 +43,11 @@ marker. It calls the pinned FreeIPA server role only if the disposable lab
 guest is not configured. An already configured server is checked, not
 reinstalled. Production / existing-machine mode is not enabled. Store
 Directory Manager and IPA admin passwords in Vault, not inventory or logs.
+
+Apply holds a guest-local lock under `/run/lock/magrathea-ipa-apply` from
+before the marker check through installation or health verification. If an
+interrupted controller leaves the directory in place, confirm no installer
+is running and inspect partial state before removing the stale directory.
 
 ## Still required
 
