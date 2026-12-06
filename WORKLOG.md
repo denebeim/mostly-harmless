@@ -1998,3 +1998,21 @@ Author: Zoo (Gemini)
   - Create synthetic identities `labcheck-one` and `labcheck-two` in IPA.
   - Create router DNS record in IPA.
   - Verify isolation and idempotency.
+
+- **Verified findings:**
+  - FreeIPA installation on VM 601 (ipa.magrathea.deepthot.org) completed successfully despite the previous interruption.
+  - `ipactl status` confirms all IPA services are RUNNING.
+  - Forward resolution (`ipa.magrathea.deepthot.org`) and reverse resolution for 192.168.50.10 and 192.168.50.1 verified.
+  - Kerberos SRV records (`_kerberos._udp` and `_ldap._tcp`) verified.
+  - Playbook `magrathea_ipa.yaml` converged with zero changes (ok=9, changed=0).
+  - Synthetic users `labcheck-one` and `labcheck-two` created and verified with matching IPA/NSS UID:GIDs.
+  - Laptop split DNS verified via `resolvectl query`.
+  - Lab isolation verified: VM 601 cannot reach production LAN or laptop (Network is unreachable/Destination Host Unreachable).
+- **Changes actually made:**
+  - Stopped temporary `dnsmasq` process on router VM 600.
+  - Removed temporary DNS `INPUT` firewall rules (handles 34, 35) from router VM 600.
+  - Created router DNS record in IPA zone.
+  - Created synthetic users in IPA.
+- **Unresolved questions, risks, and dependencies:**
+  - Controller system resolution (`ssh`, `dig`) does not automatically use the split DNS domains provided by NetworkManager due to foreign `resolv.conf` management. `resolvectl query` must be used for verification.
+- **Next concrete action:** Report results and leave PR #69 draft and unmerged.
