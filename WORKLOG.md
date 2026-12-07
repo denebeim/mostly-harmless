@@ -2158,3 +2158,25 @@ Author: OpenAI Codex
   recheck both data checksums and access controls. Revert only the
   lab services and the new VM resources if necessary. VM 310, Plex,
   PBS, existing exports, and the acceptance branches stay out of scope.
+
+## 2026-12-07 | TrueNAS installer and IPA mount discovery
+
+Author: OpenAI Codex
+
+- Verified the pinned vendor SHA-256 on the controller and again after
+  staging the ISO on Heartogold's local ISO datastore with a lab filename.
+- Used `pvesh get /cluster/nextid --vmid 603`, `findmnt`, and the bridge
+  check immediately before `qm create 603`. Created the lab VM with
+  only the new 32 GiB boot disk (serial MG603BOOT), the verified ISO,
+  and a single vmbr73 NIC. `qm config 603` matched the allocation.
+  VM 310, Plex and PBS still reported running. The installer showed
+  only the new boot disk and was started on that disk.
+- Lab IPA `ipa automountlocation-tofiles default` showed that its current
+  wildcard map already points to
+  `truenas.magrathea.deepthot.org:/mnt/tank/homes/&`. Use `tank` on
+  VM 603 in place of the proposed `labpool` name to preserve that map.
+  Scope pool creation to the exact lab appliance and two new data disk
+  serials, regardless of the pool name. No data disks or pool existed
+  at this checkpoint. Existing synthetic user entries currently have
+  local `/home` attributes; use dedicated synthetic acceptance users
+  with `/nethome` attributes for the roaming-home test.
