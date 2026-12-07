@@ -1,0 +1,40 @@
+---
+- name: Converge identity and policy on an installed FreeIPA server
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  tasks:
+    - name: Require explicit confirmation for a write
+      ansible.builtin.assert:
+        that:
+          - ipa_policy is mapping
+          - ansible_check_mode or
+            (ipa_policy_apply_to | default('') == ipa_policy.server)
+        fail_msg: Supply an IPA profile and use --check or set ipa_policy_apply_to to its server.
+
+    - name: Compare and converge selected FreeIPA records
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - "{{ playbook_dir }}/scripts/ipa_policy.py"
+          - "{{ 'check' if ansible_check_mode else 'apply' }}"
+          - "{{ 'allow-id-changes' if ipa_policy_allow_id_changes | default(false) else 'keep-ids' }}"
+        stdin: "{{ ipa_policy | to_json }}"
+      check_mode: false
+      register: ipa_policy_result
+      changed_when: "ipa_policy_result.rc == 0 and (ipa_policy_result.stdout | from_json).changes | length > 0"
+      no_log: true
+
+    - name: Require successful policy comparison and verification
+      ansible.builtin.assert:
+        that: ipa_policy_report.error is not defined
+        fail_msg: "{{ ipa_policy_report.error | default('IPA comparison failed') }}"
+        quiet: true
+      vars:
+        ipa_policy_report: "{{ ipa_policy_result.stdout | from_json }}"
+
+    - name: Summarize policy comparison
+      ansible.builtin.debug:
+        msg: "{{ (ipa_policy_result.stdout | from_json).changes | length }} IPA changes"
