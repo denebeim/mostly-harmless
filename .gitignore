@@ -315,3 +315,12 @@ __marimo__/
 !/tests/test_golden_images.py
 !/tests/test_golden_recovery.py
 !/docs/decisions.md
+
+# Public worker protocol and the one reviewed issue template.
+!/AGENTS.md
+!/docs/project-board.md
+!/.github/
+/.github/*
+!/.github/ISSUE_TEMPLATE/
+/.github/ISSUE_TEMPLATE/*
+!/.github/ISSUE_TEMPLATE/resumable-task.md
