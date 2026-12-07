@@ -2224,3 +2224,29 @@ Author: OpenAI Codex
 - The separate iSCSI client test and native recovery remained pending
   at this checkpoint. No production service or acceptance branch
   was changed.
+
+## 2026-12-07 | Block acceptance and recovery checkpoint
+
+Author: OpenAI Codex
+
+- The resumed guarded apply enabled and started only the outstanding
+  lab iSCSI service. A second apply of the same profile finished
+  with zero changes.
+- From Ubuntu VM 605, `iscsiadm` discovered and attached the lab target
+  at the isolated portal. `udevadm`, `blockdev` and `wipefs -n`
+  verified the expected target path, 8 GiB size and absence of
+  existing signatures before creating the synthetic ext4 filesystem.
+  This was a second guest disk. Ubuntu's boot disk remained on the
+  independent bootstrap datastore. After reboot, the same LUN and SCSI
+  serial were present, and the pre-reboot sentinel SHA-256 matched
+  `63e2f2c6758841d3e1cfba732f0b9f3ab77b1057df6f75e4261e3a4ee8d64975`.
+- Saved VM 603's native `config.save` archive with secret seed privately
+  using `core.download`. The archive includes the native database and
+  seed. The controller-local archive SHA-256 is
+  `4be0482a234261c998ca6893dbc8061f4b8ac1c1003055eb90a32ecc997f7b30`.
+- Before the interruption, quiesce only VMs 605 and 606 by stopping
+  autofs and logging out the lab iSCSI session. Disable autostart and
+  stop both services only on VM 603. Verify closed client ports,
+  shut down and start VM 603, confirm a new boot ID and online pool
+  with exports still stopped, then restore the archived config and
+  verify service state and all prior checksums on a later boot.
