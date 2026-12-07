@@ -2180,3 +2180,47 @@ Author: OpenAI Codex
   at this checkpoint. Existing synthetic user entries currently have
   local `/home` attributes; use dedicated synthetic acceptance users
   with `/nethome` attributes for the roaming-home test.
+
+## 2026-12-07 | TrueNAS live preflight and roaming homes
+
+Author: OpenAI Codex
+
+- The vendor installer reported success on VM 603's sole boot disk.
+  Shut down the installer from its console, detached the ISO,
+  and used `qm set 603` to attach the two assigned 64 GiB blank
+  disks (MG603DATA1 and MG603DATA2) on the same independent backing.
+- Booted VM 603 with the ISO detached and verified the QEMU UUID,
+  `system.version`, `boot.get_disks` and the lab interface MAC using
+  `qm guest exec`. Used middleware `interface.update`, `interface.commit`
+  with rollback, a ping from VM 601, then `interface.checkin`.
+  Set its hostname, domain and IPA resolver. It has a single lab
+  IPv4 address and no default route. Added the lab-only A and PTR in IPA.
+- Created disposable Ubuntu VM 605 and Rocky VM 606 with `qm clone`,
+  `qm set` and `qm resize` at the prelogged addresses and sizes.
+  Matched each client's IP and MAC through its guest agent before
+  pinning its SSH host key from VM 601. Ubuntu package installation
+  used a temporary loopback SSH forward limited to the official
+  Ubuntu archive. Rocky used the existing lab package proxy.
+- Added the guarded storage playbook in the PR worktree. Syntax and
+  all 60 repository tests passed. The first live check exposed an
+  empty-address response on the isolated bridge that the guard now
+  handles. The live plan proposed only the expected lab resources
+  and reported zero changes. An apply with the wrong appliance UUID
+  was refused before writes. The first real apply created the pool,
+  the two datasets, the exports and target definition, and started NFS.
+  It then stopped on the middleware CLI's bare boolean response.
+  Corrected parsing and resumed against the existing state.
+- `ipa user-add` created two dedicated synthetic users with home paths
+  under `/nethome`. Enrolled both clients using `ipa-client-install`
+  and the pinned lab CA, then ran `ipa-client-automount --location=default`.
+  Ubuntu's initial install needed the additional `python3-packaging`
+  package. No change was needed to the IPA map.
+- Created both home directories with confirmed IPA numeric ownership
+  and mode 0700. The Rocky client wrote one mode-0600 sentinel per user
+  and Ubuntu read the same SHA-256 values over NFSv4.2 AUTH_SYS.
+  `getent`, `id`, `findmnt`, `stat`, `runuser` and `sha256sum`
+  verified identical IDs and checksums, cross-user denial, and
+  client-root denial on both guests.
+- The separate iSCSI client test and native recovery remained pending
+  at this checkpoint. No production service or acceptance branch
+  was changed.
