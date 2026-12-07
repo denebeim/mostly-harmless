@@ -3,6 +3,7 @@
 Mostly Harmless is how I keep track of what makes Deepthot work and how to put it back together when something goes sideways. If you’re wondering where to start, here’s what the playbooks do. The [controller guide](CONTROLLER.md) covers setup and how to run them.
 
 Future work lives in the [Mostly Harmless roadmap](https://github.com/users/denebeim/projects/2).
+Start or resume a task from its issue URL using the [worker protocol](AGENTS.md).
 The [decision record](docs/decisions.md) explains current choices and explicit reversals.
 
 ## Machines and services

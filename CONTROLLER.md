@@ -6,7 +6,7 @@ Run from this checkout; `~/ansible/deepthot-configuration` is the working refere
 
 - Update the root README playbook index in the same change whenever a tracked playbook is added, moved, removed, or changes purpose.
 - Keep text source files formatted for people to read. Use multiline strings for embedded scripts and templates, and break dense expressions at meaningful boundaries. Avoid long escaped-newline strings or compressed runs of statements when ordinary lines make the structure easier to follow. When compact output is useful, generate it during the build or deployment and keep the readable source in Git.
-- Record significant observations, changes, verification and pending work in tracked `WORKLOG.md`.
+- Use the ticket checkpoint described in [AGENTS.md](AGENTS.md). Continue the existing `WORKLOG.md` practice until the [board cutover](docs/project-board.md#cutover-check) is verified; preserve its history afterward.
 - Append command stdout/stderr to untracked `chat.log`. Use `python3 scripts/log-session.py COMMAND ...`; it redacts secret-like values and private PEM blocks before writing/displaying output. Never print credentials or raw private configuration deliberately; Ansible secret tasks must use `no_log`.
 - Static IPs may be documented. Never commit `.envrc`, inventory secrets, ticket caches, private certificates/keys or the private Pi-hole TOML.
 - Per-machine playbooks declare a `vm` and import `vm.yaml`. Shared roles converge absent-to-installed. Do not add permanent fix/repair playbooks; apply the change, record it and update the owning role.
@@ -32,11 +32,11 @@ acknowledges and replaces the earlier choice.
 Develop in an isolated checkout and keep experiments under the appropriate
 `ai-twiddles/` directory. Assistants may commit and push to their scoped pull
 branches. Address review feedback and move deployable files to the regular
-layout on the pull branch. Create an acceptance branch from current main and
-target the pull request there. Joy reviews the concrete diff, performs the
+layout on the pull branch. For functional changes, create an acceptance branch from current main and
+target the pull request there. Docs-only changes may target main for owner
+review. Joy reviews the concrete diff, performs the
 first merge and owns the acceptance branch afterward. Joy approves and performs
-the second merge into main. Keep work-log checkpoints on the separate
-`work-log` branch.
+the second merge into main. Keep any work-log entries on the separate `work-log` branch.
 
 ## Setup and run
 
@@ -97,4 +97,4 @@ It does not rebuild existing guests or generic-bootstrap vendor appliances.
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Record real deployment results separately from syntax/unit checks. Do not call a partial run accepted. Maintain a detailed handoff containing current branches/tickets, machine state, verification and pending actions before stopping.
+Record real deployment results separately from syntax/unit checks. Do not call a partial run accepted. Update the current ticket checkpoint before stopping.
