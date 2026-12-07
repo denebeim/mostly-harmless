@@ -1,0 +1,25 @@
+---
+- name: Reconcile an explicitly selected Proxmox Backup Server
+  hosts: pbs_target
+  become: true
+  gather_facts: false
+  vars:
+    pbs_apply: false
+  tasks:
+    - name: Require a single target and a boolean apply flag
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - pbs_apply is boolean
+          - pbs_profile is mapping
+
+    - name: Inspect or reconcile the pinned PBS datastore
+      ansible.builtin.script:
+        cmd: >-
+          scripts/pbs_service.py
+          {{ pbs_profile | to_json | quote }}
+          {{ '--apply' if pbs_apply and not ansible_check_mode else '' }}
+        executable: /usr/bin/python3
+      check_mode: false
+      register: pbs_result
+      changed_when: "'PBS_CHANGE ' in pbs_result.stdout"

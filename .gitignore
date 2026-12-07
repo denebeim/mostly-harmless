@@ -315,3 +315,12 @@ __marimo__/
 !/tests/test_golden_images.py
 !/tests/test_golden_recovery.py
 !/docs/decisions.md
+
+# Reviewed PBS entrypoint, profile example, and regression tests.
+!/pbs_service.yaml
+!/scripts/pbs_service.py
+!/tests/test_pbs_service.py
+!/docs/bootstrap-lab/
+/docs/bootstrap-lab/*
+!/docs/bootstrap-lab/pbs.md
+!/docs/bootstrap-lab/pbs-profile-example.yml
