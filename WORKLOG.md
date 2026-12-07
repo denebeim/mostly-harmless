@@ -2117,3 +2117,44 @@ Author: OpenAI Codex
   acceptance remain pending. Keep PR #67 draft and preserve the three
   service acceptance branches for the eventual combined update. PBS
   recovery is separate.
+
+## 2026-12-07 | Magrathea TrueNAS lab allocation before build
+
+Author: OpenAI Codex
+
+- Joy clarified that Magrathea is an ephemeral, isolated test harness.
+  The disposable VM's in-guest iSCSI initiator is the block consumer.
+  Heartogold continues serving the VM boot disks from the existing
+  bootstrap datastore and needs no route or initiator on the lab network.
+- Checked cluster-wide VM inventory with `pvesh get /cluster/resources
+  --type vm`, lab IPA with `ipactl status`, forward and reverse lab DNS
+  with `dig`, and duplicate-address detection from VM 601 with
+  `arping -D`. No device answered for the three selected lab addresses.
+- Allocate VM 603 at 192.168.50.30/24, with one NIC on vmbr73,
+  no default route, 2 vCPU and 8 GiB RAM. Boot disk scsi0 is 32 GiB.
+  Data disks scsi1 and scsi2 are 64 GiB each, all new virtual disks on
+  `magrathea`. Give the disks distinct serials and pin pool membership
+  to the two data serials. Pool `labpool` has a mirror for lab topology
+  and no claim of independent physical failure domains. Keep a separate
+  8 GiB iSCSI zvol and an NFS homes dataset with a 16 GiB quota.
+- Reserve VM 605 at 192.168.50.31 and VM 606 at 192.168.50.32 as disposable
+  Ubuntu and Rocky clients, respectively, each with up to 16 GiB of
+  independent bootstrap storage on `magrathea`, one vmbr73 NIC and
+  lab IPA DNS. VM 605 is also the block initiator. Total provisioned
+  root/data disks after this plan are 232 GiB (40 existing, 192 new),
+  plus small metadata. The iSCSI and NFS data consume the appliance's
+  existing pool allocation. Install media is temporary on the local
+  ISO datastore and detached before recovery.
+- Pin TrueNAS SCALE 24.10.2.4 and vendor checksum
+  `9aa926f3fe72e012bd01d6870e9c2e4475a43be0d38ad61b31a607ce29c38a31`.
+  Keep the iSCSI portal lab-only and restrict it to the disposable
+  initiator. Verify the IPA policy's lab NFS name before creating home
+  maps. The TrueNAS playbook must take target values from a profile
+  so it can coexist with external BIND and Kea on the normal network.
+- Recovery exercise: save separate data checksums and a native config
+  export, stop only the lab appliance's two services, verify the
+  clients cannot connect, then boot and import the lab pool while
+  both services remain stopped. Restore the config and services and
+  recheck both data checksums and access controls. Revert only the
+  lab services and the new VM resources if necessary. VM 310, Plex,
+  PBS, existing exports, and the acceptance branches stay out of scope.
