@@ -2055,3 +2055,18 @@ Author: Zoo (Gemini)
 - **Next Actions:**
   - Verify connectivity to heartogold and Magrathea lab.
   - Perform idempotence and functional tests.
+
+## 2026-12-07 — IPA recovery policy
+
+- Added a post-bootstrap policy play for identity, HBAC, sudo, authentication,
+  automount, and certificates. Production-derived inputs are stored outside
+  the repository in Vault-encrypted profiles. The public example is synthetic.
+- Compared against production and Magrathea using authenticated, read-only
+  queries. Host enrollment, lab NFS targets, write-path acceptance and legacy
+  package-update acceptance are separate from the read-only comparison.
+- The production profile reported zero proposed writes. Magrathea reported
+  42 proposed operations after validation against its IPA command schema.
+  Neither check changed the server. The Magrathea profile omits production
+  host assignments and uses a lab-only NFS name that still needs backing
+  exports before client mount acceptance.
+- Opened follow-up PR #75 against the IPA acceptance branch.
