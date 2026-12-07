@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Plan or configure the two storage services on a verified lab TrueNAS VM."""
+
+import fcntl
+import ipaddress
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import uuid
+from pathlib import Path
+
+
+GIB = 1024 ** 3
+
+
+def require(condition, explanation):
+    if not condition:
+        raise ValueError(explanation)
+
+
+class Appliance:
+    def __init__(self, profile):
+        self.profile = profile
+        self.apply = False
+        self.changes = []
+        node = profile["proxmox_host"]
+        self.vmid = profile["vmid"]
+        require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", node), "Invalid host")
+        require(type(self.vmid) is int and 600 <= self.vmid <= 700, "Invalid lab VM ID")
+        self.ssh = [
+            "ssh", "-F", "/dev/null", "-o", "BatchMode=yes",
+            "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10", f"root@{node}",
+        ]
+
+    def remote(self, *args):
+        result = subprocess.run(
+            self.ssh + [shlex.join(map(str, args))],
+            capture_output=True, text=True, check=False, timeout=420,
+        )
+        require(result.returncode == 0, f"Remote command failed: {args[0]} {args[1]}")
+        return result.stdout
+
+    def guest(self, *args):
+        reply = json.loads(self.remote("qm", "guest", "exec", self.vmid, "--timeout", 390, "--", *args))
+        require(reply.get("exited") and reply.get("exitcode") == 0,
+                f"Appliance command failed: {args[0]} {args[-1] if len(args) == 1 else args[1]}")
+        return reply.get("out-data", "").strip()
+
+    def call(self, method, *params, job=False):
+        args = ["/usr/bin/midclt", "call"]
+        if job:
+            args.append("-job")
+        response = self.guest(*args, method, *(json.dumps(value) for value in params))
+        if method == "system.version":
+            return response
+        if response in {"True", "False"}:
+            return response == "True"
+        if response in {"", "None"}:
+            return None
+        try:
+            return json.loads(response)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"Unexpected middleware response for {method}") from error
+
+    def verify(self):
+        p = self.profile
+        require(p["mode"] == "lab", "Storage writes require an isolated lab profile")
+        expected_uuid = str(uuid.UUID(p["vm_uuid"]))
+        bridge, store = p["bridge"], p["bootstrap_storage"]
+        require(re.fullmatch(r"vmbr[0-9]+", bridge), "Invalid bridge")
+        require(re.fullmatch(r"[a-zA-Z0-9_-]+", store), "Invalid bootstrap datastore")
+        require(self.remote("hostname", "-s").strip() == p["proxmox_node"], "Wrong Proxmox node")
+        config = dict(line.split(": ", 1) for line in self.remote("qm", "config", self.vmid).splitlines()
+                      if ": " in line)
+        expected_nic = f'virtio={p["mac"].upper()},bridge={bridge}'
+        require([value for key, value in config.items() if re.fullmatch(r"net[0-9]+", key)]
+                == [expected_nic], "VM must have exactly the declared lab NIC")
+        require(not any(key in config or any(name.startswith(key) for name in config)
+                        for key in ("args", "hostpci", "usb", "hookscript")), "Unexpected VM device override")
+        mount = json.loads(self.remote(
+            "findmnt", "--json", "--mountpoint", p["bootstrap_mount"],
+            "--output", "SOURCE,TARGET,FSTYPE,OPTIONS",
+        ))["filesystems"]
+        require(len(mount) == 1 and mount[0]["source"] == p["bootstrap_source"]
+                and mount[0]["fstype"] in {"nfs", "nfs4"}
+                and f'addr={p["bootstrap_server"]}' in mount[0]["options"].split(","),
+                "Independent bootstrap mount identity mismatch")
+        host_addresses = json.loads(self.remote("ip", "-j", "-4", "address", "show", "dev", bridge))
+        require(not any(link.get("addr_info") for link in host_addresses),
+                "Host has an IPv4 address on the isolated bridge")
+        ports = json.loads(self.remote("ip", "-j", "link", "show", "master", bridge))
+        require(ports and all(re.fullmatch(r"tap(?:6[0-9]{2}|700)i[0-9]+", port["ifname"])
+                              for port in ports), "Isolated bridge has an unexpected port")
+        expected_disks = p["disk_serials"]
+        require(set(expected_disks) == {"scsi0", "scsi1", "scsi2"}
+                and len(set(expected_disks.values())) == 3, "Expected three distinct disk serials")
+        attached = {key for key in config if re.fullmatch(r"(?:scsi|virtio|sata|ide)[0-9]+", key)}
+        require(attached == set(expected_disks), "Unexpected attached media or data disk")
+        for key, serial in expected_disks.items():
+            value = config[key].split(",")
+            require(value[0].startswith(f"{store}:{self.vmid}/")
+                    and f"serial={serial}" in value, f"Unexpected backing for {key}")
+            path = Path(self.remote("pvesm", "path", value[0]).strip())
+            require(path.is_relative_to(p["bootstrap_mount"]), f"Wrong datastore mount for {key}")
+        machine_uuid = self.guest("/usr/bin/cat", "/sys/class/dmi/id/product_uuid")
+        require(machine_uuid.lower() == expected_uuid, "Wrong guest UUID")
+        require(self.call("system.version") == p["version"], "Wrong TrueNAS version")
+        for family in ("-4", "-6"):
+            require(not json.loads(self.guest("/usr/sbin/ip", "-j", family, "route", "show", "default")),
+                    "Lab appliance has a default route")
+        network = ipaddress.ip_network(p["lab_network"])
+        address = ipaddress.ip_address(p["address"])
+        client = ipaddress.ip_address(p["initiator_address"])
+        homes = [ipaddress.ip_address(host) for host in p["home_clients"]]
+        require(network.version == 4 and network.is_private and address in network
+                and client in network and client != address and homes
+                and all(host in network and host != address for host in homes), "Invalid lab address scope")
+        links = json.loads(self.guest("/usr/sbin/ip", "-j", "-4", "address", "show"))
+        lab_links = [link for link in links if link["ifname"] != "lo"]
+        addresses = [(item["local"], item["prefixlen"]) for link in lab_links
+                     for item in link.get("addr_info", [])]
+        require(addresses == [(str(address), network.prefixlen)], "Wrong lab appliance address")
+        require(re.fullmatch(r"iqn\.[0-9]{4}-[0-9]{2}\.[a-z0-9.:-]+", p["initiator_iqn"]),
+                "Invalid initiator IQN")
+        for key in ("pool", "home_dataset", "block_volume", "target"):
+            require(re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", p[key]), f"Invalid {key}")
+        require(p["home_dataset"] != p["block_volume"], "Overlapping home and block names")
+        require(ipaddress.ip_address(p["bootstrap_server"]) not in network,
+                "Bootstrap NFS server belongs to the lab network")
+        require(re.fullmatch(r"[A-Za-z0-9]{1,20}", p["extent_serial"]), "Invalid extent serial")
+        for limit in ("home_quota_gib", "block_size_gib"):
+            require(type(p[limit]) is int and 0 < p[limit] <= 32, f"Invalid capacity: {limit}")
+        require(p["home_quota_gib"] + p["block_size_gib"] <= 48, "Service capacity exceeds lab limit")
+        disks = self.call("disk.query")
+        names = {disk["serial"]: disk["name"] for disk in disks if disk["serial"] in expected_disks.values()}
+        require(len(names) == 3 and len(set(names.values())) == 3, "Unexpected guest disk serials")
+        boot = self.call("boot.get_disks")
+        require(boot == [names[expected_disks["scsi0"]]], "Boot disk identity mismatch")
+        return [names[expected_disks[key]] for key in ("scsi1", "scsi2")]
+
+    def find(self, method, identity, *, sole=False):
+        rows = self.call(f"{method}.query")
+        matches = [row for row in rows if all(row.get(key) == value for key, value in identity.items())]
+        require(len(matches) <= 1, f"Ambiguous {method} identity")
+        if sole:
+            require(len(rows) == len(matches), f"Unrelated {method} resources are present")
+        return matches[0] if matches else None
+
+    def create(self, name, body, job=False):
+        self.changes.append(name)
+        if self.apply:
+            return self.call(name, body, job=job)
+        return {}
+
+    def ensure(self, method, identity, body, verify=None):
+        row = self.find(method, identity, sole=True)
+        if row is None:
+            return self.create(f"{method}.create", body)
+        fields = body if verify is None else verify
+        require(all(row.get(key) == value for key, value in fields.items()), f"Unexpected {method} settings")
+        return row
+
+    def configure(self, disks):
+        p = self.profile
+        pool = self.find("pool", {"name": p["pool"]})
+        if pool is None:
+            require(not self.call("pool.query"), "Unexpected existing pool")
+            require(not self.call("pool.import_find", job=True), "Importable pool present")
+            self.create("pool.create", {"name": p["pool"], "topology": {
+                "data": [{"type": "MIRROR", "disks": disks}],
+            }}, job=True)
+        else:
+            topology = pool["topology"]
+            children = topology["data"]
+            require(pool["status"] == "ONLINE" and len(children) == 1
+                    and children[0]["type"] == "MIRROR"
+                    and {row.get("disk") for row in children[0]["children"]} == set(disks)
+                    and not any(devices for name, devices in topology.items() if name != "data"),
+                    "Unexpected pool topology or status")
+
+        homes = f'{p["pool"]}/{p["home_dataset"]}'
+        block = f'{p["pool"]}/{p["block_volume"]}'
+        for dataset, kind, size, property_name, properties in [
+            (homes, "FILESYSTEM", p["home_quota_gib"] * GIB, "quota", {"acltype": "POSIX", "aclmode": "DISCARD"}),
+            (block, "VOLUME", p["block_size_gib"] * GIB, "volsize", {"sparse": False}),
+        ]:
+            row = self.find("pool.dataset", {"id": dataset})
+            if row is None:
+                self.create("pool.dataset.create", {
+                    "name": dataset, "type": kind, property_name: size, **properties,
+                })
+            else:
+                require(row["type"] == kind and int(row[property_name]["rawvalue"]) == size,
+                        f"Unexpected dataset type or capacity: {dataset}")
+                if kind == "FILESYSTEM":
+                    require(row["acltype"]["value"].upper() == "POSIX", "Unexpected home ACL type")
+
+        nfs = {"path": f"/mnt/{homes}", "hosts": p["home_clients"], "networks": [],
+               "security": ["SYS"], "ro": False, "enabled": True}
+        self.ensure("sharing.nfs", {"path": nfs["path"]}, nfs,
+                    {**nfs, "maproot_user": None, "mapall_user": None})
+        label = f'Lab {p["target"]}'
+        portal_settings = {
+            "comment": label, "listen": [{"ip": p["address"]}], "discovery_authmethod": "NONE",
+        }
+        portal = self.ensure("iscsi.portal", {"comment": label}, portal_settings, {
+            **portal_settings, "listen": [{"ip": p["address"], "port": 3260}],
+        })
+        initiator = self.ensure("iscsi.initiator", {"comment": label}, {
+            "comment": label, "initiators": [p["initiator_iqn"]],
+        })
+        target = self.ensure("iscsi.target", {"name": p["target"]}, {
+            "name": p["target"], "mode": "ISCSI", "auth_networks": [f'{p["initiator_address"]}/32'],
+            "groups": [{"portal": portal.get("id"), "initiator": initiator.get("id"),
+                        "authmethod": "NONE", "auth": None}],
+        })
+        extent = self.ensure("iscsi.extent", {"name": p["target"]}, {
+            "name": p["target"], "type": "DISK", "disk": f"zvol/{block}",
+            "serial": p["extent_serial"], "insecure_tpc": False, "enabled": True, "ro": False,
+        })
+        if target and extent:
+            self.ensure("iscsi.targetextent", {"target": target["id"], "lunid": 0}, {
+                "target": target["id"], "extent": extent["id"], "lunid": 0,
+            })
+        else:
+            self.changes.append("iscsi.targetextent.create")
+        for service_name in ("nfs", "iscsitarget"):
+            service = self.find("service", {"service": service_name})
+            require(service is not None, f"Missing service: {service_name}")
+            if not service["enable"]:
+                self.changes.append(f"{service_name} boot enable")
+                if self.apply:
+                    self.call("service.update", service["id"], {"enable": True})
+            if service["state"] != "RUNNING":
+                self.changes.append(f"{service_name} start")
+                if self.apply:
+                    require(self.call("service.start", service_name) is True, f"Could not start {service_name}")
+
+
+def main():
+    request = json.load(sys.stdin)
+    appliance = Appliance(request["profile"])
+    require(type(request["apply"]) is bool, "Apply flag must be boolean")
+    lock_path = Path(tempfile.gettempdir()) / f"truenas-storage-{os.getuid()}"
+    lock_path.mkdir(mode=0o700, exist_ok=True)
+    lock_stat = lock_path.lstat()
+    require(not lock_path.is_symlink() and lock_stat.st_uid == os.getuid()
+            and lock_stat.st_mode & 0o077 == 0, "Unsafe controller lock directory")
+    target = appliance.profile["proxmox_host"]
+    with (lock_path / f"{target}-{appliance.vmid}.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        appliance.configure(appliance.verify())
+        if request["apply"] and appliance.changes:
+            appliance.changes.clear()
+            appliance.apply = True
+            appliance.configure(appliance.verify())
+    print(json.dumps({"applied": request["apply"], "changes": appliance.changes}))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired) as error:
+        sys.exit(f"TrueNAS configuration refused: {error}")

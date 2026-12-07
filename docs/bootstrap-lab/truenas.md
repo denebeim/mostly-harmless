@@ -21,6 +21,11 @@ No TrueNAS install, apply, or live verification is claimed here.
 - Leave the legacy NAS, pools, shares, passthrough, production storage and home
   directories untouched. Do not import existing pools or copy production data.
   Keep PBS recovery and any existing-machine rollout out of this PR.
+- Keep target addresses, DNS authority, addressing policy, storage identity,
+  and credential references in environment profiles. Magrathea uses lab
+  IPA DNS and static addresses. Deepthot uses BIND for DNS, Kea for DHCP,
+  and IPA for identity and automount. TrueNAS configuration must support
+  either arrangement without changes to the playbook.
 
 ## Controller sequence
 
@@ -45,9 +50,11 @@ No TrueNAS install, apply, or live verification is claimed here.
    production profiles and unrelated resources; no implicit pool import,
    disk wipe, or replacement. Separate installation from configuration.
 4. **Prove the two storage paths independently.** Attach a single disposable
-   client VM disk using the lab block target. Confirm its backing, write a
-   sentinel, reboot, and read it back. Never migrate an existing disk as a
-   probe. For homes, use only the lab NFS name and the Magrathea IPA identities
+   iSCSI LUN from inside a disposable VM on the isolated lab bridge. Confirm
+   the guest sees a block device with the expected target identity, write a
+   sentinel, reboot the guest, and read it back. Proxmox continues to back
+   the guest's boot disk from bootstrap storage. Never migrate an existing
+   disk as a probe. For homes, use only the lab NFS name and the Magrathea IPA identities
    and automount maps. Record NFS version, authentication, numeric UID/GID
    and ACL behavior; do not copy legacy permissions. On the Ubuntu and Rocky
    test clients, verify each user sees their own file on both clients and
@@ -66,6 +73,34 @@ No TrueNAS install, apply, or live verification is claimed here.
 - [ ] TrueNAS is reviewed on `acceptance/59-bootstrap-truenas`. IPA, TrueNAS
   and PBS are tested together before one combined PR to `main`. No
   service-only merge to `main` and no production run.
+
+## Running the storage playbook
+
+Use the [example profile](truenas-profile-example.yml) to prepare a private profile for the installed lab
+appliance. Install the vendor ISO onto the boot disk before attaching the
+two new data disks. Enable the Proxmox guest agent for the lab appliance
+and configure the static address in the TrueNAS console. Keep the hypervisor
+SSH key and the appliance admin credential in the controller's private
+configuration. The playbook uses the pinned hypervisor SSH host key and
+invokes the release's middleware CLI through the guest agent.
+
+Run the read-only plan before requesting apply. Apply only proceeds when
+the VM, boot disk, both data disks, network, and independent datastore match
+the profile. If it finds a resource with conflicting settings, it stops
+before making changes.
+
+```sh
+ansible-playbook -i localhost, truenas_storage.yaml -e @/private/truenas-lab.yml
+ansible-playbook -i localhost, truenas_storage.yaml -e @/private/truenas-lab.yml \
+  -e '{"truenas_apply":true}'
+```
+
+The playbook configures only the storage resources. The IPA DNS record,
+POSIX home ownership, client enrollment, and recovery tests are separate
+steps. NFS uses AUTH_SYS with root squashing in this lab. IPA and SSSD
+provide the UID and GID the clients send. Access is restricted to the
+two declared lab clients. The test iSCSI LUN is scoped to the declared
+initiator address and IQN on the isolated network.
 
 [pr]: https://github.com/denebeim/mostly-harmless/pull/67
 [bootstrap]: https://github.com/denebeim/mostly-harmless/issues/59
