@@ -315,3 +315,7 @@ __marimo__/
 !/tests/test_golden_images.py
 !/tests/test_golden_recovery.py
 !/docs/decisions.md
+
+# TrueNAS storage playbook and synthetic example profile
+!/truenas_storage.yaml
+!/scripts/truenas_storage.py
