@@ -2079,3 +2079,41 @@ Author: sis (OpenAI)
 - The lab appliance boots from the dedicated bootstrap datastore and serves separate lab VM block storage and NFS roaming homes. It must not depend on storage it exports for its own disks.
 - Next: from the LAN controller, confirm the reference release and block protocol, verify the lab-only initiator path and capacity, log the private allocation, then build and test the disposable appliance.
 - Keep IPA, TrueNAS, and PBS on separate acceptance branches and integrate them together only after joint acceptance and owner approval.
+
+## 2026-12-07 | Magrathea TrueNAS allocation preflight
+
+Author: OpenAI Codex
+
+- Reviewed draft PR #67 at `c82e230` and refreshed `work-log` at
+  `685fb30`. The PR targets `acceptance/59-bootstrap-truenas`.
+- Used `pvesm status`, `pvesm list magrathea`, `pvesm path`, `findmnt`,
+  `qm list`, `pct list`, `qm config` and `ip -br link show master vmbr73`.
+  IDs 600–602 are running on Magrathea and 604 and 617 also exist. The
+  three running guests have 40 GiB of root disks plus cloud-init and
+  metadata. The lab bridge has those guest ports and no physical uplink
+  or host lab address.
+- The Magrathea dataset is served by legacy TrueNAS VM 310. Its boot disk
+  is on the separate `h2gt2g-hosts` export, and its pool uses disks behind
+  a passed-through controller. Read-only guest agent queries with
+  `zpool status -P` and `zfs get` confirmed online RAIDZ1 and the 1 TiB
+  quota and reservation, with 1,096,425,682,432 bytes available. Magrathea
+  is disposable and will be removed after the project. This backing is
+  independent of the proposed lab appliance's exports and requires VM
+  310 to stay online throughout the recovery exercise.
+- `midclt call system.version` reported SCALE 24.10.1. Filtered
+  `service.query` showed NFS running and iSCSI stopped on VM 310.
+  Retrieved the vendor's published checksum for 24.10.2.4 on the same
+  train. The ISO has not been downloaded or checked. Pinned SSH to VM 601
+  with `sudo -n ipactl status` showed all IPA services running.
+- `ip -4 route get` for a candidate lab portal selected Heartogold's
+  production gateway. Native Proxmox block attachment is on hold until
+  a lab-only initiator path can be verified within PR #67's networking
+  constraints. A nested lab hypervisor could demonstrate an attached
+  VM disk if accepted for this test. A guest-agent command on VM 602
+  could not check test tooling because guest-exec is disabled.
+- No allocation was made. Verify the initiator path and IPA automount
+  target, then record exact VM IDs, addresses, disk allocations and
+  rollback before building. Block storage, NFS homes and recovery
+  acceptance remain pending. Keep PR #67 draft and preserve the three
+  service acceptance branches for the eventual combined update. PBS
+  recovery is separate.
