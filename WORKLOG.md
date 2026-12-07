@@ -2070,3 +2070,12 @@ Author: Zoo (Gemini)
   host assignments and uses a lab-only NFS name that still needs backing
   exports before client mount acceptance.
 - Opened follow-up PR #75 against the IPA acceptance branch.
+
+## 2026-12-07T17:32:34Z | Scoped Magrathea TrueNAS build and acceptance
+
+Author: sis (OpenAI)
+
+- Updated draft PR #67 on the TrueNAS work branch. The foundation is merged; no lab or production infrastructure was changed.
+- The lab appliance boots from the dedicated bootstrap datastore and serves separate lab VM block storage and NFS roaming homes. It must not depend on storage it exports for its own disks.
+- Next: from the LAN controller, confirm the reference release and block protocol, verify the lab-only initiator path and capacity, log the private allocation, then build and test the disposable appliance.
+- Keep IPA, TrueNAS, and PBS on separate acceptance branches and integrate them together only after joint acceptance and owner approval.
