@@ -1,10 +1,15 @@
 """Converge selected IPA records with the controller's existing Kerberos ticket."""
 
+import http.client
 import json
 import re
 import sys
 
-from ipalib import api, errors
+from ipapython.dn import DN
+
+
+class PolicyError(Exception):
+    """An operator-facing error with a message safe to log."""
 
 
 def values(entry, attribute):
@@ -12,7 +17,8 @@ def values(entry, attribute):
 
 
 class Policy:
-    def __init__(self, apply, allow_id_changes):
+    def __init__(self, ipa, apply, allow_id_changes):
+        self.ipa = ipa
         self.apply = apply
         self.allow_id_changes = allow_id_changes
         self.operation = "connect"
@@ -21,23 +27,23 @@ class Policy:
     def read(self, command, *args, **options):
         self.operation = command
         try:
-            return api.Command[command](*args, all=True, **options)["result"]
-        except errors.NotFound:
+            return self.ipa.api.Command[command](*args, all=True, **options)["result"]
+        except self.ipa.errors.NotFound:
             return None
 
     def write(self, command, *args, **options):
         self.operation = command
-        action = api.Command[command]
+        action = self.ipa.api.Command[command]
         action.ensure_finalized()
         action.args_options_2_params(*args, **options)
         self.changes.append(command)
         if self.apply:
             try:
                 result = action(*args, **options)
-            except errors.EmptyModlist:
+            except self.ipa.errors.EmptyModlist:
                 return
             if "completed" in result and not result["completed"]:
-                raise RuntimeError(f"{command} did not make the requested change")
+                raise PolicyError("IPA did not apply the requested change")
 
     def ensure(self, kind, args, desired=None, create=None):
         desired = desired or {}
@@ -50,7 +56,7 @@ class Policy:
             if str(value) not in values(entry, key)
         }
         if not self.allow_id_changes and drift.keys() & {"uidnumber", "gidnumber"}:
-            raise ValueError("Existing numeric ID differs; review before allowing renumbering")
+            raise PolicyError("Existing numeric ID differs. Review before allowing renumbering.")
         if drift:
             self.write(f"{kind}_mod", *args, **drift)
         return entry
@@ -81,7 +87,7 @@ class Policy:
                         existing = values(entry, "automountinformation")
                         if info not in existing:
                             if len(existing) != 1:
-                                raise RuntimeError("Ambiguous automount key")
+                                raise PolicyError("Existing automount key is ambiguous")
                             self.write("automountkey_mod", *args, automountkey=key,
                                        automountinformation=existing.pop(),
                                        newautomountinformation=info)
@@ -93,15 +99,7 @@ class Policy:
                         {"nonposix": True} if definition.get("nonposix") else {})
 
         for name, definition in profile.get("users", {}).items():
-            attributes = definition["attributes"]
-            if self.read("user_show", name) is None and not definition.get("noprivate"):
-                # IPA creates the managed private group from the requested UID.
-                self.ensure("user", (name,), {
-                    key: value for key, value in attributes.items() if key != "gidnumber"
-                })
-                if not self.apply:
-                    continue
-            self.ensure("user", (name,), attributes,
+            self.ensure("user", (name,), definition["attributes"],
                         {"noprivate": True} if definition.get("noprivate") else {})
 
         for name, definition in groups.items():
@@ -133,7 +131,7 @@ class Policy:
 
         for command, desired in profile.get("authentication", {}).items():
             if command not in ("pwpolicy", "krbtpolicy"):
-                raise ValueError("Unsupported authentication policy")
+                raise PolicyError("Unsupported authentication policy")
             entry = self.read(f"{command}_show")
             drift = {
                 key: value for key, value in desired.items()
@@ -147,16 +145,13 @@ class Policy:
         certificates = profile.get("certificates", {})
         for name in certificates.get("profiles", []):
             if self.read("certprofile_show", name) is None:
-                raise ValueError(f"Required built-in certificate profile missing: {name}")
+                raise PolicyError("A required built-in certificate profile is missing")
         for name, subject in certificates.get("subordinate_cas", {}).items():
             entry = self.read("ca_show", name)
             if entry is None:
                 self.write("ca_add", name, ipacasubjectdn=subject)
-            elif not any(
-                re.sub(r"\s+", "", dn).casefold() == re.sub(r"\s+", "", subject).casefold()
-                for dn in values(entry, "ipacasubjectdn")
-            ):
-                raise ValueError(f"Existing CA {name} has a different subject")
+            elif DN(subject) not in [DN(dn) for dn in values(entry, "ipacasubjectdn")]:
+                raise PolicyError("Existing CA has a different subject")
         for name, definition in certificates.get("rules", {}).items():
             entry = self.ensure("caacl", (name,), definition["attributes"])
             self.members("caacl_add_profile", (name,), entry, "ipamembercertprofile_certprofile",
@@ -164,13 +159,12 @@ class Policy:
             self.enabled("caacl", name, entry)
 
 
-def main():
-    profile = json.load(sys.stdin)
+def connect(ipa, profile):
     server = profile["server"]
     realm = profile["realm"]
     if not re.fullmatch(r"[a-z0-9.-]+", server) or not server.endswith("." + realm.lower()):
-        raise ValueError("IPA server must be a DNS name in the declared realm")
-    api.bootstrap(
+        raise PolicyError("IPA server must be a DNS name in the declared realm")
+    ipa.api.bootstrap(
         context="cli",
         server=server,
         realm=realm,
@@ -180,30 +174,53 @@ def main():
         tls_ca_cert=profile["ca_file"],
         fallback=False,
     )
-    api.finalize()
-    apply = sys.argv[1] == "apply"
-    allow_id_changes = sys.argv[2:] == ["allow-id-changes"]
-    policy = Policy(apply=False, allow_id_changes=allow_id_changes)
-    connected = False
+    ipa.api.finalize()
+    ipa.api.Backend.rpcclient.connect()
+
+
+def main():
+    policy = None
+    changes = []
+    stage = "Initialize IPA client"
     try:
-        api.Backend.rpcclient.connect()
-        connected = True
-        policy.converge(profile)
-        if apply and policy.changes:
-            policy = Policy(apply=True, allow_id_changes=allow_id_changes)
+        import ipalib
+
+        profile = json.load(sys.stdin)
+        apply = sys.argv[1] == "apply"
+        allow_id_changes = sys.argv[2:] == ["allow-id-changes"]
+        stage = "Connect to IPA"
+        connect(ipalib, profile)
+        try:
+            stage = "Compare IPA policy"
+            policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
+            changes = policy.changes
             policy.converge(profile)
-            verification = Policy(apply=False, allow_id_changes=allow_id_changes)
-            verification.converge(profile)
-            if verification.changes:
-                raise RuntimeError("IPA still differs after apply")
-        print(json.dumps({"changes": policy.changes}))
-    except (errors.PublicError, ValueError, RuntimeError) as error:
-        # Operation and exception class are safe to report with private profiles.
-        print(json.dumps({"changes": policy.changes,
-                          "error": f"{policy.operation}: {type(error).__name__}"}))
-    finally:
-        if connected:
-            api.Backend.rpcclient.disconnect()
+            if apply and policy.changes:
+                stage = "Apply IPA policy"
+                policy = Policy(ipalib, apply=True, allow_id_changes=allow_id_changes)
+                changes = policy.changes
+                policy.converge(profile)
+                stage = "Verify IPA policy"
+                policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
+                policy.converge(profile)
+                if policy.changes:
+                    raise PolicyError("IPA still differs after apply")
+        finally:
+            ipalib.api.Backend.rpcclient.disconnect()
+    except Exception as error:
+        # Raw exceptions from IPA can contain private profile values.
+        if isinstance(error, PolicyError):
+            detail = str(error)
+        elif isinstance(error, (OSError, http.client.HTTPException)):
+            detail = f"Transport or local I/O failed ({type(error).__name__})"
+        else:
+            detail = type(error).__name__
+        operation = f" ({policy.operation})" if policy else ""
+        print(json.dumps({"changes": changes,
+                          "error": f"{stage}{operation}: {detail}"}))
+        return
+
+    print(json.dumps({"changes": changes}))
 
 
 if __name__ == "__main__":
