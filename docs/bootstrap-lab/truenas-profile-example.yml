@@ -1,0 +1,32 @@
+---
+truenas_profile:
+  mode: lab
+  proxmox_host: pve-lab.example
+  proxmox_node: pve-lab
+  vmid: 603
+  vm_uuid: 21b99c03-812d-43a6-a43a-b6104d97bc6c
+  version: TrueNAS-SCALE-24.10.2.4
+  disk_serials:
+    scsi0: LABBOOT
+    scsi1: LABDATA1
+    scsi2: LABDATA2
+  bootstrap_storage: example-bootstrap
+  bootstrap_mount: /mnt/pve/example-bootstrap
+  bootstrap_source: independent-nas.example:/example
+  bootstrap_server: 198.51.100.10
+  bridge: vmbr73
+  mac: "02:00:50:00:06:30"
+  lab_network: 192.168.250.0/24
+  address: 192.168.250.30
+  home_clients:
+    - 192.168.250.31
+    - 192.168.250.32
+  home_dataset: homes
+  home_quota_gib: 16
+  pool: tank
+  initiator_address: 192.168.250.31
+  initiator_iqn: iqn.2026-12.example.lab:client-1
+  target: test-block
+  block_volume: test-block
+  block_size_gib: 8
+  extent_serial: LABBLOCK01
