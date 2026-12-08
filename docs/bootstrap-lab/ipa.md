@@ -57,3 +57,46 @@ is running and inspect partial state before removing the stale directory.
   coordination with TrueNAS and the regression PR.
 - Complete read-only existing-server discovery and prove recovery before
   adding any existing-machine mode. No IPA version upgrade is in scope.
+
+## Configure identities and policy after bootstrap
+
+Run `ipa_policy.yaml` on the Ubuntu IPA client with the distribution's
+`python3-ipalib` and a Kerberos ticket for the selected server. Use the
+[synthetic profile](ipa-policy-example.yaml) to see the input format.
+Supply real identities, memberships, sudo targets and storage paths via a
+private or Vault-encrypted extra-vars file.
+
+For the Magrathea recovery profile, use an isolated ticket cache so the
+production ticket stays available.
+
+```sh
+export KRB5CCNAME="FILE:$(mktemp -d)/magrathea.ccache"
+/usr/bin/kinit admin@MAGRATHEA.DEEPTHOT.ORG
+ansible-playbook -i localhost, ipa_policy.yaml --check \
+  --vault-id recovery@"$HOME/.config/magrathea/vault.pass" \
+  -e @/path/to/ipa-magrathea.vault.yml \
+  -e '{"ipa_policy_allow_id_changes": true}'
+```
+
+To apply, drop `--check` and add
+`-e ipa_policy_apply_to=ipa.magrathea.deepthot.org`. The ID-change flag
+lets this recovery profile align Magrathea's installer-generated admin
+IDs to production. Use it only for intentional renumbering. Existing
+file ownership is outside this play. Repeat the check after apply and
+expect zero changes. New users need fresh passwords set by an IPA
+administrator before signing in. Destroy the isolated ticket when done.
+
+The play adds required memberships, leaves undeclared records in place,
+and converges declared policy fields. If the Docker sudo rule has an
+empty host list it will have no new host assignments. Assign actual
+hosts after enrollment. Set the lab DNS name and exports for automount
+before testing the mounts. A lab subordinate CA has a new signing key.
+The play checks for the expected built-in certificate profiles.
+
+Legacy acceptance is a separate run. Record the existing package and
+policy state, use the platform's normal package update play, then compare
+the production profile with ID renumbering disabled. Review policy drift
+before applying, including any stronger settings already in place.
+Verify package currency, UID/GID and memberships, effective login and
+sudo rights, automount, certificate issuance, and a second no-change
+policy run. Keep additional approved legacy records and memberships.

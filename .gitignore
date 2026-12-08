@@ -333,3 +333,6 @@ __marimo__/
 !/docs/bootstrap-lab/ipa.md
 !/docs/bootstrap-lab/ipa-example.yaml
 !/docs/bootstrap-lab/ipa-inventory-example.ini
+!/ipa_policy.yaml
+!/scripts/ipa_policy.py
+!/docs/bootstrap-lab/ipa-policy-example.yaml
