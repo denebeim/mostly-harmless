@@ -2,7 +2,7 @@
 
 ![The Deepthot lounge, with a mug waiting for you](../ai-twiddles/www/images/02-minimalist-lounge-labeled-mug.webp)
 
-*Draft for release review. The combined lab run is still pending.*
+*Draft for release review. The Magrathea run passed for fresh installs.*
 
 Pull up a chair. I wanted a little corner of the internet I could run myself.
 Then I wanted to be able to put it back together after something ate the
@@ -82,8 +82,8 @@ way before a directory server or NAS is involved. I like boring here.
 
 ## Add the three lab services
 
-These steps describe the combined candidate. The linked PRs contain the
-profiles, exact command lines and the latest verification status.
+These steps cover fresh installs on a Proxmox host you already run. The
+linked PRs contain profiles, command lines and verification results.
 
 1. **FreeIPA** gives the lab its accounts and DNS. Bootstrap the Rocky Linux
    server first using `magrathea_ipa.yaml`. Verify the IPA health checks,
@@ -127,7 +127,9 @@ and each appliance's supported configuration export someplace you can get
 to when the lab is down. Those are inputs to recovery.
 
 The [integrated acceptance matrix](https://github.com/denebeim/mostly-harmless/pull/70)
-tracks the finished-system checks. A working lab is your point of comparison
+lists the finished-system checks. The
+[release evidence](https://github.com/denebeim/mostly-harmless/blob/1b9cd41/docs/bootstrap-lab/acceptance.md#magrathea-release-evidence)
+records what passed during the Magrathea run. A working lab is your point of comparison
 for any existing machine. The
 [existing-machine rollout plan](https://github.com/denebeim/mostly-harmless/pull/71)
 covers adoption, backups and rollback separately.
