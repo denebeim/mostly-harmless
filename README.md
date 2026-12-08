@@ -16,6 +16,7 @@ The [decision record](docs/decisions.md) explains current choices and explicit r
 | [`librechat.yaml`](librechat.yaml) | Reconciles the LibreChat service on Eddie according to its VM tag. |
 | [`librechat-authentik.yaml`](librechat-authentik.yaml) | Manages Eddie’s LibreChat OpenID Connect application in Authentik. |
 | [`magrathea_ipa.yaml`](magrathea_ipa.yaml) | Plans and, with explicit approval, bootstraps IPA on an already provisioned isolated Rocky 9 lab guest. |
+| [`ipa_policy.yaml`](ipa_policy.yaml) | Compares and converges selected identity, access, automount and certificate policy on an installed IPA server. |
 
 ## Shared VM setup
 
