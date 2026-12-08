@@ -1,0 +1,38 @@
+---
+- name: Require a PBS target in the inventory
+  hosts: all:localhost
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Require exactly one declared and selected PBS host
+      run_once: true
+      ansible.builtin.assert:
+        that:
+          - groups.get('pbs_target', []) | length == 1
+          - ansible_play_hosts_all | intersect(groups.get('pbs_target', [])) | length == 1
+        fail_msg: Define and select exactly one host in the pbs_target inventory group.
+
+- name: Reconcile an explicitly selected Proxmox Backup Server
+  hosts: pbs_target
+  become: true
+  gather_facts: false
+  vars:
+    pbs_apply: false
+  tasks:
+    - name: Require a single target and a boolean apply flag
+      ansible.builtin.assert:
+        that:
+          - groups.get('pbs_target', []) | length == 1
+          - pbs_apply is boolean
+          - pbs_profile is mapping
+
+    - name: Inspect or reconcile the pinned PBS datastore
+      ansible.builtin.script:
+        cmd: >-
+          scripts/pbs_service.py
+          {{ pbs_profile | to_json | quote }}
+          {{ '--apply' if pbs_apply and not ansible_check_mode else '' }}
+        executable: /usr/bin/python3
+      check_mode: false
+      register: pbs_result
+      changed_when: "'PBS_CHANGE ' in pbs_result.stdout"
