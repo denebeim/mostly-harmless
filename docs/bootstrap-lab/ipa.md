@@ -86,6 +86,11 @@ file ownership is outside this play. Repeat the check after apply and
 expect zero changes. New users need fresh passwords set by an IPA
 administrator before signing in. Destroy the isolated ticket when done.
 
+For a new user with a declared primary GID distinct from its UID, or
+with a GID and an automatically assigned UID, the play skips FreeIPA's
+automatic private group. Declare or prepare the intended POSIX group first.
+Existing numeric IDs still require explicit approval to change.
+
 The play adds required memberships, leaves undeclared records in place,
 and converges declared policy fields. If the Docker sudo rule has an
 empty host list it will have no new host assignments. Assign actual

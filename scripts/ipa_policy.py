@@ -99,8 +99,11 @@ class Policy:
                         {"nonposix": True} if definition.get("nonposix") else {})
 
         for name, definition in profile.get("users", {}).items():
-            self.ensure("user", (name,), definition["attributes"],
-                        {"noprivate": True} if definition.get("noprivate") else {})
+            attributes = definition["attributes"]
+            gid = attributes.get("gidnumber")
+            uses_shared_gid = gid is not None and str(gid) != str(attributes.get("uidnumber"))
+            create = {"noprivate": True} if definition.get("noprivate") or uses_shared_gid else {}
+            self.ensure("user", (name,), attributes, create)
 
         for name, definition in groups.items():
             entry = self.read("group_show", name) or {}
