@@ -64,5 +64,45 @@ configuration, TLS material and client recovery keys. For the lab acceptance,
 take and verify a backup of a disposable guest, restore it to a distinct
 unused lab target, boot it and verify a sentinel. Keep the backup and original
 guest available for comparison. Exercise datastore reattachment through an
-explicit recovery procedure separately from normal reconciliation. No live
-backup, restore or test apply is evidenced by this document.
+explicit recovery procedure separately from normal reconciliation. The
+[PR checkpoint](https://github.com/denebeim/mostly-harmless/pull/68) records
+the lab results.
+
+### Lab VM restore without a cluster-wide storage entry
+
+Use a stopped disposable source VM with a guest sentinel and a private
+staging directory. Run `vzdump` on the Proxmox host and transfer only the
+resulting VMA archive to a private, otherwise empty directory on the lab
+controller. Keep the original `vzdump-qemu-*.vma.zst` basename so Proxmox
+can recognize the archive format. Record the archive SHA-256. Use the dedicated token and pinned
+fingerprint described above to send that directory to PBS. The example
+uses unencrypted synthetic lab data.
+
+```sh
+proxmox-backup-client backup fixture.pxar:/private/backup-input \
+  --backup-id magrathea-fixture --backup-type host --crypt-mode none
+proxmox-backup-client snapshot list host/magrathea-fixture --output-format json
+proxmox-backup-client restore "$verified_snapshot" fixture.pxar \
+  /private/restored-archive --crypt-mode none
+```
+
+Wait for successful server-side verification. Check that the restored archive
+matches its original SHA-256 before copying it back to the Proxmox host.
+In a private staging directory on that host, decompress the archive and
+validate the VMA. Keep the `vzdump-qemu-` basename and use the `.vma` suffix
+for the decompressed file.
+
+```sh
+vma_path=${restored_archive%.zst}
+zstd -dc -- "$restored_archive" > "$vma_path"
+vma verify "$vma_path"
+qmrestore "$vma_path" "$restore_vmid" --storage "$lab_storage" --unique 1
+```
+
+Confirm the original VM is stopped and the restore VM ID is unused before
+running `qmrestore`. Use the independent lab datastore. If Proxmox leaves a
+partial VM configuration after a failed restore, inspect it before selecting
+a free ID for the retry. Before booting the restored VM, confirm its isolated
+bridge and give it a distinct MAC and unused lab address. Check the original
+sentinel in the running guest. This exercises PBS storage and full guest
+restoration without adding a cluster-wide PBS storage entry.
