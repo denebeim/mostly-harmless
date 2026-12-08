@@ -36,3 +36,7 @@
       check_mode: false
       register: pbs_result
       changed_when: "'PBS_CHANGE ' in pbs_result.stdout"
+
+    - name: Show the PBS plan and reconciliation result
+      ansible.builtin.debug:
+        var: pbs_result.stdout_lines

@@ -44,7 +44,10 @@ Set its version to the installed and reviewed lab release. Map the NFS bind
 address to the lab VM, the exports to prepared lab datasets, and every client
 to an explicit lab IP or CIDR. Use synthetic identities and review the
 root and all-user mappings. Keep export paths unique and omit NFS aliases.
-An empty client list is refused.
+An empty client list is refused. Set `allow_explicit_id_mappings: true`
+inside the private lab policy if you intentionally use root or all-user
+mappings. When this play owns the export and service, set
+`nfs_policy_managed: true` in the storage profile.
 
 ```sh
 ansible-playbook -i localhost, truenas_nfs.yaml \

@@ -86,6 +86,9 @@ file ownership is outside this play. Repeat the check after apply and
 expect zero changes. New users need fresh passwords set by an IPA
 administrator before signing in. Destroy the isolated ticket when done.
 
+Run policy applies from one designated controller account. The helper
+serializes comparison, apply and verification on that controller.
+
 The play adds required memberships, leaves undeclared records in place,
 and converges declared policy fields. If the Docker sudo rule has an
 empty host list it will have no new host assignments. Assign actual

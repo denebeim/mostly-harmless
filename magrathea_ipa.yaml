@@ -69,6 +69,8 @@
     ipa_lab: "{{ magrathea_ipa | default({}) }}"
   tasks:
     - name: Require a successful controller plan before contacting the target
+      delegate_to: localhost
+      when: ipa_lab.apply | default(false)
       ansible.builtin.assert:
         that:
           - hostvars['localhost'].ipa_lab_controller_validated | default(false)

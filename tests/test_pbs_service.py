@@ -10,6 +10,7 @@ class PBSServiceTests(unittest.TestCase):
         self.mount = Path("/mnt/datastore-lab")
         self.uuid = "11111111-2222-3333-4444-555555555555"
         self.profile = {
+            "mode": "lab",
             "hostname": "pbs.example.invalid",
             "machine_id": "0" * 32,
             "tls_sha256": "0" * 64,
@@ -126,3 +127,9 @@ class PBSServiceTests(unittest.TestCase):
         pbs_service.manager("datastore", "create", "store", "/mnt/my backups/store")
         self.assertEqual(run.call_args.args[0][-1], "/mnt/my backups/store")
         self.assertFalse(run.call_args.kwargs["shell"])
+
+    @patch.object(pbs_service, "inspect")
+    def test_apply_requires_explicit_lab_mode_before_target_inspection(self, inspect):
+        with self.assertRaisesRegex(ValueError, "explicit lab profile"):
+            pbs_service.reconcile(self.profile | {"mode": "existing"}, True)
+        inspect.assert_not_called()

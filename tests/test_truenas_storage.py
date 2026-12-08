@@ -62,3 +62,15 @@ class StorageGuards(TestCase):
         self.assertEqual(appliance.call("system.version"), "TrueNAS-SCALE-24.10.2.4")
         self.assertIs(appliance.call("service.start", "nfs"), True)
         self.assertIs(appliance.call("service.start", "nfs"), False)
+
+    def test_create_requeries_a_resource_instead_of_using_a_returned_id(self):
+        appliance = storage.Appliance({"proxmox_host": "pve.example", "vmid": 603})
+        appliance.apply = True
+        portal = {"id": 7, "comment": "Lab", "listen": [{"ip": "192.0.2.1", "port": 3260}]}
+        appliance.find = Mock(side_effect=[None, portal])
+        appliance.call = Mock(return_value=7)
+        self.assertEqual(
+            appliance.ensure("iscsi.portal", {"comment": "Lab"}, {"comment": "Lab"}, portal),
+            portal,
+        )
+        appliance.call.assert_called_once_with("iscsi.portal.create", {"comment": "Lab"}, job=False)

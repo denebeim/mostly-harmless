@@ -33,6 +33,9 @@ fixture and has not qualified as PBS backing. Prepare and mount the dedicated
 filesystem separately. The playbook creates only a PBS datastore directory
 under the pinned mount and enables verification of new backups.
 
+Set `mode: lab` in the private profile to allow apply. Planning works
+without the marker. Plan runs print pending operations.
+
 Populate a private copy of the [example profile](pbs-profile-example.yml) with
 the PBS hostname, machine ID, certificate SHA-256 (lowercase hex without
 colons), filesystem UUID and exact device ID. Retargeting uses a separate
@@ -42,7 +45,10 @@ a root filesystem fallback, shared root and datastore backing disks, a
 device mismatch, a populated unregistered datastore directory and conflicting
 datastore paths. It checks write and search access for the PBS service user
 on an existing datastore and rechecks the pinned backing immediately before
-creation. On a VM, also verify independent backing in the hypervisor. It neither adopts a
+creation. Keep mount administration quiescent during apply. The PBS server
+opens the configured path in its own job, so a privileged forced mount
+replacement during that job remains outside the playbook's protection.
+On a VM, also verify independent backing in the hypervisor. It neither adopts a
 populated unregistered datastore nor changes prune or garbage collection
 configuration.
 

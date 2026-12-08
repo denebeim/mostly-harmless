@@ -33,16 +33,23 @@ def capture(source):
     require(uuid.lower() == source["vm_uuid"].lower(), "Wrong guest UUID")
     version = appliance.call("system.version")
     require(version == source["version"], "Wrong TrueNAS version")
-    nfs = appliance.find("service", {"service": "nfs"})
-    require(nfs is not None, "No NFS service")
-    shares = appliance.call("sharing.nfs.query")
-    return {
-        "version": version,
-        "nfs": select(appliance.call("nfs.config"), NFS_FIELDS),
-        "start_on_boot": nfs["enable"],
-        "running": nfs["state"] == "RUNNING",
-        "shares": [select(row, SHARE_FIELDS) for row in shares],
-    }
+    def snapshot():
+        nfs = appliance.find("service", {"service": "nfs"})
+        require(nfs is not None, "No NFS service")
+        shares = appliance.call("sharing.nfs.query")
+        return {
+            "version": version,
+            "nfs": normalized(appliance.call("nfs.config"), NFS_FIELDS),
+            "start_on_boot": nfs["enable"],
+            "running": nfs["state"] == "RUNNING",
+            "shares": sorted((normalized(row, SHARE_FIELDS) for row in shares),
+                             key=lambda row: row["path"]),
+        }
+
+    with appliance_lock(appliance):
+        policy = snapshot()
+        require(policy == snapshot(), "NFS policy changed during capture; retry after changes settle")
+        return policy
 
 
 def normalized(row, fields):
@@ -62,12 +69,17 @@ def plan(appliance, policy):
     require(type(policy["start_on_boot"]) is bool and type(policy["running"]) is bool,
             "NFS service flags must be booleans")
     root = PurePosixPath("/mnt", profile["pool"])
+    allow_mappings = policy.get("allow_explicit_id_mappings", False)
+    require(type(allow_mappings) is bool, "allow_explicit_id_mappings must be boolean")
     desired = {}
     for share in policy["shares"]:
         require(set(share) == set(SHARE_FIELDS), "Unexpected NFS export fields")
         path = PurePosixPath(share["path"])
         require(path.is_relative_to(root) and path != root and ".." not in path.parts
                 and str(path) == share["path"], "Export must use a dataset under the lab pool")
+        mappings = ("maproot_user", "maproot_group", "mapall_user", "mapall_group")
+        require(allow_mappings or not any(share[key] for key in mappings),
+                "Explicit NFS identity mappings require an approved lab policy")
         require(not share["aliases"], "NFS aliases require separate review")
         require(share["hosts"] or share["networks"], "An export needs explicit lab clients")
         require(all(ipaddress.ip_address(host) in network for host in share["hosts"])

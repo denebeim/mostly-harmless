@@ -54,3 +54,13 @@ class NFSPlanTests(TestCase):
         self.responses["sharing.nfs.query"] = [{**self.share, "id": 12, "ro": True}]
         self.assertEqual(truenas_nfs.plan(self.appliance, self.policy),
                          [("sharing.nfs.update", [12, self.share])])
+
+    def test_explicit_root_mapping_requires_opt_in(self):
+        self.share["maproot_user"] = "root"
+        self.responses["sharing.nfs.query"] = []
+        with self.assertRaisesRegex(ValueError, "approved lab policy"):
+            truenas_nfs.plan(self.appliance, self.policy)
+        self.appliance.call.assert_not_called()
+        self.policy["allow_explicit_id_mappings"] = True
+        self.assertEqual(truenas_nfs.plan(self.appliance, self.policy),
+                         [("sharing.nfs.create", [self.share])])

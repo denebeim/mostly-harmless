@@ -1,6 +1,7 @@
 ---
 # Replace these synthetic values with observations on the authorized PBS guest.
 pbs_profile:
+  mode: lab
   hostname: pbs.example.invalid
   machine_id: "00000000000000000000000000000000"
   tls_sha256: "0000000000000000000000000000000000000000000000000000000000000000"

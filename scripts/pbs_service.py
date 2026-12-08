@@ -79,7 +79,7 @@ def validate(profile):
         "hostname", "machine_id", "tls_sha256", "mount", "device_by_id", "filesystem_uuid",
         "filesystem_type", "minimum_free_bytes", "datastore",
     }
-    require(required <= profile.keys() <= required | {"datastore_path", "backup_token"},
+    require(required <= profile.keys() <= required | {"datastore_path", "backup_token", "mode"},
             "PBS profile has missing or unsupported fields")
     require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}", profile["datastore"]),
             "Invalid PBS datastore name")
@@ -209,6 +209,8 @@ def create_datastore(profile, mount, path):
 
 
 def reconcile(profile, apply):
+    require(not apply or profile.get("mode") == "lab",
+            "PBS writes require an explicit lab profile")
     mount = validate(profile)
     path, existing = inspect(profile, mount)
     name = profile["datastore"]

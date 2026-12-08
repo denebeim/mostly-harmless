@@ -1,9 +1,14 @@
 """Converge selected IPA records with the controller's existing Kerberos ticket."""
 
+from contextlib import contextmanager
+import fcntl
 import http.client
 import json
+import os
+from pathlib import Path
 import re
 import sys
+import tempfile
 
 from ipapython.dn import DN
 
@@ -14,6 +19,28 @@ class PolicyError(Exception):
 
 def values(entry, attribute):
     return {str(value) for value in entry.get(attribute, ())}
+
+
+def differs(entry, key, desired):
+    current = values(entry, key)
+    if isinstance(desired, (list, tuple)):
+        return {str(item) for item in desired} != current
+    return str(desired) not in current
+
+
+@contextmanager
+def apply_lock(server):
+    directory = Path(tempfile.gettempdir()) / f"deepthot-ipa-{os.getuid()}"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    stat = directory.lstat()
+    if directory.is_symlink() or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
+        raise PolicyError("Unsafe IPA controller lock directory")
+    with (directory / f"{server}.lock").open("a", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise PolicyError("An IPA policy apply is already running on this controller") from error
+        yield
 
 
 class Policy:
@@ -53,7 +80,7 @@ class Policy:
             return self.read(f"{kind}_show", *args) if self.apply else {}
         drift = {
             key: value for key, value in desired.items()
-            if str(value) not in values(entry, key)
+            if differs(entry, key, value)
         }
         if not self.allow_id_changes and drift.keys() & {"uidnumber", "gidnumber"}:
             raise PolicyError("Existing numeric ID differs. Review before allowing renumbering.")
@@ -135,7 +162,7 @@ class Policy:
             entry = self.read(f"{command}_show")
             drift = {
                 key: value for key, value in desired.items()
-                if str(value) not in values(entry, key)
+                if differs(entry, key, value)
             }
             if drift:
                 self.write(f"{command}_mod", **drift)
@@ -191,20 +218,21 @@ def main():
         stage = "Connect to IPA"
         connect(ipalib, profile)
         try:
-            stage = "Compare IPA policy"
-            policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
-            changes = policy.changes
-            policy.converge(profile)
-            if apply and policy.changes:
-                stage = "Apply IPA policy"
-                policy = Policy(ipalib, apply=True, allow_id_changes=allow_id_changes)
+            with apply_lock(profile["server"]):
+                stage = "Compare IPA policy"
+                policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
                 changes = policy.changes
                 policy.converge(profile)
-                stage = "Verify IPA policy"
-                policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
-                policy.converge(profile)
-                if policy.changes:
-                    raise PolicyError("IPA still differs after apply")
+                if apply and policy.changes:
+                    stage = "Apply IPA policy"
+                    policy = Policy(ipalib, apply=True, allow_id_changes=allow_id_changes)
+                    changes = policy.changes
+                    policy.converge(profile)
+                    stage = "Verify IPA policy"
+                    policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
+                    policy.converge(profile)
+                    if policy.changes:
+                        raise PolicyError("IPA still differs after apply")
         finally:
             ipalib.api.Backend.rpcclient.disconnect()
     except Exception as error:

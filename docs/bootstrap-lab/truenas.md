@@ -99,8 +99,15 @@ The playbook configures only the storage resources. The IPA DNS record,
 POSIX home ownership, client enrollment, and recovery tests are separate
 steps. NFS uses AUTH_SYS with root squashing in this lab. IPA and SSSD
 provide the UID and GID the clients send. Access is restricted to the
-two declared lab clients. The test iSCSI LUN is scoped to the declared
-initiator address and IQN on the isolated network.
+two declared lab clients. Set up a dedicated CHAP credential in TrueNAS
+and on the disposable initiator before applying the playbook. Put its numeric
+`iscsi_chap_tag` in the private lab profile. The target also restricts
+the initiator address and IQN. An existing unauthenticated target
+requires a separate migration before it can pass the playbook checks.
+
+Set `nfs_policy_managed: true` in the storage profile when using
+`truenas_nfs.yaml` to manage the export and service. Run the storage
+play first to prepare the datasets, then apply the NFS policy.
 
 [pr]: https://github.com/denebeim/mostly-harmless/pull/67
 [bootstrap]: https://github.com/denebeim/mostly-harmless/issues/59

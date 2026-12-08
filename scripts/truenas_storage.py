@@ -33,13 +33,14 @@ class Middleware:
         require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", node), "Invalid host")
         require(type(self.vmid) is int and self.vmid >= 100, "Invalid VM ID")
         self.ssh = [
-            "ssh", "-F", "/dev/null", "-o", "BatchMode=yes",
+            "/usr/bin/ssh", "-F", "/dev/null", "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10", f"root@{node}",
         ]
 
     def remote(self, *args):
+        # SSH passes one remote shell command; quote each remote argument.
         result = subprocess.run(
-            self.ssh + [shlex.join(map(str, args))],
+            self.ssh + [shlex.join(map(str, args))], shell=False,
             capture_output=True, text=True, check=False, timeout=420,
         )
         require(result.returncode == 0, f"Remote command failed: {args[0]} {args[1]}")
@@ -166,7 +167,11 @@ class Appliance(Middleware):
     def ensure(self, method, identity, body, verify=None):
         row = self.find(method, identity, sole=True)
         if row is None:
-            return self.create(f"{method}.create", body)
+            self.create(f"{method}.create", body)
+            if not self.apply:
+                return {}
+            row = self.find(method, identity, sole=True)
+            require(row is not None, f"Created {method} was not returned by its query")
         fields = body if verify is None else verify
         require(all(row.get(key) == value for key, value in fields.items()), f"Unexpected {method} settings")
         return row
@@ -177,9 +182,6 @@ class Appliance(Middleware):
         if pool is None:
             require(not self.call("pool.query"), "Unexpected existing pool")
             require(not self.call("pool.import_find", job=True), "Importable pool present")
-            self.create("pool.create", {"name": p["pool"], "topology": {
-                "data": [{"type": "MIRROR", "disks": disks}],
-            }}, job=True)
         else:
             topology = pool["topology"]
             children = topology["data"]
@@ -188,6 +190,17 @@ class Appliance(Middleware):
                     and {row.get("disk") for row in children[0]["children"]} == set(disks)
                     and not any(devices for name, devices in topology.items() if name != "data"),
                     "Unexpected pool topology or status")
+
+        chap_tag = p.get("iscsi_chap_tag")
+        require(type(chap_tag) is int and chap_tag > 0, "Declare a dedicated iSCSI CHAP tag")
+        require(self.find("iscsi.auth", {"tag": chap_tag}) is not None,
+                "Create the declared iSCSI CHAP credential before configuring storage")
+        delegated_nfs = p.get("nfs_policy_managed", False)
+        require(type(delegated_nfs) is bool, "nfs_policy_managed must be boolean")
+        if pool is None:
+            self.create("pool.create", {"name": p["pool"], "topology": {
+                "data": [{"type": "MIRROR", "disks": disks}],
+            }}, job=True)
 
         homes = f'{p["pool"]}/{p["home_dataset"]}'
         block = f'{p["pool"]}/{p["block_volume"]}'
@@ -205,11 +218,16 @@ class Appliance(Middleware):
                         f"Unexpected dataset type or capacity: {dataset}")
                 if kind == "FILESYSTEM":
                     require(row["acltype"]["value"].upper() == "POSIX", "Unexpected home ACL type")
+                    require(row["aclmode"]["value"].upper() == "DISCARD", "Unexpected home ACL mode")
+                else:
+                    require(int(row["refreservation"]["rawvalue"]) >= size,
+                            "Existing block volume does not reserve its full capacity")
 
-        nfs = {"path": f"/mnt/{homes}", "hosts": p["home_clients"], "networks": [],
-               "security": ["SYS"], "ro": False, "enabled": True}
-        self.ensure("sharing.nfs", {"path": nfs["path"]}, nfs,
-                    {**nfs, "maproot_user": None, "mapall_user": None})
+        if not delegated_nfs:
+            nfs = {"path": f"/mnt/{homes}", "hosts": p["home_clients"], "networks": [],
+                   "security": ["SYS"], "ro": False, "enabled": True}
+            mappings = dict.fromkeys(("maproot_user", "maproot_group", "mapall_user", "mapall_group"))
+            self.ensure("sharing.nfs", {"path": nfs["path"]}, nfs, {**nfs, **mappings})
         label = f'Lab {p["target"]}'
         portal_settings = {
             "comment": label, "listen": [{"ip": p["address"]}], "discovery_authmethod": "NONE",
@@ -223,7 +241,7 @@ class Appliance(Middleware):
         target = self.ensure("iscsi.target", {"name": p["target"]}, {
             "name": p["target"], "mode": "ISCSI", "auth_networks": [f'{p["initiator_address"]}/32'],
             "groups": [{"portal": portal.get("id"), "initiator": initiator.get("id"),
-                        "authmethod": "NONE", "auth": None}],
+                        "authmethod": "CHAP", "auth": chap_tag}],
         })
         extent = self.ensure("iscsi.extent", {"name": p["target"]}, {
             "name": p["target"], "type": "DISK", "disk": f"zvol/{block}",
@@ -235,7 +253,8 @@ class Appliance(Middleware):
             })
         else:
             self.changes.append("iscsi.targetextent.create")
-        for service_name in ("nfs", "iscsitarget"):
+        services = ("iscsitarget",) if delegated_nfs else ("nfs", "iscsitarget")
+        for service_name in services:
             service = self.find("service", {"service": service_name})
             require(service is not None, f"Missing service: {service_name}")
             if not service["enable"]:
