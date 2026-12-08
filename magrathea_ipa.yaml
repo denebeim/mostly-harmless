@@ -1,0 +1,264 @@
+---
+# GPL-3.0-or-later
+# Preflight is the default and does not contact a guest. Apply is lab-only.
+- name: Validate an explicit Magrathea IPA target on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    ipa_lab: "{{ magrathea_ipa | default({}) }}"
+  tasks:
+    - name: Require an isolated lab profile and exactly one matching inventory target
+      ansible.builtin.assert:
+        that:
+          - ipa_lab is mapping
+          - ipa_lab.profile | default('') == 'lab'
+          - ipa_lab.domain | default('') == 'magrathea.deepthot.org'
+          - ipa_lab.realm | default('') == 'MAGRATHEA.DEEPTHOT.ORG'
+          - ipa_lab.fqdn | default('') is match('^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\\.magrathea\\.deepthot\\.org$')
+          - ipa_lab.interface | default('') is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}$')
+          - ipa_lab.machine_id | default('') is match('^[0-9a-f]{32}$')
+          - ipa_lab.machine_id != '00000000000000000000000000000000'
+          - ipa_lab.address | default('') is match('^[0-9.]+/[0-9]{1,2}$')
+          - groups.get('magrathea_ipa_server', []) == [ipa_lab.fqdn]
+          - hostvars[ipa_lab.fqdn].ansible_host | default('') == ipa_lab.address.split('/')[0]
+          - ipa_lab.apply | default(false) is boolean
+          - not (ansible_check_mode and (ipa_lab.apply | default(false)))
+        fail_msg: "Refusing IPA work: supply a valid lab-only profile and one matching target."
+      no_log: true
+
+    - name: Check that the declared static address is usable RFC 1918 IPv4
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "-c"
+          - |
+            import ipaddress
+            import sys
+
+            address = ipaddress.IPv4Interface(sys.argv[1])
+            private = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+            if not any(address.network.subnet_of(ipaddress.IPv4Network(cidr)) for cidr in private):
+                sys.exit("The lab network must be RFC 1918.")
+            if not 16 <= address.network.prefixlen <= 30:
+                sys.exit("The lab network must have a prefix between /16 and /30.")
+            if address.ip in (address.network.network_address, address.network.broadcast_address):
+                sys.exit("The address must be assignable to a host.")
+          - "{{ ipa_lab.address }}"
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Report the plan without showing machine identity or private addressing
+      ansible.builtin.debug:
+        msg:
+          - "Profile: lab; service: FreeIPA on Rocky Linux 9."
+          - "Internal DNS: magrathea.deepthot.org; no default route or DNS forwarders."
+          - "Mode: {{ 'guarded apply' if ipa_lab.apply | default(false) else 'controller-only plan' }}."
+
+    - name: Record successful controller validation
+      ansible.builtin.set_fact:
+        ipa_lab_controller_validated: true
+
+- name: Bootstrap the already-provisioned isolated IPA guest
+  hosts: magrathea_ipa_server
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    ipa_lab: "{{ magrathea_ipa | default({}) }}"
+  tasks:
+    - name: Require a successful controller plan before contacting the target
+      ansible.builtin.assert:
+        that:
+          - hostvars['localhost'].ipa_lab_controller_validated | default(false)
+        fail_msg: "Run the controller validation as part of the same invocation; do not exclude localhost."
+
+    - name: Check and configure the explicitly approved lab guest
+      when: ipa_lab.apply | default(false)
+      become: true
+      block:
+        - name: Gather OS and interface facts
+          ansible.builtin.setup:
+            gather_subset: ['!all', min, network]
+
+        - name: Read the guest machine identity
+          ansible.builtin.command: cat /etc/machine-id
+          register: ipa_lab_machine_id
+          changed_when: false
+          no_log: true
+
+        - name: Read static interface addressing and both route tables
+          ansible.builtin.command:
+            argv: "{{ item }}"
+          loop:
+            - [ip, -json, -4, address, show, dev, "{{ ipa_lab.interface }}"]
+            - [ip, -json, -4, route, show, table, main]
+            - [ip, -json, -6, route, show, table, main]
+          register: ipa_lab_network
+          changed_when: false
+          no_log: true
+
+        - name: Require the expected single-interface lab host without routed access
+          vars:
+            interface_state: "{{ ipa_lab_network.results[0].stdout | from_json }}"
+            address_state: "{{ interface_state[0].addr_info }}"
+            routes_v4: "{{ ipa_lab_network.results[1].stdout | from_json }}"
+            routes_v6: "{{ ipa_lab_network.results[2].stdout | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - ansible_facts.distribution == 'Rocky'
+              - ansible_facts.distribution_major_version == '9'
+              - ansible_facts.fqdn == ipa_lab.fqdn
+              - ipa_lab_machine_id.stdout | trim == ipa_lab.machine_id
+              - ansible_facts.interfaces | difference(['lo']) == [ipa_lab.interface]
+              - address_state | length == 1
+              - address_state[0].local == ipa_lab.address.split('/')[0]
+              - address_state[0].prefixlen | int == ipa_lab.address.split('/')[1] | int
+              - not (address_state[0].dynamic | default(false))
+              - routes_v4 | selectattr('gateway', 'defined') | list | length == 0
+              - routes_v6 | selectattr('gateway', 'defined') | list | length == 0
+              - routes_v4 | selectattr('dst', 'equalto', 'default') | list | length == 0
+              - routes_v6 | selectattr('dst', 'equalto', 'default') | list | length == 0
+            fail_msg: "Refusing IPA work: guest identity, platform, addressing, or routes did not match."
+          no_log: true
+
+        - name: Acquire the guest IPA apply lock or refuse a concurrent apply
+          ansible.builtin.command:
+            argv: [mkdir, -m, '0700', /run/lock/magrathea-ipa-apply]
+          register: ipa_lab_apply_lock
+          changed_when: false
+
+        - name: Find any IPA configuration or server installation markers
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop:
+            - /etc/ipa/default.conf
+            - /var/lib/ipa/sysrestore/sysrestore.state
+            - /var/lib/ipa/sysrestore/sysrestore.index
+            - /var/kerberos/krb5kdc/kdc.conf
+          register: ipa_lab_markers
+
+        - name: Refuse an installation with partial state but no IPA configuration
+          ansible.builtin.assert:
+            that:
+              - ipa_lab_markers.results[0].stat.exists or
+                (ipa_lab_markers.results[1:] | selectattr('stat.exists') | list | length == 0)
+            fail_msg: "Partial IPA state detected. Diagnose or rebuild the disposable guest; do not reinstall over it."
+
+        - name: Check previously configured IPA without invoking the installer
+          when: ipa_lab_markers.results[0].stat.exists
+          block:
+            - name: Verify the existing IPA INI refers to this exact lab identity
+              ansible.builtin.command:
+                argv:
+                  - /usr/bin/python3
+                  - "-c"
+                  - |
+                    from configparser import ConfigParser
+                    import sys
+
+                    config = ConfigParser(interpolation=None)
+                    config.read("/etc/ipa/default.conf")
+                    fields = ("host", "domain", "realm")
+                    if [config.get("global", k, fallback=None) for k in fields] != sys.argv[1:]:
+                        sys.exit("IPA configuration did not match the declared lab server.")
+                  - "{{ ipa_lab.fqdn }}"
+                  - "{{ ipa_lab.domain }}"
+                  - "{{ ipa_lab.realm }}"
+              changed_when: false
+
+            - name: Require a healthy lab IPA server instead of reinstalling
+              ansible.builtin.command: ipactl status
+              changed_when: false
+
+        - name: Bootstrap an unconfigured lab guest only
+          when: not ipa_lab_markers.results[0].stat.exists
+          block:
+            - name: Require private bootstrap credentials
+              ansible.builtin.assert:
+                that:
+                  - magrathea_ipa_dm_password | default('') | length >= 8
+                  - magrathea_ipa_admin_password | default('') | length >= 8
+                fail_msg: "Supply bootstrap credentials from a private Ansible Vault file."
+              no_log: true
+
+            - name: Install the DNS library needed for bootstrap preflight
+              ansible.builtin.dnf:
+                name: python3-dns
+                state: present
+
+            - name: Verify local hostname and DNS zone checks before IPA preparation
+              ansible.builtin.command:
+                argv:
+                  - /usr/bin/python3
+                  - "-c"
+                  - |
+                    import ipaddress
+                    import socket
+                    import sys
+
+                    import dns.exception
+                    import dns.name
+                    import dns.resolver
+
+                    host, address, domain = sys.argv[1:]
+                    try:
+                        resolved = {item[4][0] for item in socket.getaddrinfo(host, None)}
+                    except socket.gaierror as error:
+                        sys.exit(f"Cannot resolve the lab IPA hostname {host}: {error}")
+                    if resolved != {address}:
+                        sys.exit(f"{host} must resolve only to its lab address {address}")
+
+                    domain = dns.name.from_text(domain)
+                    try:
+                        parent = dns.resolver.zone_for_name(domain, lifetime=8)
+                    except dns.exception.DNSException as error:
+                        sys.exit(f"Bootstrap DNS must answer the forward parent SOA lookup: {error}")
+                    if parent == domain:
+                        sys.exit(f"DNS zone {domain} already exists")
+
+                    reverse_name = ipaddress.IPv4Address(address).reverse_pointer
+                    reverse_zone = dns.name.from_text(reverse_name.split(".", 1)[1])
+                    try:
+                        dns.resolver.zone_for_name(reverse_zone, lifetime=8)
+                    except dns.resolver.NoNameservers:
+                        # FreeIPA tolerates a refused reverse zone it can create.
+                        pass
+                    except dns.exception.DNSException as error:
+                        sys.exit(f"Bootstrap DNS cannot complete the reverse zone lookup: {error}")
+                  - "{{ ipa_lab.fqdn }}"
+                  - "{{ ipa_lab.address.split('/')[0] }}"
+                  - "{{ ipa_lab.domain }}"
+              changed_when: false
+
+            - name: Install the lab IPA CA, directory and DNS using the pinned collection
+              ansible.builtin.include_role:
+                name: freeipa.ansible_freeipa.ipaserver
+                apply:
+                  no_log: true
+              vars:
+                ipaserver_hostname: "{{ ipa_lab.fqdn }}"
+                ipaserver_domain: "{{ ipa_lab.domain }}"
+                ipaserver_realm: "{{ ipa_lab.realm }}"
+                ipaserver_ip_addresses: ["{{ ipa_lab.address.split('/')[0] }}"]
+                ipaserver_setup_dns: true
+                ipaserver_setup_firewalld: false
+                ipaserver_no_forwarders: true
+                ipaserver_auto_forwarders: false
+                ipaserver_auto_reverse: true
+                ipaserver_allow_zone_overlap: false
+                ipaclient_no_ntp: true
+                ipadm_password: "{{ magrathea_ipa_dm_password }}"
+                ipaadmin_password: "{{ magrathea_ipa_admin_password }}"
+              no_log: true
+
+            - name: Verify lab IPA daemons after initial bootstrap
+              ansible.builtin.command: ipactl status
+              changed_when: false
+      always:
+        - name: Release the guest IPA apply lock acquired by this run
+          ansible.builtin.command:
+            argv: [rmdir, /run/lock/magrathea-ipa-apply]
+          when: ipa_lab_apply_lock.rc | default(1) == 0
+          changed_when: false
