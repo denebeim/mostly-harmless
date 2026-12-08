@@ -13,6 +13,7 @@ The [decision record](docs/decisions.md) explains current choices and explicit r
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
 | [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
 | [`truenas_storage.yaml`](truenas_storage.yaml) | Plans or applies the isolated TrueNAS pool, NFS homes export, and iSCSI target from a lab profile. |
+| [`truenas_nfs.yaml`](truenas_nfs.yaml) | Captures TrueNAS NFS policy into a private profile and plans or applies a lab reproduction. |
 | [`services.yaml`](services.yaml) | Configures the Services VM, BIND9 DNS, Kea DHCP and Authentik. |
 | [`authentik.yaml`](authentik.yaml) | Deploys the Authentik identity service on its inventory target. |
 | [`librechat.yaml`](librechat.yaml) | Reconciles the LibreChat service on Eddie according to its VM tag. |

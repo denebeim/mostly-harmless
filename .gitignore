@@ -338,4 +338,7 @@ __marimo__/
 !/docs/bootstrap-lab/ipa-policy-example.yaml
 # TrueNAS storage playbook and synthetic example profile
 !/truenas_storage.yaml
+!/truenas_nfs.yaml
 !/scripts/truenas_storage.py
+!/scripts/truenas_nfs.py
+!/tests/test_truenas_nfs.py
