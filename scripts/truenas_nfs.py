@@ -35,7 +35,8 @@ def capture(source):
     require(version == source["version"], "Wrong TrueNAS version")
     def snapshot():
         nfs = appliance.find("service", {"service": "nfs"})
-        require(nfs is not None, "No NFS service")
+        require(nfs is not None and nfs["state"] in {"RUNNING", "STOPPED"},
+                "Unexpected NFS service state during capture")
         shares = appliance.call("sharing.nfs.query")
         return {
             "version": version,
