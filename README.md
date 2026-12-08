@@ -12,10 +12,15 @@ The [decision record](docs/decisions.md) explains current choices and explicit r
 | --- | --- |
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
 | [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
+| [`truenas_storage.yaml`](truenas_storage.yaml) | Plans or applies the isolated TrueNAS pool, NFS homes export, and iSCSI target from a lab profile. |
+| [`truenas_nfs.yaml`](truenas_nfs.yaml) | Captures TrueNAS NFS policy into a private profile and plans or applies a lab reproduction. |
+| [`pbs_service.yaml`](pbs_service.yaml) | Plans or reconciles a pinned Proxmox Backup Server datastore on independent block storage. |
 | [`services.yaml`](services.yaml) | Configures the Services VM, BIND9 DNS, Kea DHCP and Authentik. |
 | [`authentik.yaml`](authentik.yaml) | Deploys the Authentik identity service on its inventory target. |
 | [`librechat.yaml`](librechat.yaml) | Reconciles the LibreChat service on Eddie according to its VM tag. |
 | [`librechat-authentik.yaml`](librechat-authentik.yaml) | Manages Eddie’s LibreChat OpenID Connect application in Authentik. |
+| [`magrathea_ipa.yaml`](magrathea_ipa.yaml) | Plans and, with explicit approval, bootstraps IPA on an already provisioned isolated Rocky 9 lab guest. |
+| [`ipa_policy.yaml`](ipa_policy.yaml) | Compares and converges selected identity, access, automount and certificate policy on an installed IPA server. |
 
 ## Shared VM setup
 

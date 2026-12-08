@@ -1,0 +1,16 @@
+---
+# Replace these synthetic values with observations on the authorized PBS guest.
+pbs_profile:
+  mode: lab
+  hostname: pbs.example.invalid
+  machine_id: "00000000000000000000000000000000"
+  tls_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  mount: /mnt/datastore-lab
+  device_by_id: /dev/disk/by-id/virtio-synthetic-part1
+  filesystem_uuid: 00000000-0000-0000-0000-000000000000
+  filesystem_type: ext4
+  minimum_free_bytes: 10737418240
+  datastore: magrathea-test
+  # Optional: only the ID of a separately created, dedicated token.
+  # backup_token: magrathea-client@pbs!backup
+  # datastore_path: /mnt/datastore-lab/magrathea-test
