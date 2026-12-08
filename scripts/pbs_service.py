@@ -19,7 +19,8 @@ def require(condition, message):
 
 
 def command(*args):
-    result = subprocess.run(args, capture_output=True, text=True, timeout=900, check=False)
+    # Every caller selects a fixed executable; profile data is passed as argv.
+    result = subprocess.run(args, shell=False, capture_output=True, text=True, timeout=900, check=False)
     require(result.returncode == 0, f"{Path(args[0]).name} {args[1]} failed ({result.returncode})")
     return result.stdout
 
@@ -34,7 +35,7 @@ def manager_json(*args):
 
 def filesystem(option, path):
     result = json.loads(command(
-        "findmnt", "--json", "--first-only", option, str(path),
+        "/usr/bin/findmnt", "--json", "--first-only", option, str(path),
         "--output", "TARGET,SOURCE,FSTYPE,UUID,MAJ:MIN,FSROOT,OPTIONS",
     ))
     return result["filesystems"][0]
@@ -48,6 +49,29 @@ def check_mount(expected, root, mount, uuid, fstype):
             "Datastore mount must be separate from the root filesystem and cover its device")
     require(expected["source"].startswith("/dev/") and "rw" in expected["options"].split(","),
             "Datastore requires a writable local block filesystem")
+
+
+def backing_disks(device_number):
+    result = json.loads(command(
+        "/usr/bin/lsblk", "--inverse", "--list", "--json",
+        "--output", "MAJ:MIN,TYPE", "--", f"/dev/block/{device_number}",
+    ))
+    disks = {row["maj:min"] for row in result["blockdevices"] if row["type"] == "disk"}
+    require(disks, "Could not determine filesystem backing disks")
+    return disks
+
+
+def verify_backing(profile, mount):
+    mounted = filesystem("--mountpoint", mount)
+    root = filesystem("--target", "/")
+    check_mount(mounted, root, mount, profile["filesystem_uuid"], profile["filesystem_type"])
+    device = Path(profile["device_by_id"]).stat()
+    require(stat.S_ISBLK(device.st_mode)
+            and device.st_rdev == os.makedev(*map(int, mounted["maj:min"].split(":"))),
+            "Mounted device does not match the declared partition")
+    require(backing_disks(mounted["maj:min"]).isdisjoint(backing_disks(root["maj:min"])),
+            "Datastore and root filesystem share a backing disk")
+    return device.st_rdev
 
 
 def validate(profile):
@@ -73,13 +97,14 @@ def validate(profile):
     require(device.parent == Path("/dev/disk/by-id") and device.name not in {".", ".."},
             "Declare a stable /dev/disk/by-id partition path")
     if "backup_token" in profile:
-        require(re.fullmatch(r"[a-zA-Z0-9_-]+@pbs![a-zA-Z0-9_-]+", profile["backup_token"]),
+        require(not profile["backup_token"].startswith("-")
+                and re.fullmatch(r"[^@!\s:/\x00-\x1f\x7f]+@pbs![A-Za-z0-9_][A-Za-z0-9_.-]*", profile["backup_token"]),
                 "Declare the full ID of a dedicated PBS-realm backup token")
     return mount
 
 
 def inspect(profile, mount):
-    require(command("hostname", "--fqdn").strip() == profile["hostname"],
+    require(command("/usr/bin/hostname", "--fqdn").strip() == profile["hostname"],
             "PBS hostname does not match")
     require(Path("/etc/machine-id").read_text().strip() == profile["machine_id"],
             "PBS machine ID does not match")
@@ -88,15 +113,9 @@ def inspect(profile, mount):
                                  + "-----END CERTIFICATE-----")
     require(hashlib.sha256(der).hexdigest() == profile["tls_sha256"],
             "PBS TLS certificate fingerprint does not match")
-    require(command("systemctl", "is-active", "proxmox-backup-proxy").strip() == "active",
+    require(command("/usr/bin/systemctl", "is-active", "proxmox-backup-proxy").strip() == "active",
             "PBS API proxy is not ready")
-    mounted = filesystem("--mountpoint", mount)
-    check_mount(mounted, filesystem("--target", "/"), mount,
-                profile["filesystem_uuid"], profile["filesystem_type"])
-    device = Path(profile["device_by_id"]).stat()
-    require(stat.S_ISBLK(device.st_mode)
-            and f"{os.major(device.st_rdev)}:{os.minor(device.st_rdev)}" == mounted["maj:min"],
-            "Mounted device does not match the declared partition")
+    verify_backing(profile, mount)
     stats = os.statvfs(mount)
     require(stats.f_bavail * stats.f_frsize >= profile["minimum_free_bytes"],
             "Datastore filesystem is below its free space floor")
@@ -122,7 +141,8 @@ def inspect(profile, mount):
                 "Refusing to initialize a populated datastore path")
     else:
         require(existing["path"] == str(path), "Datastore name is already bound to another path")
-        command("runuser", "-u", "backup", "--", "test", "-w", str(path))
+        for permission in ("-w", "-x"):
+            command("/usr/sbin/runuser", "-u", "backup", "--", "/usr/bin/test", permission, str(path))
     return path, existing
 
 
@@ -157,7 +177,9 @@ def missing_backup_grants(token, name):
     missing = []
     for identity in (user, token):
         effective = backup_permissions(identity, acl_path)
-        direct = [row for row in rows if row["ugid_type"] == "user" and row["ugid"] == identity]
+        # PBS versions can represent a token as a user-type ACL entry.
+        kinds = {"user", "token"} if identity == token else {"user"}
+        direct = [row for row in rows if row["ugid_type"] in kinds and row["ugid"] == identity]
         require(all(row["path"] == acl_path and row["roleid"] == "DatastoreBackup"
                     and row["propagate"] is True for row in direct),
                 "Backup identity has a conflicting direct ACL")
@@ -166,6 +188,24 @@ def missing_backup_grants(token, name):
         elif not effective and not (identity == token and user in missing):
             raise ValueError("Backup ACL is present but the effective grant is missing")
     return acl_path, missing
+
+
+def create_datastore(profile, mount, path):
+    # Hold the mounted directory open during the job so a normal unmount fails.
+    fd = os.open(mount, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        device = verify_backing(profile, mount)
+        require(os.fstat(fd).st_dev == device, "Opened directory is not on the pinned filesystem")
+        require(path.resolve() == path and (not path.exists() or (
+            path.is_dir() and filesystem("--target", path)["target"] == str(mount)
+            and path.stat().st_dev == device and not any(path.iterdir())
+        )), "Datastore path changed before creation")
+        manager("datastore", "create", profile["datastore"], str(path), "--verify-new", "true")
+        require(verify_backing(profile, mount) == device, "Datastore mount changed during creation")
+        require(path.stat().st_dev == device and filesystem("--target", path)["target"] == str(mount),
+                "Created datastore is not on the pinned filesystem")
+    finally:
+        os.close(fd)
 
 
 def reconcile(profile, apply):
@@ -177,7 +217,7 @@ def reconcile(profile, apply):
     if existing is None:
         print("Plan: create the datastore with verification of new backups enabled")
         if apply:
-            manager("datastore", "create", name, str(path), "--verify-new", "true")
+            create_datastore(profile, mount, path)
             print("PBS_CHANGE datastore created")
     elif not existing.get("verify-new", False):
         print("Plan: enable verification of new backups")

@@ -38,8 +38,11 @@ the PBS hostname, machine ID, certificate SHA-256 (lowercase hex without
 colons), filesystem UUID and exact device ID. Retargeting uses a separate
 inventory and profile. The inventory group `pbs_target` must contain exactly
 one host. Use pinned SSH host trust. The playbook rejects an unmounted path,
-a root filesystem fallback, a device mismatch, a populated unregistered
-datastore directory and conflicting datastore paths. It neither adopts a
+a root filesystem fallback, shared root and datastore backing disks, a
+device mismatch, a populated unregistered datastore directory and conflicting
+datastore paths. It checks write and search access for the PBS service user
+on an existing datastore and rechecks the pinned backing immediately before
+creation. On a VM, also verify independent backing in the hypervisor. It neither adopts a
 populated unregistered datastore nor changes prune or garbage collection
 configuration.
 
