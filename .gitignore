@@ -342,3 +342,9 @@ __marimo__/
 !/scripts/truenas_storage.py
 !/scripts/truenas_nfs.py
 !/tests/test_truenas_nfs.py
+# Reviewed PBS entrypoint, profile example, and regression tests.
+!/pbs_service.yaml
+!/scripts/pbs_service.py
+!/tests/test_pbs_service.py
+!/docs/bootstrap-lab/pbs.md
+!/docs/bootstrap-lab/pbs-profile-example.yml
