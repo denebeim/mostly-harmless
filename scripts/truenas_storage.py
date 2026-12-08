@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -22,7 +23,7 @@ def require(condition, explanation):
         raise ValueError(explanation)
 
 
-class Appliance:
+class Middleware:
     def __init__(self, profile):
         self.profile = profile
         self.apply = False
@@ -30,7 +31,7 @@ class Appliance:
         node = profile["proxmox_host"]
         self.vmid = profile["vmid"]
         require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]*", node), "Invalid host")
-        require(type(self.vmid) is int and 600 <= self.vmid <= 700, "Invalid lab VM ID")
+        require(type(self.vmid) is int and self.vmid >= 100, "Invalid VM ID")
         self.ssh = [
             "ssh", "-F", "/dev/null", "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10", f"root@{node}",
@@ -65,6 +66,20 @@ class Appliance:
             return json.loads(response)
         except json.JSONDecodeError as error:
             raise ValueError(f"Unexpected middleware response for {method}") from error
+
+    def find(self, method, identity, *, sole=False):
+        rows = self.call(f"{method}.query")
+        matches = [row for row in rows if all(row.get(key) == value for key, value in identity.items())]
+        require(len(matches) <= 1, f"Ambiguous {method} identity")
+        if sole:
+            require(len(rows) == len(matches), f"Unrelated {method} resources are present")
+        return matches[0] if matches else None
+
+
+class Appliance(Middleware):
+    def __init__(self, profile):
+        super().__init__(profile)
+        require(600 <= self.vmid <= 700, "Invalid lab VM ID")
 
     def verify(self):
         p = self.profile
@@ -141,14 +156,6 @@ class Appliance:
         boot = self.call("boot.get_disks")
         require(boot == [names[expected_disks["scsi0"]]], "Boot disk identity mismatch")
         return [names[expected_disks[key]] for key in ("scsi1", "scsi2")]
-
-    def find(self, method, identity, *, sole=False):
-        rows = self.call(f"{method}.query")
-        matches = [row for row in rows if all(row.get(key) == value for key, value in identity.items())]
-        require(len(matches) <= 1, f"Ambiguous {method} identity")
-        if sole:
-            require(len(rows) == len(matches), f"Unrelated {method} resources are present")
-        return matches[0] if matches else None
 
     def create(self, name, body, job=False):
         self.changes.append(name)
@@ -241,10 +248,8 @@ class Appliance:
                     require(self.call("service.start", service_name) is True, f"Could not start {service_name}")
 
 
-def main():
-    request = json.load(sys.stdin)
-    appliance = Appliance(request["profile"])
-    require(type(request["apply"]) is bool, "Apply flag must be boolean")
+@contextmanager
+def appliance_lock(appliance):
     lock_path = Path(tempfile.gettempdir()) / f"truenas-storage-{os.getuid()}"
     lock_path.mkdir(mode=0o700, exist_ok=True)
     lock_stat = lock_path.lstat()
@@ -253,6 +258,14 @@ def main():
     target = appliance.profile["proxmox_host"]
     with (lock_path / f"{target}-{appliance.vmid}.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def main():
+    request = json.load(sys.stdin)
+    appliance = Appliance(request["profile"])
+    require(type(request["apply"]) is bool, "Apply flag must be boolean")
+    with appliance_lock(appliance):
         appliance.configure(appliance.verify())
         if request["apply"] and appliance.changes:
             appliance.changes.clear()

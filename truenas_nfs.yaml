@@ -1,0 +1,48 @@
+---
+- name: Capture TrueNAS NFS configuration or reconcile lab NFS policy
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    truenas_nfs_operation: reconcile
+    truenas_nfs_apply: false
+  tasks:
+    - name: Validate operation and profile
+      ansible.builtin.assert:
+        that:
+          - truenas_profile is mapping
+          - truenas_nfs_operation in ['capture', 'reconcile']
+          - truenas_nfs_apply is boolean
+          - truenas_nfs_operation != 'capture' or not truenas_nfs_apply
+          - truenas_nfs_operation != 'capture' or truenas_nfs_capture_path is defined
+          - truenas_nfs_operation != 'reconcile' or truenas_nfs_policy is mapping
+
+    - name: Verify target and inspect or reconcile NFS
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/truenas_nfs.py"
+        stdin: >-
+          {{ {'profile': truenas_profile, 'operation': truenas_nfs_operation,
+              'policy': truenas_nfs_policy | default({}),
+              'apply': (truenas_nfs_apply and not ansible_check_mode)} | to_json }}
+      check_mode: false
+      register: truenas_nfs_run
+      no_log: true
+      changed_when: >-
+        truenas_nfs_operation == 'reconcile' and truenas_nfs_run.rc == 0 and
+        (truenas_nfs_run.stdout | from_json).applied and
+        ((truenas_nfs_run.stdout | from_json).changes | length > 0)
+
+    - name: Save the private policy on the controller
+      ansible.builtin.copy:
+        content: "{{ {'truenas_nfs_policy': truenas_nfs_run.stdout | from_json} | to_nice_json }}\n"
+        dest: "{{ truenas_nfs_capture_path }}"
+        mode: "0600"
+      no_log: true
+      when: truenas_nfs_operation == 'capture'
+
+    - name: Report only the planned or applied operations
+      ansible.builtin.debug:
+        msg: "{{ truenas_nfs_run.stdout | from_json }}"
+      when: truenas_nfs_operation == 'reconcile'
