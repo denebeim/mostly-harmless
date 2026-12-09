@@ -2250,3 +2250,20 @@ Author: OpenAI Codex
   shut down and start VM 603, confirm a new boot ID and online pool
   with exports still stopped, then restore the archived config and
   verify service state and all prior checksums on a later boot.
+
+### 2026-12-08 — Read-only FreeIPA policy export
+
+[Issue #87](https://github.com/denebeim/mostly-harmless/issues/87) tracks the
+exporter in [draft PR #88](https://github.com/denebeim/mostly-harmless/pull/88)
+at `c029ba66835bd045882df58d8b00b36a40c8bb57`, based on the Deepthot 1.0
+release candidate. Export uses the helper's Kerberos connection and produces
+the existing extra-vars schema after a read-only comparison. Omission
+diagnostics go to stderr. The checkout used for ongoing operations kept its
+local changes.
+
+The four targeted tests passed with the system IPA Python binding. The
+controller suite and IPA playbook syntax check passed. The live export and
+check remain pending because the controller had no active Kerberos ticket.
+There were no production writes or merges. The next acceptance step is to
+capture with an authorized ticket, review omissions, and record a zero-change
+playbook check. Native backup and restore are tracked in #86.
