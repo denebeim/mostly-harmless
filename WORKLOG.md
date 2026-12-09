@@ -2295,3 +2295,16 @@ auto-merge is disabled.
 Closed #73 and the superseded #70 after confirming the integrated Magrathea
 acceptance evidence on main. Native FreeIPA recovery rehearsal and existing
 machine adoption remain separately tracked. No production changes ran.
+
+Sourcery's second review was addressed in #90. The exporter now publishes
+captures atomically and provides a separate read-only baseline verifier that
+detects added memberships without changing additive reconciliation. Existing-only
+users and authentication factors outside profile coverage receive explicit
+diagnostics. All 12 targeted tests passed. Production baseline verification
+matched and Ansible check mode again reported zero IPA changes.
+
+GitGuardian passed on #90 and on the final integration revision. With owner
+authorization, the Main Enforcer required approving review count changed from
+one to zero. An exact ruleset comparison verified every other setting. PR #89
+then merged through GitHub's normal PR workflow at
+`6b985ba92e2884a22d5a4acf1b8dcea877d777cb` and closed #87.
