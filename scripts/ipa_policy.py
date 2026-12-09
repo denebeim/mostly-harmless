@@ -1,4 +1,4 @@
-"""Converge selected IPA records with the controller's existing Kerberos ticket."""
+"""Export or converge selected IPA records using the controller's Kerberos ticket."""
 
 from contextlib import contextmanager
 import fcntl
@@ -18,7 +18,12 @@ class PolicyError(Exception):
 
 
 def values(entry, attribute):
-    return {str(value) for value in entry.get(attribute, ())}
+    result = entry.get(attribute)
+    if result is None:
+        return set()
+    if not isinstance(result, (list, tuple)):
+        result = (result,)
+    return {str(value) for value in result}
 
 
 def differs(entry, key, desired):
@@ -57,6 +62,15 @@ class Policy:
             return self.ipa.api.Command[command](*args, all=True, **options)["result"]
         except self.ipa.errors.NotFound:
             return None
+
+    def find(self, kind, *args, **options):
+        self.operation = f"{kind}_find"
+        result = self.ipa.api.Command[self.operation](
+            *args, all=True, sizelimit=0, **options
+        )
+        if result.get("truncated"):
+            raise PolicyError("IPA search was truncated")
+        return result["result"]
 
     def write(self, command, *args, **options):
         self.operation = command
@@ -106,7 +120,16 @@ class Policy:
                 self.ensure("automountmap", (location, name))
                 for key, info in keys.items():
                     args = (location, name)
-                    entry = self.read("automountkey_show", *args, automountkey=key)
+                    try:
+                        entry = self.read("automountkey_show", *args, automountkey=key)
+                        if entry is None and key == "/-":
+                            # IPA stores direct-map keys under a key + mount-info RDN.
+                            matches = self.find("automountkey", *args, automountkey=key)
+                            if len(matches) > 1:
+                                raise PolicyError("Existing automount key is ambiguous")
+                            entry = next(iter(matches), None)
+                    except self.ipa.errors.NotFound:
+                        entry = None
                     if entry is None:
                         self.write("automountkey_add", *args, automountkey=key,
                                    automountinformation=info)
@@ -186,6 +209,204 @@ class Policy:
             self.enabled("caacl", name, entry)
 
 
+USER_ATTRIBUTES = (
+    "givenname", "sn", "uidnumber", "gidnumber", "homedirectory", "loginshell",
+    "ipauserauthtype",
+)
+PASSWORD_ATTRIBUTES = (
+    "krbmaxpwdlife", "krbminpwdlife", "krbpwdhistorylength", "krbpwdmindiffchars",
+    "krbpwdminlength", "krbpwdmaxfailure", "krbpwdfailurecountinterval",
+    "krbpwdlockoutduration", "ipapwdmaxrepeat", "ipapwdmaxsequence",
+    "ipapwddictcheck", "ipapwdusercheck", "passwordgracelimit",
+    "ipapwddcredit", "ipapwducredit", "ipapwdlcredit", "ipapwdocredit",
+)
+TICKET_ATTRIBUTES = ("krbmaxticketlife", "krbmaxrenewableage")
+RULE_FIELDS = {
+    "hbacrule": (
+        ("accessruletype", "usercategory", "hostcategory", "servicecategory"),
+        {"memberservice_hbacsvc": "services"},
+    ),
+    "sudorule": (
+        ("usercategory", "hostcategory", "cmdcategory", "sudoorder",
+         "ipasudorunasusercategory", "ipasudorunasgroupcategory"),
+        {
+            "memberuser_group": "groups", "memberhost_host": "hosts",
+            "memberallowcmd_sudocmd": "commands", "ipasudoopt": "options",
+        },
+    ),
+    "caacl": (
+        ("ipacertprofilecategory", "usercategory", "hostcategory", "servicecategory"),
+        {"ipamembercertprofile_certprofile": "profiles"},
+    ),
+}
+CREDENTIAL_TEXT = re.compile(
+    r"-----BEGIN |(?:pass(?:word|wd)?|token|secret|credentials?|api[_-]?key)\s*=|"
+    r"://[^\s/]*@",
+    re.IGNORECASE,
+)
+
+
+def single_value(entry, name):
+    items = values(entry, name)
+    if len(items) != 1:
+        raise PolicyError("IPA record is missing a required single value")
+    return next(iter(items))
+
+
+def attributes(entry, allowed, multivalued=()):
+    result = {}
+    for name in allowed:
+        items = values(entry, name)
+        if items:
+            if name in multivalued:
+                result[name] = sorted(items)
+            else:
+                value = single_value(entry, name)
+                result[name] = int(value) if name in {"uidnumber", "gidnumber", "sudoorder"} else value
+    return result
+
+
+class PolicyExport(Policy):
+    def __init__(self, ipa):
+        super().__init__(ipa, apply=False, allow_id_changes=False)
+
+    def records(self, kind, key, *args, **options):
+        entries = [(single_value(entry, key), entry)
+                   for entry in self.find(kind, *args, **options)]
+        return sorted(entries, key=lambda item: item[0])
+
+    def rules(self, kind):
+        fields, memberships = RULE_FIELDS[kind]
+        result = {}
+        for name, entry in self.records(kind, "cn", no_members=False):
+            if "True" not in values(entry, "ipaenabledflag"):
+                print(f"{kind}: omitted {name!r} (disabled or enable state unavailable)",
+                      file=sys.stderr)
+                continue
+            # Dropping a selector or a deny member can broaden a rule on replay.
+            unsupported = sorted(
+                key for key in entry
+                if key not in memberships and key not in fields and values(entry, key)
+                and key.startswith(("member", "sourcehost", "external", "ipamember",
+                                    "ipasudorunas", "ipasudoopt"))
+                and not key.startswith(("memberof", "memberindirect"))
+            )
+            if unsupported:
+                print(f"{kind}: omitted {name!r} (unsupported selectors: "
+                      f"{', '.join(unsupported)})", file=sys.stderr)
+                continue
+            definition = {"attributes": attributes(entry, fields)}
+            definition.update({target: sorted(values(entry, source))
+                               for source, target in memberships.items()
+                               if values(entry, source)})
+            command_text = definition.get("commands", []) + definition.get("options", [])
+            if any(CREDENTIAL_TEXT.search(item) for item in command_text):
+                print(f"{kind}: omitted {name!r} (possible inline credential)", file=sys.stderr)
+                continue
+            result[name] = definition
+        return result
+
+    def identities(self):
+        groups = {}
+        users = {}
+        for name, entry in self.records("group", "cn", no_members=False):
+            classes = {value.lower() for value in values(entry, "objectclass")}
+            if "mepmanagedentry" in classes:
+                # IPA creates the managed group through the originating user.
+                continue
+            if "ipaexternalgroup" in classes or values(entry, "ipaexternalmember"):
+                print(f"group: omitted {name!r} (external membership)", file=sys.stderr)
+                continue
+            definition = {"attributes": attributes(entry, ("gidnumber",))}
+            if "posixgroup" not in classes and "gidnumber" not in definition["attributes"]:
+                definition["nonposix"] = True
+            for member in ("user", "group"):
+                members = values(entry, f"member_{member}")
+                if members:
+                    definition[member] = sorted(members)
+            if any(values(entry, key) for key in entry
+                   if key.startswith("member_") and key not in {"member_user", "member_group"}):
+                print(f"group: omitted {name!r} (unsupported member type)", file=sys.stderr)
+                continue
+            groups[name] = definition
+
+        for name, entry in self.records("user", "uid"):
+            if "True" in values(entry, "nsaccountlock"):
+                print(f"user: omitted {name!r} (locked)", file=sys.stderr)
+                continue
+            desired = attributes(entry, USER_ATTRIBUTES, multivalued=("ipauserauthtype",))
+            if not {"uidnumber", "gidnumber"} <= desired.keys():
+                raise PolicyError("IPA user is missing numeric identity")
+            users[name] = {"attributes": desired}
+            if not values(entry, "mepmanagedentry"):
+                users[name]["noprivate"] = True
+            if not {"givenname", "sn"} <= desired.keys() or any(
+                values(entry, key) for key in (
+                    "krbprincipalexpiration", "ipatokenradiusconfiglink",
+                    "ipatokenradiususername", "ipacertmapdata", "usercertificate",
+                    "ipaidpconfiglink", "altsecurityidentities", "ipapasskey",
+                    *TICKET_ATTRIBUTES,
+                )
+            ):
+                print(f"user: review {name!r} (creation fields or account policy "
+                      "outside profile coverage)", file=sys.stderr)
+        return users, groups
+
+    def export_automount(self):
+        locations = {}
+        for location, _ in self.records("automountlocation", "cn"):
+            maps = locations[location] = {}
+            for name, _ in self.records("automountmap", "automountmapname", location):
+                keys = maps[name] = {}
+                seen = set()
+                for key, entry in self.records("automountkey", "automountkey", location, name):
+                    info = single_value(entry, "automountinformation")
+                    if key in seen:
+                        keys.pop(key, None)
+                        print(f"automount: omitted a duplicate key in "
+                              f"{location!r}/{name!r}", file=sys.stderr)
+                    elif CREDENTIAL_TEXT.search(info) or CREDENTIAL_TEXT.search(key):
+                        print(f"automount: omitted key in {location!r}/{name!r} "
+                              "(possible inline credential)", file=sys.stderr)
+                    else:
+                        keys[key] = info
+                    seen.add(key)
+        return locations
+
+    def export(self, connection):
+        profile = {key: connection[key] for key in ("server", "realm", "ca_file")}
+        profile["users"], profile["groups"] = self.identities()
+        profile["hbac"] = self.rules("hbacrule")
+        profile["sudo"] = self.rules("sudorule")
+        commands = {command for rule in profile["sudo"].values()
+                    for command in rule.get("commands", [])}
+        if any(name not in commands for name, _ in self.records("sudocmd", "sudocmd")):
+            print("sudo: omitted commands outside exported allow lists", file=sys.stderr)
+        if self.find("sudocmdgroup"):
+            print("sudo: command groups are outside profile coverage", file=sys.stderr)
+
+        profile["authentication"] = {
+            kind: attributes(self.read(f"{kind}_show"), fields)
+            for kind, fields in (("pwpolicy", PASSWORD_ATTRIBUTES),
+                                 ("krbtpolicy", TICKET_ATTRIBUTES))
+        }
+        for name, _ in self.records("pwpolicy", "cn"):
+            if name != "global_policy":
+                print(f"authentication: omitted group password policy {name!r}", file=sys.stderr)
+        profile["automount"] = self.export_automount()
+        certificates = profile["certificates"] = {}
+        certificates["rules"] = self.rules("caacl")
+        certificates["profiles"] = [name for name, _ in self.records("certprofile", "cn")]
+        if certificates["profiles"]:
+            print("certificates: profile names are presence checks only; profile "
+                  "definitions are outside profile coverage", file=sys.stderr)
+        certificates["subordinate_cas"] = {
+            name: single_value(entry, "ipacasubjectdn")
+            for name, entry in self.records("ca", "cn") if name != "ipa"
+        }
+        return profile
+
+
 def connect(ipa, profile):
     server = profile["server"]
     realm = profile["realm"]
@@ -208,31 +429,46 @@ def connect(ipa, profile):
 def main():
     policy = None
     changes = []
+    exported = None
     stage = "Initialize IPA client"
     try:
         import ipalib
 
         profile = json.load(sys.stdin)
-        apply = sys.argv[1] == "apply"
+        mode = sys.argv[1] if len(sys.argv) > 1 else ""
+        if mode not in {"apply", "check", "export"}:
+            raise PolicyError("Expected check, apply, or export")
+        if mode == "export" and len(sys.argv) != 2:
+            raise PolicyError("Export takes only the connection JSON on stdin")
+        apply = mode == "apply"
         allow_id_changes = sys.argv[2:] == ["allow-id-changes"]
         stage = "Connect to IPA"
         connect(ipalib, profile)
         try:
-            with apply_lock(profile["server"]):
-                stage = "Compare IPA policy"
-                policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
-                changes = policy.changes
-                policy.converge(profile)
-                if apply and policy.changes:
-                    stage = "Apply IPA policy"
-                    policy = Policy(ipalib, apply=True, allow_id_changes=allow_id_changes)
+            if mode == "export":
+                stage = "Export IPA policy"
+                policy = PolicyExport(ipalib)
+                exported = policy.export(profile)
+                stage = "Compare exported IPA policy"
+                policy.converge(exported)
+                if policy.changes:
+                    raise PolicyError("Exported policy differs in check mode")
+            else:
+                with apply_lock(profile["server"]):
+                    stage = "Compare IPA policy"
+                    policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
                     changes = policy.changes
                     policy.converge(profile)
-                    stage = "Verify IPA policy"
-                    policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
-                    policy.converge(profile)
-                    if policy.changes:
-                        raise PolicyError("IPA still differs after apply")
+                    if apply and policy.changes:
+                        stage = "Apply IPA policy"
+                        policy = Policy(ipalib, apply=True, allow_id_changes=allow_id_changes)
+                        changes = policy.changes
+                        policy.converge(profile)
+                        stage = "Verify IPA policy"
+                        policy = Policy(ipalib, apply=False, allow_id_changes=allow_id_changes)
+                        policy.converge(profile)
+                        if policy.changes:
+                            raise PolicyError("IPA still differs after apply")
         finally:
             ipalib.api.Backend.rpcclient.disconnect()
     except Exception as error:
@@ -244,12 +480,18 @@ def main():
         else:
             detail = type(error).__name__
         operation = f" ({policy.operation})" if policy else ""
+        if len(sys.argv) > 1 and sys.argv[1] == "export":
+            print(f"{stage}{operation}: {detail}", file=sys.stderr)
+            return 1
         print(json.dumps({"changes": changes,
                           "error": f"{stage}{operation}: {detail}"}))
         return
 
-    print(json.dumps({"changes": changes}))
+    if exported is not None:
+        print(json.dumps({"ipa_policy": exported}, indent=2, sort_keys=True))
+    else:
+        print(json.dumps({"changes": changes}))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

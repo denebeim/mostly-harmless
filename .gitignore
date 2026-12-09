@@ -348,3 +348,6 @@ __marimo__/
 !/tests/test_pbs_service.py
 !/docs/bootstrap-lab/pbs.md
 !/docs/bootstrap-lab/pbs-profile-example.yml
+
+# Read-only IPA export and check-mode regression tests.
+!/tests/test_ipa_policy_export.py

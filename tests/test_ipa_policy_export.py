@@ -1,0 +1,220 @@
+import io
+import json
+import sys
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from types import SimpleNamespace
+from unittest.mock import patch
+
+try:
+    from scripts import ipa_policy
+except ModuleNotFoundError as error:
+    if error.name != "ipapython":
+        raise
+    raise unittest.SkipTest("FreeIPA client Python packages are required") from error
+
+
+CONNECTION = {
+    "server": "ipa.example.test",
+    "realm": "EXAMPLE.TEST",
+    "ca_file": "/etc/ipa/ca.crt",
+}
+
+
+class MissingRecord(Exception):
+    pass
+
+
+class FakeDirectory:
+    def __init__(self):
+        self.entries = {
+            ("user", (), "alice"): {
+                "uid": ["alice"], "uidnumber": ["1001"], "gidnumber": ["1001"],
+                "givenname": ["Alice"], "sn": ["Example"], "nsaccountlock": False,
+                "mepmanagedentry": ["cn=alice"], "userpassword": [b"secret-hash"],
+                "krbprincipalkey": [b"secret-key"],
+            },
+            ("user", (), "locked"): {"uid": ["locked"], "nsaccountlock": True},
+            ("group", (), "staff"): {
+                "cn": ["staff"], "gidnumber": ["1002"], "member_user": ["alice"],
+                "member_group": ["ops"], "objectclass": ["posixgroup"],
+            },
+            ("group", (), "ops"): {"cn": ["ops"], "objectclass": ["groupofnames"]},
+            ("group", (), "alice"): {"cn": ["alice"], "objectclass": ["mepManagedEntry"]},
+            ("sudocmd", (), "/usr/bin/docker"): {"sudocmd": ["/usr/bin/docker"]},
+            ("sudorule", (), "docker"): {
+                "cn": ["docker"], "ipaenabledflag": [True], "sudoorder": ["100"],
+                "memberhost_host": ["worker.example.test"], "memberuser_group": ["staff"],
+                "memberallowcmd_sudocmd": ["/usr/bin/docker"], "ipasudoopt": ["!authenticate"],
+            },
+            ("sudorule", (), "restricted"): {
+                "cn": ["restricted"], "ipaenabledflag": [True],
+                "memberdenycmd_sudocmd": ["/usr/bin/su"],
+            },
+            ("hbacrule", (), "login"): {
+                "cn": ["login"], "ipaenabledflag": [True], "usercategory": ["all"],
+                "hostcategory": ["all"], "memberservice_hbacsvc": ["sshd"],
+            },
+            ("hbacrule", (), "disabled"): {"cn": ["disabled"], "ipaenabledflag": [False]},
+            ("caacl", (), "service"): {
+                "cn": ["service"], "ipaenabledflag": [True],
+                "ipamembercertprofile_certprofile": ["caIPAserviceCert"],
+            },
+            ("certprofile", (), "caIPAserviceCert"): {"cn": ["caIPAserviceCert"]},
+            ("ca", (), "ipa"): {"cn": ["ipa"]},
+            ("ca", (), "services"): {
+                "cn": ["services"], "ipacasubjectdn": ["CN=Services,O=EXAMPLE.TEST"],
+            },
+            ("pwpolicy", (), "global_policy"): {
+                "cn": ["global_policy"], "krbpwdminlength": ["12"],
+            },
+            ("pwpolicy", (), "staff"): {"cn": ["staff"], "krbpwdminlength": ["16"]},
+            ("krbtpolicy", (), "global_policy"): {"krbmaxticketlife": [86400]},
+            ("automountlocation", (), "default"): {"cn": ["default"]},
+            ("automountmap", ("default",), "auto.master"): {"automountmapname": ["auto.master"]},
+            ("automountmap", ("default",), "auto.homes"): {"automountmapname": ["auto.homes"]},
+            ("automountmap", ("default",), "auto.direct"): {"automountmapname": ["auto.direct"]},
+        }
+        self.add_mount("auto.master", "direct", "/-", "auto.direct")
+        self.add_mount("auto.homes", "*", "*", "-fstype=nfs,rw nas.example.test:/homes/&")
+        self.add_mount("auto.homes", "cifs", "cifs", "-fstype=cifs,password=inline-secret //nas/home")
+        self.truncated = None
+        self.calls = []
+
+    def add_mount(self, map_name, identifier, key, info):
+        self.entries["automountkey", ("default", map_name), identifier] = {
+            "automountkey": [key], "automountinformation": [info],
+        }
+
+    def __getitem__(self, command):
+        kind, action = command.rsplit("_", 1)
+        if action not in {"find", "show"}:
+            raise AssertionError(f"Unexpected request for write command {command}")
+        self.calls.append(command)
+
+        def read(*args, **options):
+            self.assert_read_options(options)
+            if action == "find":
+                assert options["sizelimit"] == 0
+                assert options.get("no_members") is False or kind not in {
+                    "group", "hbacrule", "sudorule", "caacl",
+                }
+                return {
+                    "result": [
+                        entry for (entry_kind, parents, _), entry in self.entries.items()
+                        if kind == entry_kind and parents == args
+                        and ("automountkey" not in options
+                             or options["automountkey"] in entry["automountkey"])
+                    ],
+                    "truncated": self.truncated == kind,
+                }
+            if kind == "automountkey":
+                name = options["automountkey"]
+                parents = args
+            elif args:
+                *parents, name = args
+            else:
+                parents, name = (), "global_policy"
+            try:
+                return {"result": self.entries[kind, tuple(parents), name]}
+            except KeyError as error:
+                raise MissingRecord from error
+
+        return read
+
+    @staticmethod
+    def assert_read_options(options):
+        assert options["all"] is True
+
+
+class PolicyExportTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = FakeDirectory()
+        self.client = SimpleNamespace(
+            api=SimpleNamespace(
+                Command=self.directory,
+                Backend=SimpleNamespace(rpcclient=SimpleNamespace(disconnect=lambda: None)),
+            ),
+            errors=SimpleNamespace(NotFound=MissingRecord),
+        )
+
+    def run_cli(self, mode, profile):
+        output = io.StringIO()
+        diagnostics = io.StringIO()
+        with (
+            patch.dict(sys.modules, {"ipalib": self.client}),
+            patch.object(ipa_policy, "connect") as connect,
+            patch.object(sys, "argv", ["ipa_policy.py", mode]),
+            patch.object(sys, "stdin", io.StringIO(json.dumps(profile))),
+            redirect_stdout(output), redirect_stderr(diagnostics),
+        ):
+            status = ipa_policy.main()
+        connect.assert_called_once_with(self.client, profile)
+        return status, output.getvalue(), diagnostics.getvalue()
+
+    def test_export_and_check_round_trip(self):
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertIsNone(status)
+        profile = json.loads(output)["ipa_policy"]
+        self.assertEqual(profile["users"]["alice"]["attributes"]["uidnumber"], 1001)
+        self.assertEqual(profile["users"]["alice"]["attributes"]["gidnumber"], 1001)
+        self.assertNotIn("alice", profile["groups"])
+        self.assertEqual(profile["groups"]["staff"]["group"], ["ops"])
+        self.assertEqual(profile["groups"]["staff"]["user"], ["alice"])
+        self.assertEqual(profile["sudo"]["docker"]["groups"], ["staff"])
+        self.assertEqual(profile["sudo"]["docker"]["options"], ["!authenticate"])
+        self.assertEqual(profile["hbac"]["login"]["services"], ["sshd"])
+        self.assertEqual(profile["authentication"]["pwpolicy"]["krbpwdminlength"], "12")
+        self.assertEqual(profile["certificates"]["subordinate_cas"]["services"],
+                         "CN=Services,O=EXAMPLE.TEST")
+        self.assertEqual(profile["automount"]["default"]["auto.master"], {"/-": "auto.direct"})
+        self.assertEqual(profile["automount"]["default"]["auto.homes"],
+                         {"*": "-fstype=nfs,rw nas.example.test:/homes/&"})
+        self.assertIn("disabled", diagnostics)
+        self.assertIn("unsupported selectors", diagnostics)
+        self.assertIn("group password policy", diagnostics)
+        self.assertIn("locked", diagnostics)
+        self.assertNotIn("secret", output + diagnostics)
+        self.assertEqual(self.run_cli("check", profile), (None, '{"changes": []}\n', ""))
+
+    def test_duplicate_direct_keys_are_omitted(self):
+        self.directory.add_mount("auto.master", "second-direct", "/-", "auto.other-direct")
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertIsNone(status)
+        profile = json.loads(output)["ipa_policy"]
+        self.assertEqual(profile["automount"]["default"]["auto.master"], {})
+        self.assertIn("duplicate key", diagnostics)
+
+    def test_truncated_search_emits_no_profile(self):
+        self.directory.truncated = "group"
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertEqual(status, 1)
+        self.assertEqual(output, "")
+        self.assertIn("group_find", diagnostics)
+
+    def test_changed_policy_emits_no_profile(self):
+        class ChangedDirectory(FakeDirectory):
+            def __getitem__(self, command):
+                if command == "sudorule_add_host":
+                    # Check mode validates the command shape without calling it.
+                    return SimpleNamespace(
+                        ensure_finalized=lambda: None,
+                        args_options_2_params=lambda *args, **options: {},
+                    )
+                read = super().__getitem__(command)
+
+                def changed(*args, **options):
+                    result = read(*args, **options)
+                    if command == "sudorule_show" and args == ("docker",):
+                        result["result"] = result["result"] | {
+                            "memberhost_host": ["new.example.test"],
+                        }
+                    return result
+
+                return changed
+
+        self.client.api.Command = ChangedDirectory()
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertEqual(status, 1)
+        self.assertFalse(output)
+        self.assertIn("differs in check mode", diagnostics)

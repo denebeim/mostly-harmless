@@ -103,3 +103,70 @@ before applying, including any stronger settings already in place.
 Verify package currency, UID/GID and memberships, effective login and
 sudo rights, automount, certificate issuance, and a second no-change
 policy run. Keep additional approved legacy records and memberships.
+
+## Capture existing policy and check for drift
+
+Run these commands from the reviewed exporter checkout on an IPA client with
+`python3-ipalib`, `jq`, and Ansible. The example targets production
+`LOCAL.DEEPTHOT.ORG`. Confirm the hostname and CA path for your controller
+before running it. Use a Kerberos principal with permission to read the
+policy across the realm. IPA may silently hide records or attributes from
+a principal with limited visibility.
+
+```bash
+(
+  set -eu
+  umask 077
+  capture_dir=$(mktemp -d "$HOME/ipa-policy.XXXXXXXX")
+  export KRB5CCNAME="FILE:$capture_dir/krb5cc"
+  trap 'kdestroy 2>/dev/null || true' EXIT
+
+  server=ipa.local.deepthot.org
+  realm=LOCAL.DEEPTHOT.ORG
+  ca_file=/etc/ipa/ca.crt
+  test -r "$ca_file"
+  kinit "admin@$realm"
+
+  jq -n --arg server "$server" --arg realm "$realm" --arg ca_file "$ca_file" \
+    '{server: $server, realm: $realm, ca_file: $ca_file}' >"$capture_dir/connection.json"
+  if ! /usr/bin/python3 scripts/ipa_policy.py export \
+      <"$capture_dir/connection.json" \
+      >"$capture_dir/policy.json" 2>"$capture_dir/export-review.txt"; then
+    cat "$capture_dir/export-review.txt" >&2
+    exit 1
+  fi
+
+  cat "$capture_dir/export-review.txt" >&2
+  ansible-playbook -i localhost, ipa_policy.yaml --check \
+    -e @"$capture_dir/policy.json"
+  printf 'Private capture directory: %s\n' "$capture_dir"
+)
+```
+
+The helper runs a read-only comparison before emitting the Ansible extra-vars
+JSON. A failed or truncated search, incomplete numeric identity, or detected
+drift exits nonzero before emitting the profile. The separate playbook check
+should say `0 IPA changes` with numeric ID changes disabled. If the realm
+changes during capture, rerun after the changes settle.
+
+The export includes the schema's user identity fields and UID/GID, POSIX and
+non-POSIX groups and direct memberships, representable enabled rules, global
+password and Kerberos ticket settings, automount locations, maps and unique
+keys, certificate profile references, and subordinate CA names and subjects.
+IPA-managed private groups are derived from users. Review stderr for skipped
+locked users, disabled rules, unsupported selectors, group password policies,
+and duplicate keys such as multiple `/-` entries in one map.
+
+Coverage excludes account credentials, SSH keys, OTP and passkey enrollment,
+stage and preserved users, IPA roles and permissions, hosts and services as
+objects, HBAC service definitions, and certificate profile contents, issued
+certificates and CA keys. Commands, sudo options and mount text are policy
+data and can contain arbitrary strings. The exporter omits values that look
+like inline credentials. Review the file privately for sensitive data before
+storing it with Ansible Vault. Keep the private capture out of Git and do not
+pass its stdout through the session logger.
+
+This check establishes a baseline for represented fields on this server.
+Review omissions before adopting the profile. Use the realm's native backup
+procedure for recovery evidence and follow the existing production rollout
+approval and snapshot requirements before any changes.
