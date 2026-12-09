@@ -1,8 +1,10 @@
 import io
 import json
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -78,6 +80,7 @@ class FakeDirectory:
         self.add_mount("auto.master", "direct", "/-", "auto.direct")
         self.add_mount("auto.homes", "*", "*", "-fstype=nfs,rw nas.example.test:/homes/&")
         self.add_mount("auto.homes", "cifs", "cifs", "-fstype=cifs,password=inline-secret //nas/home")
+        self.actor = "admin"
         self.truncated = None
         self.calls = []
 
@@ -97,6 +100,8 @@ class FakeDirectory:
             if action == "find":
                 assert options["sizelimit"] == 0
                 assert "no_members" not in options
+                if options.get("whoami"):
+                    return {"result": [{"uid": [self.actor]}], "truncated": False}
                 return {
                     "result": [
                         {"cn": entry["cn"]} if options.get("pkey_only") else entry
@@ -141,13 +146,20 @@ class PolicyExportTests(unittest.TestCase):
         output = io.StringIO()
         diagnostics = io.StringIO()
         with (
+            tempfile.TemporaryDirectory() as directory,
             patch.dict(sys.modules, {"ipalib": self.client}),
             patch.object(ipa_policy, "connect") as connect,
-            patch.object(sys, "argv", ["ipa_policy.py", mode]),
             patch.object(sys, "stdin", io.StringIO(json.dumps(profile))),
             redirect_stdout(output), redirect_stderr(diagnostics),
         ):
-            status = ipa_policy.main()
+            path = Path(directory) / "policy.json"
+            args = ["ipa_policy.py", mode, str(path)] if mode == "export" else ["ipa_policy.py", mode]
+            with patch.object(sys, "argv", args):
+                status = ipa_policy.main()
+            if path.exists():
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(output.getvalue(), "")
+                output.write(path.read_text())
         connect.assert_called_once_with(self.client, profile)
         return status, output.getvalue(), diagnostics.getvalue()
 
@@ -171,6 +183,8 @@ class PolicyExportTests(unittest.TestCase):
                          {"*": "-fstype=nfs,rw nas.example.test:/homes/&"})
         self.assertIn("disabled", diagnostics)
         self.assertIn("unsupported selectors", diagnostics)
+        self.assertNotIn("restricted", profile["sudo"])
+        self.assertNotIn("disabled", profile["hbac"])
         self.assertIn("group password policy", diagnostics)
         self.assertIn("locked", diagnostics)
         self.assertNotIn("secret", output + diagnostics)
@@ -217,3 +231,58 @@ class PolicyExportTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertFalse(output)
         self.assertIn("differs in check mode", diagnostics)
+
+    def test_non_admin_cannot_capture(self):
+        self.directory.actor = "reader"
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertEqual((status, output), (1, ""))
+        self.assertIn("built-in IPA administrator", diagnostics)
+
+    def test_posix_group_without_gid_cannot_be_exported(self):
+        del self.directory.entries["group", (), "staff"]["gidnumber"]
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertEqual((status, output), (1, ""))
+        self.assertIn("missing its numeric ID", diagnostics)
+
+    def test_template_syntax_prevents_output(self):
+        self.directory.add_mount("auto.homes", "unexpected", "unexpected", "{{ untrusted }}")
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertEqual((status, output), (1, ""))
+        self.assertIn("contains template syntax", diagnostics)
+
+    def test_credential_like_text_and_references_to_omitted_identities(self):
+        self.directory.entries["user", (), "alice"]["homedirectory"] = "https://alice:fixture@nas.test"
+        self.directory.entries["sudorule", (), "docker"]["ipasudoopt"] = ["Authorization: Bearer fixture"]
+        self.directory.add_mount("auto.homes", "other", "other", "helper --password fixture")
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertIsNone(status)
+        profile = json.loads(output)["ipa_policy"]
+        self.assertNotIn("alice", profile["users"])
+        self.assertEqual(profile["groups"]["staff"]["user"], [])
+        self.assertNotIn("docker", profile["sudo"])
+        self.assertNotIn("other", profile["automount"]["default"]["auto.homes"])
+        self.assertNotIn("fixture", output + diagnostics)
+
+    def test_added_membership_prevents_output(self):
+        class AddedMemberDirectory(FakeDirectory):
+            reads = 0
+
+            def __getitem__(self, command):
+                read = super().__getitem__(command)
+
+                def changed(*args, **options):
+                    result = read(*args, **options)
+                    if command == "sudorule_show" and args == ("docker",):
+                        self.reads += 1
+                        if self.reads >= 2:
+                            result["result"] = result["result"] | {
+                                "memberhost_host": ["worker.example.test", "another.example.test"],
+                            }
+                    return result
+
+                return changed
+
+        self.client.api.Command = AddedMemberDirectory()
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertEqual((status, output), (1, ""))
+        self.assertIn("changed during export", diagnostics)

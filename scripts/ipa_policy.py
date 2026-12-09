@@ -1,6 +1,7 @@
 """Export or converge selected IPA records using the controller's Kerberos ticket."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stderr
+from io import StringIO
 import fcntl
 import http.client
 import json
@@ -44,7 +45,7 @@ def apply_lock(server):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
-            raise PolicyError("An IPA policy apply is already running on this controller") from error
+            raise PolicyError("An IPA policy operation is already running on this controller") from error
         yield
 
 
@@ -240,11 +241,12 @@ RULE_FIELDS = {
     ),
 }
 CREDENTIAL_TEXT = re.compile(
-    r"-----BEGIN |(?:pass(?:word|wd)?|token|secret|credentials?|api[_-]?key)\s*=|"
-    r"://[^\s/]*@",
+    r"-----BEGIN |://[^\s/]*@|\bauthorization\s*:\s*(?:basic|bearer)\s+"
+    r"|\b(?:pass(?:word|wd)?|token|secret|credentials?|api[_-]?key)\s*="
+    r"|(?:^|\s)--?(?:pass(?:word|wd)?|token|secret|credentials?|api[_-]?key)\s+",
     re.IGNORECASE,
 )
-
+TEMPLATE_MARKERS = ("{{", "{%", "{#")
 
 def single_value(entry, name):
     items = values(entry, name)
@@ -270,8 +272,9 @@ class PolicyExport(Policy):
     def __init__(self, ipa):
         super().__init__(ipa, apply=False, allow_id_changes=False)
 
-    def records(self, kind, key, *args, show_members=False):
-        options = {"pkey_only": True} if show_members else {}
+    def records(self, kind, key, *args, show_members=False, **options):
+        if show_members:
+            options["pkey_only"] = True
         entries = [(single_value(entry, key), entry)
                    for entry in self.find(kind, *args, **options)]
         for name, entry in sorted(entries, key=lambda item: item[0]):
@@ -282,7 +285,12 @@ class PolicyExport(Policy):
                     raise PolicyError("IPA record disappeared during export")
             yield name, entry
 
-    def rules(self, kind):
+    def require_admin(self):
+        actor = list(self.records("user", "uid", whoami=True, pkey_only=True))
+        if [name for name, _ in actor] != ["admin"]:
+            raise PolicyError("Export requires the realm's built-in IPA administrator")
+
+    def rules(self, kind, available_groups=frozenset()):
         fields, memberships = RULE_FIELDS[kind]
         result = {}
         for name, entry in self.records(kind, "cn", show_members=True):
@@ -306,6 +314,10 @@ class PolicyExport(Policy):
             definition.update({target: sorted(values(entry, source))
                                for source, target in memberships.items()
                                if values(entry, source)})
+            if set(definition.get("groups", [])) - available_groups:
+                print(f"{kind}: omitted {name!r} (group outside exported identities)",
+                      file=sys.stderr)
+                continue
             command_text = definition.get("commands", []) + definition.get("options", [])
             if any(CREDENTIAL_TEXT.search(item) for item in command_text):
                 print(f"{kind}: omitted {name!r} (possible inline credential)", file=sys.stderr)
@@ -316,16 +328,21 @@ class PolicyExport(Policy):
     def identities(self):
         groups = {}
         users = {}
+        private_groups = set()
         for name, entry in self.records("group", "cn", show_members=True):
             classes = {value.lower() for value in values(entry, "objectclass")}
             if "mepmanagedentry" in classes:
                 # IPA creates the managed group through the originating user.
+                private_groups.add(name)
                 continue
             if "ipaexternalgroup" in classes or values(entry, "ipaexternalmember"):
                 print(f"group: omitted {name!r} (external membership)", file=sys.stderr)
                 continue
             definition = {"attributes": attributes(entry, ("gidnumber",))}
-            if "posixgroup" not in classes and "gidnumber" not in definition["attributes"]:
+            if "posixgroup" in classes:
+                if "gidnumber" not in definition["attributes"]:
+                    raise PolicyError("IPA POSIX group is missing its numeric ID")
+            elif "gidnumber" not in definition["attributes"]:
                 definition["nonposix"] = True
             for member in ("user", "group"):
                 members = values(entry, f"member_{member}")
@@ -344,6 +361,9 @@ class PolicyExport(Policy):
             desired = attributes(entry, USER_ATTRIBUTES, multivalued=("ipauserauthtype",))
             if not {"uidnumber", "gidnumber"} <= desired.keys():
                 raise PolicyError("IPA user is missing numeric identity")
+            if any(CREDENTIAL_TEXT.search(value) for field in desired for value in values(entry, field)):
+                print(f"user: omitted {name!r} (possible inline credential)", file=sys.stderr)
+                continue
             users[name] = {"attributes": desired}
             if not values(entry, "mepmanagedentry"):
                 users[name]["noprivate"] = True
@@ -357,7 +377,17 @@ class PolicyExport(Policy):
             ):
                 print(f"user: review {name!r} (creation fields or account policy "
                       "outside profile coverage)", file=sys.stderr)
-        return users, groups
+        available_groups = set(groups) | {
+            name for name in private_groups & users.keys() if not users[name].get("noprivate")
+        }
+        for name, definition in groups.items():
+            for kind, available in (("user", users.keys()), ("group", available_groups)):
+                members = set(definition.get(kind, []))
+                if members - available:
+                    print(f"group: omitted {kind} memberships in {name!r} "
+                          "(identity outside exported profile)", file=sys.stderr)
+                    definition[kind] = sorted(members & available)
+        return users, groups, available_groups
 
     def export_automount(self):
         locations = {}
@@ -382,9 +412,9 @@ class PolicyExport(Policy):
 
     def export(self, connection):
         profile = {key: connection[key] for key in ("server", "realm", "ca_file")}
-        profile["users"], profile["groups"] = self.identities()
+        profile["users"], profile["groups"], available_groups = self.identities()
         profile["hbac"] = self.rules("hbacrule")
-        profile["sudo"] = self.rules("sudorule")
+        profile["sudo"] = self.rules("sudorule", available_groups)
         commands = {command for rule in profile["sudo"].values()
                     for command in rule.get("commands", [])}
         if any(name not in commands for name, _ in self.records("sudocmd", "sudocmd")):
@@ -414,6 +444,33 @@ class PolicyExport(Policy):
         return profile
 
 
+def capture_policy(policy, connection):
+    policy.require_admin()
+    with redirect_stderr(StringIO()) as notes:
+        exported = policy.export(connection)
+    print(notes.getvalue(), end="", file=sys.stderr)
+    policy.converge(exported)
+    if policy.changes:
+        raise PolicyError("Exported policy differs in check mode")
+    # Convergence does not detect additions to the desired membership sets.
+    with redirect_stderr(StringIO()) as current_notes:
+        current = policy.export(connection)
+    if current != exported or current_notes.getvalue() != notes.getvalue():
+        raise PolicyError("IPA policy changed during export")
+
+    serialized = json.dumps({"ipa_policy": exported}, indent=2, sort_keys=True)
+    if any(marker in serialized for marker in TEMPLATE_MARKERS):
+        raise PolicyError("IPA policy contains template syntax")
+    return serialized
+
+
+def write_export(path, serialized):
+    # Exclusive creation prevents following a symlink or replacing an existing profile.
+    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        print(serialized, file=output)
+
+
 def connect(ipa, profile):
     server = profile["server"]
     realm = profile["realm"]
@@ -436,7 +493,6 @@ def connect(ipa, profile):
 def main():
     policy = None
     changes = []
-    exported = None
     stage = "Initialize IPA client"
     try:
         import ipalib
@@ -445,8 +501,8 @@ def main():
         mode = sys.argv[1] if len(sys.argv) > 1 else ""
         if mode not in {"apply", "check", "export"}:
             raise PolicyError("Expected check, apply, or export")
-        if mode == "export" and len(sys.argv) != 2:
-            raise PolicyError("Export takes only the connection JSON on stdin")
+        if mode == "export" and len(sys.argv) != 3:
+            raise PolicyError("Export requires a new private output file path")
         apply = mode == "apply"
         allow_id_changes = sys.argv[2:] == ["allow-id-changes"]
         stage = "Connect to IPA"
@@ -454,12 +510,11 @@ def main():
         try:
             if mode == "export":
                 stage = "Export IPA policy"
-                policy = PolicyExport(ipalib)
-                exported = policy.export(profile)
-                stage = "Compare exported IPA policy"
-                policy.converge(exported)
-                if policy.changes:
-                    raise PolicyError("Exported policy differs in check mode")
+                with apply_lock(profile["server"]):
+                    policy = PolicyExport(ipalib)
+                    serialized = capture_policy(policy, profile)
+                stage = "Save private IPA policy"
+                write_export(sys.argv[2], serialized)
             else:
                 with apply_lock(profile["server"]):
                     stage = "Compare IPA policy"
@@ -494,9 +549,7 @@ def main():
                           "error": f"{stage}{operation}: {detail}"}))
         return
 
-    if exported is not None:
-        print(json.dumps({"ipa_policy": exported}, indent=2, sort_keys=True))
-    else:
+    if mode != "export":
         print(json.dumps({"changes": changes}))
 
 

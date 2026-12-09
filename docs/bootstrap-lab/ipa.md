@@ -107,11 +107,11 @@ policy run. Keep additional approved legacy records and memberships.
 ## Capture existing policy and check for drift
 
 Run these commands from the reviewed exporter checkout on an IPA client with
-`python3-ipalib`, `jq`, and Ansible. The example targets production
-`LOCAL.DEEPTHOT.ORG`. Confirm the hostname and CA path for your controller
-before running it. Use a Kerberos principal with permission to read the
-policy across the realm. IPA may silently hide records or attributes from
-a principal with limited visibility.
+`python3-ipalib`, `jq`, and Ansible. Supply the server and realm from your
+controller configuration. The exporter requires the realm's built-in IPA
+administrator and checks the caller through IPA. A realm with customized
+directory access controls may still hide policy from that account.
+[Track acceptance in issue #87](https://github.com/denebeim/mostly-harmless/issues/87).
 
 ```bash
 (
@@ -121,17 +121,16 @@ a principal with limited visibility.
   export KRB5CCNAME="FILE:$capture_dir/krb5cc"
   trap 'kdestroy 2>/dev/null || true' EXIT
 
-  server=ipa.local.deepthot.org
-  realm=LOCAL.DEEPTHOT.ORG
+  read -r -p 'IPA server FQDN: ' server
+  read -r -p 'Kerberos realm: ' realm
   ca_file=/etc/ipa/ca.crt
   test -r "$ca_file"
   kinit "admin@$realm"
 
   jq -n --arg server "$server" --arg realm "$realm" --arg ca_file "$ca_file" \
     '{server: $server, realm: $realm, ca_file: $ca_file}' >"$capture_dir/connection.json"
-  if ! /usr/bin/python3 scripts/ipa_policy.py export \
-      <"$capture_dir/connection.json" \
-      >"$capture_dir/policy.json" 2>"$capture_dir/export-review.txt"; then
+  if ! /usr/bin/python3 scripts/ipa_policy.py export "$capture_dir/policy.json" \
+      <"$capture_dir/connection.json" 2>"$capture_dir/export-review.txt"; then
     cat "$capture_dir/export-review.txt" >&2
     exit 1
   fi
@@ -143,28 +142,31 @@ a principal with limited visibility.
 )
 ```
 
-The helper runs a read-only comparison before emitting the Ansible extra-vars
-JSON. A failed or truncated search, incomplete numeric identity, or detected
-drift exits nonzero before emitting the profile. The separate playbook check
-should say `0 IPA changes` with numeric ID changes disabled. If the realm
-changes during capture, rerun after the changes settle.
+The helper compares the policy, enumerates it again to catch additions, and
+writes the Ansible extra-vars JSON to a new owner-only file. A failed search,
+missing numeric ID, template delimiter, or observed change aborts the capture.
+The controller lock serializes its own export and apply operations. External
+IPA writers can still change data between reads, so capture during a quiet
+period. The separate playbook check should say `0 IPA changes` with numeric
+ID changes disabled.
 
 The export includes the schema's user identity fields and UID/GID, POSIX and
 non-POSIX groups and direct memberships, representable enabled rules, global
 password and Kerberos ticket settings, automount locations, maps and unique
 keys, certificate profile references, and subordinate CA names and subjects.
 IPA-managed private groups are derived from users. Review stderr for skipped
-locked users, disabled rules, unsupported selectors, group password policies,
-and duplicate keys such as multiple `/-` entries in one map.
+locked users, memberships pointing to omitted identities, disabled rules,
+unsupported selectors, group password policies, and duplicate keys such as
+multiple `/-` entries in one map.
 
 Coverage excludes account credentials, SSH keys, OTP and passkey enrollment,
 stage and preserved users, IPA roles and permissions, hosts and services as
 objects, HBAC service definitions, and certificate profile contents, issued
 certificates and CA keys. Commands, sudo options and mount text are policy
-data and can contain arbitrary strings. The exporter omits values that look
-like inline credentials. Review the file privately for sensitive data before
-storing it with Ansible Vault. Keep the private capture out of Git and do not
-pass its stdout through the session logger.
+data and can contain arbitrary strings. The exporter screens recognizable inline credentials before writing a private
+file. Review commands, options, mount text, and identity fields for sensitive
+data before storing the profile with Ansible Vault. Keep the private capture
+and its diagnostics out of Git.
 
 This check establishes a baseline for represented fields on this server.
 Review omissions before adopting the profile. Use the realm's native backup
