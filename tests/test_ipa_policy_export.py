@@ -96,12 +96,11 @@ class FakeDirectory:
             self.assert_read_options(options)
             if action == "find":
                 assert options["sizelimit"] == 0
-                assert options.get("no_members") is False or kind not in {
-                    "group", "hbacrule", "sudorule", "caacl",
-                }
+                assert "no_members" not in options
                 return {
                     "result": [
-                        entry for (entry_kind, parents, _), entry in self.entries.items()
+                        {"cn": entry["cn"]} if options.get("pkey_only") else entry
+                        for (entry_kind, parents, _), entry in self.entries.items()
                         if kind == entry_kind and parents == args
                         and ("automountkey" not in options
                              or options["automountkey"] in entry["automountkey"])
@@ -205,7 +204,7 @@ class PolicyExportTests(unittest.TestCase):
 
                 def changed(*args, **options):
                     result = read(*args, **options)
-                    if command == "sudorule_show" and args == ("docker",):
+                    if command == "sudorule_show" and args == ("docker",) and "no_members" not in options:
                         result["result"] = result["result"] | {
                             "memberhost_host": ["new.example.test"],
                         }

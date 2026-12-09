@@ -270,15 +270,22 @@ class PolicyExport(Policy):
     def __init__(self, ipa):
         super().__init__(ipa, apply=False, allow_id_changes=False)
 
-    def records(self, kind, key, *args, **options):
+    def records(self, kind, key, *args, show_members=False):
+        options = {"pkey_only": True} if show_members else {}
         entries = [(single_value(entry, key), entry)
                    for entry in self.find(kind, *args, **options)]
-        return sorted(entries, key=lambda item: item[0])
+        for name, entry in sorted(entries, key=lambda item: item[0]):
+            if show_members:
+                # Some IPA API versions hide the find membership option.
+                entry = self.read(f"{kind}_show", name, no_members=False)
+                if entry is None:
+                    raise PolicyError("IPA record disappeared during export")
+            yield name, entry
 
     def rules(self, kind):
         fields, memberships = RULE_FIELDS[kind]
         result = {}
-        for name, entry in self.records(kind, "cn", no_members=False):
+        for name, entry in self.records(kind, "cn", show_members=True):
             if "True" not in values(entry, "ipaenabledflag"):
                 print(f"{kind}: omitted {name!r} (disabled or enable state unavailable)",
                       file=sys.stderr)
@@ -309,7 +316,7 @@ class PolicyExport(Policy):
     def identities(self):
         groups = {}
         users = {}
-        for name, entry in self.records("group", "cn", no_members=False):
+        for name, entry in self.records("group", "cn", show_members=True):
             classes = {value.lower() for value in values(entry, "objectclass")}
             if "mepmanagedentry" in classes:
                 # IPA creates the managed group through the originating user.
