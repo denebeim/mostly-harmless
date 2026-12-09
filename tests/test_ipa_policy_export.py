@@ -326,3 +326,12 @@ class PolicyExportTests(unittest.TestCase):
         del self.directory.entries["user", (), "alice"]
         _, result, _ = self.run_cli("check", profile)
         self.assertIn("Supply its required names", json.loads(result)["error"])
+
+
+    def test_credential_like_identifier_fails_without_disclosing_it(self):
+        location = "secret="
+        self.directory.entries["automountlocation", (), location] = {"cn": [location]}
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertEqual((status, output), (1, ""))
+        self.assertIn("record identifier", diagnostics)
+        self.assertNotIn(location, diagnostics)
