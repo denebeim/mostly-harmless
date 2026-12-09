@@ -1,15 +1,15 @@
 """Export or converge selected IPA records using the controller's Kerberos ticket."""
 
-from contextlib import contextmanager, redirect_stderr
-from io import StringIO
 import fcntl
 import http.client
 import json
 import os
-from pathlib import Path
 import re
 import sys
 import tempfile
+from contextlib import contextmanager, redirect_stderr
+from io import StringIO
+from pathlib import Path
 
 from ipapython.dn import DN
 

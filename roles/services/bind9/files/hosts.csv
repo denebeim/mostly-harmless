@@ -14,3 +14,4 @@ giles,192.168.42.98,9c:6b:00:3a:3d:dc,false,user
 willow,192.168.42.99,d8:43:ae:c3:14:28,false,user
 freenas,192.168.42.115,bc:24:11:87:3f:b5,true,infra
 eddie,192.168.42.132,bc:24:11:47:69:b9,false,app
+pbs,192.168.42.17,BC:24:11:4E:FA:BB,false,infra
