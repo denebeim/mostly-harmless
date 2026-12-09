@@ -2276,3 +2276,11 @@ two sudo rules and one automount location. The separate production Ansible
 check reported zero IPA changes with no failed or unreachable tasks. The
 profile and two review notes were saved privately for owner review. Production
 adoption and merge remain owner decisions.
+
+The Sourcery follow-up is at `7ae78f52cb019797ca98cb2a68d6579d7d647696` in
+draft #88. Export now checks the built-in administrator, uses the controller
+lock and a second enumeration, rejects template delimiters, validates POSIX
+group IDs, handles omitted identity references, and writes a new private
+file. Nine focused tests passed, along with controller and playbook syntax
+checks. The repeat live capture matched the earlier baseline byte for byte.
+The separate production check again reported zero IPA changes.
