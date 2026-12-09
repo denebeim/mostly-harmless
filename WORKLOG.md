@@ -2308,3 +2308,10 @@ authorization, the Main Enforcer required approving review count changed from
 one to zero. An exact ruleset comparison verified every other setting. PR #89
 then merged through GitHub's normal PR workflow at
 `6b985ba92e2884a22d5a4acf1b8dcea877d777cb` and closed #87.
+
+The final late-review finding was addressed in #91 and promoted in #92.
+The exporter rejects credential-like record identifiers before displaying
+diagnostics and screens the complete serialized profile. All 13 focused
+tests passed, and the live read-only verification still matched production.
+GitGuardian passed on both PRs. Main contains the exact tested tree at
+`e23c122f070bc94d632992c294ed3f27e33f873c`. Issue #87 closed on merge.
