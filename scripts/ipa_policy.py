@@ -91,6 +91,8 @@ class Policy:
         desired = desired or {}
         entry = self.read(f"{kind}_show", *args)
         if entry is None:
+            if kind == "user" and not {"givenname", "sn"} <= desired.keys():
+                raise PolicyError("An existing-only user is missing. Supply its required names before creating it.")
             self.write(f"{kind}_add", *args, **(desired | (create or {})))
             return self.read(f"{kind}_show", *args) if self.apply else {}
         drift = {
@@ -367,7 +369,15 @@ class PolicyExport(Policy):
             users[name] = {"attributes": desired}
             if not values(entry, "mepmanagedentry"):
                 users[name]["noprivate"] = True
-            if not {"givenname", "sn"} <= desired.keys() or any(
+            if not {"givenname", "sn"} <= desired.keys():
+                print(f"user: {name!r} is existing-only (required creation names are missing)",
+                      file=sys.stderr)
+            auth_types = set(desired.get("ipauserauthtype", []))
+            if auth_types - {"password"}:
+                print(f"user: review authentication for {name!r} "
+                      "(factor enrollment or external authentication is outside profile coverage)",
+                      file=sys.stderr)
+            if any(
                 values(entry, key) for key in (
                     "krbprincipalexpiration", "ipatokenradiusconfiglink",
                     "ipatokenradiususername", "ipacertmapdata", "usercertificate",
@@ -375,8 +385,8 @@ class PolicyExport(Policy):
                     *TICKET_ATTRIBUTES,
                 )
             ):
-                print(f"user: review {name!r} (creation fields or account policy "
-                      "outside profile coverage)", file=sys.stderr)
+                print(f"user: review {name!r} (account policy outside profile coverage)",
+                      file=sys.stderr)
         available_groups = set(groups) | {
             name for name in private_groups & users.keys() if not users[name].get("noprivate")
         }
@@ -465,10 +475,18 @@ def capture_policy(policy, connection):
 
 
 def write_export(path, serialized):
-    # Exclusive creation prevents following a symlink or replacing an existing profile.
-    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
-        print(serialized, file=output)
+    destination = Path(path)
+    output = tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=destination.parent, delete=False,
+    )
+    temporary = Path(output.name)
+    try:
+        with output:
+            print(serialized, file=output)
+        # Publish only a complete file. An existing path is never replaced.
+        os.link(temporary, destination)
+    finally:
+        temporary.unlink()
 
 
 def connect(ipa, profile):
@@ -499,8 +517,10 @@ def main():
 
         profile = json.load(sys.stdin)
         mode = sys.argv[1] if len(sys.argv) > 1 else ""
-        if mode not in {"apply", "check", "export"}:
-            raise PolicyError("Expected check, apply, or export")
+        if mode not in {"apply", "check", "export", "verify-export"}:
+            raise PolicyError("Expected check, apply, export, or verify-export")
+        if mode == "verify-export":
+            profile = profile["ipa_policy"]
         if mode == "export" and len(sys.argv) != 3:
             raise PolicyError("Export requires a new private output file path")
         apply = mode == "apply"
@@ -508,13 +528,18 @@ def main():
         stage = "Connect to IPA"
         connect(ipalib, profile)
         try:
-            if mode == "export":
-                stage = "Export IPA policy"
+            if mode in {"export", "verify-export"}:
+                stage = "Capture IPA policy"
                 with apply_lock(profile["server"]):
                     policy = PolicyExport(ipalib)
                     serialized = capture_policy(policy, profile)
-                stage = "Save private IPA policy"
-                write_export(sys.argv[2], serialized)
+                if mode == "export":
+                    stage = "Save private IPA policy"
+                    write_export(sys.argv[2], serialized)
+                else:
+                    stage = "Verify exported IPA baseline"
+                    if json.loads(serialized)["ipa_policy"] != profile:
+                        raise PolicyError("Represented IPA policy differs from the baseline")
             else:
                 with apply_lock(profile["server"]):
                     stage = "Compare IPA policy"
@@ -542,14 +567,16 @@ def main():
         else:
             detail = type(error).__name__
         operation = f" ({policy.operation})" if policy else ""
-        if len(sys.argv) > 1 and sys.argv[1] == "export":
+        if len(sys.argv) > 1 and sys.argv[1] in {"export", "verify-export"}:
             print(f"{stage}{operation}: {detail}", file=sys.stderr)
             return 1
         print(json.dumps({"changes": changes,
                           "error": f"{stage}{operation}: {detail}"}))
         return
 
-    if mode != "export":
+    if mode == "verify-export":
+        print("Represented IPA policy matches the baseline")
+    elif mode != "export":
         print(json.dumps({"changes": changes}))
 
 

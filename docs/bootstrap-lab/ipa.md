@@ -142,13 +142,21 @@ directory access controls may still hide policy from that account.
 )
 ```
 
-The helper compares the policy, enumerates it again to catch additions, and
-writes the Ansible extra-vars JSON to a new owner-only file. A failed search,
-missing numeric ID, template delimiter, or observed change aborts the capture.
+The helper compares the represented fields and omission notes across two
+enumerations, then publishes the Ansible extra-vars JSON as a new owner-only
+file. Changes to values outside the represented fields may be invisible.
+A failed search, missing numeric ID, template delimiter, or observed change
+aborts the capture.
 The controller lock serializes its own export and apply operations. External
 IPA writers can still change data between reads, so capture during a quiet
 period. The separate playbook check should say `0 IPA changes` with numeric
-ID changes disabled.
+ID changes disabled. The Ansible check is additive. To detect later additions
+to represented memberships and records, use the built-in administrator
+ticket to compare a fresh enumeration with the saved baseline.
+
+```bash
+/usr/bin/python3 scripts/ipa_policy.py verify-export < /path/to/policy.json
+```
 
 The export includes the schema's user identity fields and UID/GID, POSIX and
 non-POSIX groups and direct memberships, representable enabled rules, global
@@ -157,7 +165,9 @@ keys, certificate profile references, and subordinate CA names and subjects.
 IPA-managed private groups are derived from users. Review stderr for skipped
 locked users, memberships pointing to omitted identities, disabled rules,
 unsupported selectors, group password policies, and duplicate keys such as
-multiple `/-` entries in one map.
+multiple `/-` entries in one map. The export marks users without required
+creation names as existing-only. Review authentication warnings and arrange
+factor enrollment separately before using the profile to rebuild access.
 
 Coverage excludes account credentials, SSH keys, OTP and passkey enrollment,
 stage and preserved users, IPA roles and permissions, hosts and services as
