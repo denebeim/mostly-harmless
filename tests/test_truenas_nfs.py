@@ -1,7 +1,11 @@
+import io
+import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import truenas_nfs
@@ -64,3 +68,69 @@ class NFSPlanTests(TestCase):
         self.policy["allow_explicit_id_mappings"] = True
         self.assertEqual(truenas_nfs.plan(self.appliance, self.policy),
                          [("sharing.nfs.create", [self.share])])
+
+    def test_check_normalizes_order_and_allows_existing_legacy_rules(self):
+        existing = dict(self.share, hosts=[], maproot_user="root",
+                        security=["SYS", "KRB5"], comment="{{ literal data }}")
+        other = dict(existing, path="/mnt/tank/other")
+        expected = dict(self.policy, version="SCALE-fixture", shares=[other, existing])
+        live = dict(expected, shares=[dict(existing, security=["KRB5", "SYS"]), other])
+        report = self.check_policy(expected, live)
+        self.assertEqual(report["drift_count"], 0)
+
+    def test_check_reports_drift_without_identifiers_or_values(self):
+        baseline = dict(self.policy, version="SCALE-fixture", shares=[
+            self.share, dict(self.share, path="/mnt/tank/missing"),
+        ])
+        live = dict(baseline, running=False, nfs=dict(self.nfs, servers=5), shares=[
+            dict(self.share, ro=True), dict(self.share, path="/mnt/tank/added"),
+        ])
+        report = self.check_policy(baseline, live)
+        self.assertEqual(report, {
+            "drift_count": 5, "nfs_settings": ["servers"], "service_flags": ["running"],
+            "exports": {"added": 1, "missing": 1, "changed": 1},
+        })
+
+    def test_check_refuses_duplicate_policy_before_contacting_target(self):
+        baseline = dict(self.policy, version="SCALE-fixture",
+                        shares=[self.share, self.share])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            self.check_policy(baseline, baseline, expect_capture=False)
+
+    def test_check_refuses_apply_before_capture_or_reconcile(self):
+        args = io.StringIO(json.dumps({"operation": "check", "apply": True}))
+        with (patch.object(sys, "stdin", args), patch.object(truenas_nfs, "capture") as capture,
+              patch.object(truenas_nfs, "reconcile") as reconcile):
+            with self.assertRaisesRegex(ValueError, "cannot apply"):
+                truenas_nfs.main()
+        capture.assert_not_called()
+        reconcile.assert_not_called()
+
+    def test_capture_refuses_transitional_service_state(self):
+        source = {"proxmox_node": "node", "vm_uuid": "fixture", "version": "SCALE-fixture"}
+        self.appliance.remote.return_value = "node"
+        self.appliance.guest.return_value = "fixture"
+        self.appliance.call.side_effect = None
+        self.appliance.call.return_value = source["version"]
+        self.appliance.find.return_value = {"state": "STARTING"}
+        with (patch.object(truenas_nfs, "Middleware", return_value=self.appliance),
+              patch.object(truenas_nfs, "appliance_lock", return_value=nullcontext())):
+            with self.assertRaisesRegex(ValueError, "Unexpected NFS service state"):
+                truenas_nfs.capture(source)
+        self.appliance.call.assert_called_once_with("system.version")
+
+    def check_policy(self, expected, live, expect_capture=True):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "policy.json"
+            path.write_text(json.dumps({"truenas_nfs_policy": expected}), encoding="utf-8")
+            profile = {"version": expected["version"]}
+            with (patch.object(truenas_nfs, "capture", return_value=live) as capture,
+                  patch.object(truenas_nfs, "reconcile") as reconcile):
+                try:
+                    return truenas_nfs.check_policy(profile, path)
+                finally:
+                    if expect_capture:
+                        capture.assert_called_once_with(profile)
+                    else:
+                        capture.assert_not_called()
+                    reconcile.assert_not_called()
