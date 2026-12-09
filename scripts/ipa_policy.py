@@ -280,6 +280,8 @@ class PolicyExport(Policy):
         entries = [(single_value(entry, key), entry)
                    for entry in self.find(kind, *args, **options)]
         for name, entry in sorted(entries, key=lambda item: item[0]):
+            if CREDENTIAL_TEXT.search(name):
+                raise PolicyError("IPA record identifier contains a possible inline credential")
             if show_members:
                 # Some IPA API versions hide the find membership option.
                 entry = self.read(f"{kind}_show", name, no_members=False)
@@ -471,6 +473,8 @@ def capture_policy(policy, connection):
     serialized = json.dumps({"ipa_policy": exported}, indent=2, sort_keys=True)
     if any(marker in serialized for marker in TEMPLATE_MARKERS):
         raise PolicyError("IPA policy contains template syntax")
+    if CREDENTIAL_TEXT.search(serialized):
+        raise PolicyError("IPA policy contains a possible inline credential")
     return serialized
 
 
