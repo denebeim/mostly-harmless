@@ -103,3 +103,82 @@ before applying, including any stronger settings already in place.
 Verify package currency, UID/GID and memberships, effective login and
 sudo rights, automount, certificate issuance, and a second no-change
 policy run. Keep additional approved legacy records and memberships.
+
+## Capture existing policy and check for drift
+
+Run these commands from the reviewed exporter checkout on an IPA client with
+`python3-ipalib`, `jq`, and Ansible. Supply the server and realm from your
+controller configuration. The exporter requires the realm's built-in IPA
+administrator and checks the caller through IPA. A realm with customized
+directory access controls may still hide policy from that account.
+[Track acceptance in issue #87](https://github.com/denebeim/mostly-harmless/issues/87).
+
+```bash
+(
+  set -eu
+  umask 077
+  capture_dir=$(mktemp -d "$HOME/ipa-policy.XXXXXXXX")
+  export KRB5CCNAME="FILE:$capture_dir/krb5cc"
+  trap 'kdestroy 2>/dev/null || true' EXIT
+
+  read -r -p 'IPA server FQDN: ' server
+  read -r -p 'Kerberos realm: ' realm
+  ca_file=/etc/ipa/ca.crt
+  test -r "$ca_file"
+  kinit "admin@$realm"
+
+  jq -n --arg server "$server" --arg realm "$realm" --arg ca_file "$ca_file" \
+    '{server: $server, realm: $realm, ca_file: $ca_file}' >"$capture_dir/connection.json"
+  if ! /usr/bin/python3 scripts/ipa_policy.py export "$capture_dir/policy.json" \
+      <"$capture_dir/connection.json" 2>"$capture_dir/export-review.txt"; then
+    cat "$capture_dir/export-review.txt" >&2
+    exit 1
+  fi
+
+  cat "$capture_dir/export-review.txt" >&2
+  ansible-playbook -i localhost, ipa_policy.yaml --check \
+    -e @"$capture_dir/policy.json"
+  printf 'Private capture directory: %s\n' "$capture_dir"
+)
+```
+
+The helper compares the represented fields and omission notes across two
+enumerations, then publishes the Ansible extra-vars JSON as a new owner-only
+file. Changes to values outside the represented fields may be invisible.
+A failed search, missing numeric ID, template delimiter, or observed change
+aborts the capture.
+The controller lock serializes its own export and apply operations. External
+IPA writers can still change data between reads, so capture during a quiet
+period. The separate playbook check should say `0 IPA changes` with numeric
+ID changes disabled. The Ansible check is additive. To detect later additions
+to represented memberships and records, use the built-in administrator
+ticket to compare a fresh enumeration with the saved baseline.
+
+```bash
+/usr/bin/python3 scripts/ipa_policy.py verify-export < /path/to/policy.json
+```
+
+The export includes the schema's user identity fields and UID/GID, POSIX and
+non-POSIX groups and direct memberships, representable enabled rules, global
+password and Kerberos ticket settings, automount locations, maps and unique
+keys, certificate profile references, and subordinate CA names and subjects.
+IPA-managed private groups are derived from users. Review stderr for skipped
+locked users, memberships pointing to omitted identities, disabled rules,
+unsupported selectors, group password policies, and duplicate keys such as
+multiple `/-` entries in one map. The export marks users without required
+creation names as existing-only. Review authentication warnings and arrange
+factor enrollment separately before using the profile to rebuild access.
+
+Coverage excludes account credentials, SSH keys, OTP and passkey enrollment,
+stage and preserved users, IPA roles and permissions, hosts and services as
+objects, HBAC service definitions, and certificate profile contents, issued
+certificates and CA keys. Commands, sudo options and mount text are policy
+data and can contain arbitrary strings. The exporter screens recognizable inline credentials before writing a private
+file. Review commands, options, mount text, and identity fields for sensitive
+data before storing the profile with Ansible Vault. Keep the private capture
+and its diagnostics out of Git.
+
+This check establishes a baseline for represented fields on this server.
+Review omissions before adopting the profile. Use the realm's native backup
+procedure for recovery evidence and follow the existing production rollout
+approval and snapshot requirements before any changes.
