@@ -2284,3 +2284,14 @@ group IDs, handles omitted identity references, and writes a new private
 file. Nine focused tests passed, along with controller and playbook syntax
 checks. The repeat live capture matched the earlier baseline byte for byte.
 The separate production check again reported zero IPA changes.
+
+GitGuardian reran after the four verified false positives were classified and
+reported no secrets. PR #88 merged into the IPA exporter acceptance branch at
+`5ed4fa522bbbd78c31033422e1ea41d31a0a65fc`. PR #89 promotes the identical
+source tree to main and closes #87 on merge. GitHub requires a separate
+approving reviewer. The repository has a single write-capable account and
+auto-merge is disabled.
+
+Closed #73 and the superseded #70 after confirming the integrated Magrathea
+acceptance evidence on main. Native FreeIPA recovery rehearsal and existing
+machine adoption remain separately tracked. No production changes ran.
