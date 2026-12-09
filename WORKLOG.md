@@ -2267,3 +2267,12 @@ check remain pending because the controller had no active Kerberos ticket.
 There were no production writes or merges. The next acceptance step is to
 capture with an authorized ticket, review omissions, and record a zero-change
 playbook check. Native backup and restore are tracked in #86.
+
+With an authorized ticket, the live server rejected the optional membership
+flag on search commands. The fix reads expanded memberships from show
+commands and is verified at `5c73126a15e8dea85e78d4443bf0ccd2610176c2` in
+draft #88. The live export captured four users, seven groups, two HBAC rules,
+two sudo rules and one automount location. The separate production Ansible
+check reported zero IPA changes with no failed or unreachable tasks. The
+profile and two review notes were saved privately for owner review. Production
+adoption and merge remain owner decisions.
