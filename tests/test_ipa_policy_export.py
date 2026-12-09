@@ -160,7 +160,8 @@ class PolicyExportTests(unittest.TestCase):
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(output.getvalue(), "")
                 output.write(path.read_text())
-        connect.assert_called_once_with(self.client, profile)
+        connection = profile["ipa_policy"] if mode == "verify-export" else profile
+        connect.assert_called_once_with(self.client, connection)
         return status, output.getvalue(), diagnostics.getvalue()
 
     def test_export_and_check_round_trip(self):
@@ -219,9 +220,9 @@ class PolicyExportTests(unittest.TestCase):
                 def changed(*args, **options):
                     result = read(*args, **options)
                     if command == "sudorule_show" and args == ("docker",) and "no_members" not in options:
-                        result["result"] = result["result"] | {
-                            "memberhost_host": ["new.example.test"],
-                        }
+                        entry = self.entries["sudorule", (), "docker"]
+                        entry["memberhost_host"] = ["new.example.test"]
+                        result["result"] = entry
                     return result
 
                 return changed
@@ -286,3 +287,42 @@ class PolicyExportTests(unittest.TestCase):
         status, output, diagnostics = self.run_cli("export", CONNECTION)
         self.assertEqual((status, output), (1, ""))
         self.assertIn("changed during export", diagnostics)
+
+    def test_later_membership_addition_fails_baseline_verification(self):
+        status, captured, _ = self.run_cli("export", CONNECTION)
+        self.assertIsNone(status)
+        profile = json.loads(captured)
+        status, result, _ = self.run_cli("verify-export", profile)
+        self.assertIsNone(status)
+        self.assertIn("matches the baseline", result)
+        self.directory.entries["sudorule", (), "docker"]["memberhost_host"].append(
+            "another.example.test"
+        )
+        status, result, diagnostics = self.run_cli("verify-export", profile)
+        self.assertEqual((status, result), (1, ""))
+        self.assertIn("differs from the baseline", diagnostics)
+
+    def test_failed_write_leaves_no_partial_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "policy.json"
+            with patch.object(ipa_policy, "print", create=True, side_effect=OSError):
+                with self.assertRaises(OSError):
+                    ipa_policy.write_export(output, "{}")
+            self.assertEqual(list(Path(directory).iterdir()), [])
+            ipa_policy.write_export(output, "{}")
+            with self.assertRaises(FileExistsError):
+                ipa_policy.write_export(output, "unexpected")
+            self.assertEqual(output.read_text(), "{}\n")
+
+    def test_existing_only_and_factor_enrollment_are_reported(self):
+        entry = self.directory.entries["user", (), "alice"]
+        del entry["givenname"]
+        entry["ipauserauthtype"] = ["otp"]
+        status, output, diagnostics = self.run_cli("export", CONNECTION)
+        self.assertIsNone(status)
+        self.assertIn("existing-only", diagnostics)
+        self.assertIn("factor enrollment", diagnostics)
+        profile = json.loads(output)["ipa_policy"]
+        del self.directory.entries["user", (), "alice"]
+        _, result, _ = self.run_cli("check", profile)
+        self.assertIn("Supply its required names", json.loads(result)["error"])
