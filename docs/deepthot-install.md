@@ -124,3 +124,15 @@ for each host. Before calling the guide finished, repeat these steps from a
 clean checkout of the release revision.
 
 The [playbook index](../README.md) lists the repository entrypoints.
+
+## TODO for a later release
+
+Turn this guide into a step-by-step walkthrough. Provide example configuration
+files with labeled sections that explain the required settings and what to
+replace. Define the options and secrets before the first command that needs
+them. Put secrets in a private, untracked `.envrc`, using entries such as
+`export secretname=foo` with placeholder values, and reference them in Bash
+examples as `"$secretname"`.
+
+Follow each step's prose with a copy-pasteable Bash block that produces the
+state just described. Verify the blocks in order from a clean checkout.
