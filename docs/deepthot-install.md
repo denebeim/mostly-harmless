@@ -2,17 +2,15 @@
 
 ![The Deepthot lounge, with a mug waiting for you](../ai-twiddles/www/images/02-minimalist-lounge-labeled-mug.webp)
 
-*Draft for release review. The integrated Magrathea evidence covers IPA,
-TrueNAS and PBS. The Services-first walkthrough still needs a clean run.*
+*Draft for release review. The complete production bring-up still needs a clean-checkout walkthrough.*
 
 Pull up a chair. I wanted a little corner of the internet I could run myself.
 Then I wanted to be able to put it back together after something ate the
 disks. That's how you get from a mug of tea to a repository full of Ansible.
 
 You can start here if Proxmox is already running and you can sign in to it.
-We're going to set up the computer that runs Ansible, give it somewhere safe
-to build, and get as far as logging in on two different machines and finding
-the same files. Then we're going to restore a backup and actually boot it.
+We're going to set up the computer that runs Ansible, bring up the four foundation hosts, and log in on two different machines
+and find the same files. Then we're going to restore a backup and actually boot it.
 A successful backup job is lovely. I'd still like to see my files.
 
 ## Clone the repository
@@ -37,146 +35,92 @@ installing its dependencies. The version command should show the Ansible
 copy in this checkout's virtual environment. Leave the controller's
 [operating guide](../CONTROLLER.md) handy.
 
-## Give your lab a place to live
+## Before the first VM
 
-My Proxmox host is Heart of Gold. The practice network is Magrathea.
-Use whatever names make you happy. The machine names, disk IDs and addresses
-in examples are placeholders. Use your own values in private files.
+Use the published release revision and keep your inventory and credentials
+in private files. Record the VM IDs, static addresses, DNS zones, storage
+identities and management access for each foundation host. Start with
+storage that Proxmox can reach while TrueNAS is offline. Keep the TrueNAS
+boot disk and the services needed to start it on independent backing.
 
-| Bring this with you | What it's for |
-| --- | --- |
-| A Proxmox node, a dedicated lab bridge, and unused VM IDs | Give the lab its own segment and keep the test machines easy to identify. |
-| A lab subnet, static addresses and a management path | Reach the machines from the controller. Give installation traffic only the access you intend. |
-| Bootstrap storage that works before the new NAS starts | Keep TrueNAS's own boot and data disks reachable even when TrueNAS is off. |
-| Verified operating-system images and appliance installers | Bootstrap the Linux guests and install TrueNAS and PBS from their vendor media. |
-| Private credentials and trusted SSH/TLS identities | Let the controller verify each target before it configures anything. |
+For changes to machines already serving users, use the
+[existing-machine rollout plan](https://github.com/denebeim/mostly-harmless/pull/71).
+Verify independent backups and a pre-change snapshot before applying an
+approved change. Work one machine at a time.
 
-Use synthetic users and files in this lab. Check that it can't use production
-shares or DNS and that you haven't picked an address from a live subnet.
-Write down which device backs each datastore before creating anything.
+## 1. Services — DNS, DHCP and Authentik
 
-```mermaid
-flowchart LR
-    A["Ansible controller"] --> B["Proxmox and independent bootstrap storage"]
-    B --> S["Services and bootstrap DNS"]
-    S --> C["FreeIPA and lab DNS"]
-    B --> D["TrueNAS and home datasets"]
-    B --> E["PBS and a dedicated backup disk"]
-    C --> F["Ubuntu and Rocky clients"]
-    D --> F
-    E --> G["Disposable restore VM"]
-```
+Give Services a static address. Bring up BIND first so the controller and
+the IPA installer can resolve the names they need. Check forward and reverse
+answers from both before installing IPA. Where BIND needs IPA discovery
+records, set `bind9_import_ipa_discovery: false` for this first pass.
 
-## Start with one disposable Linux guest
+Use [services.yaml](../services.yaml) to review the BIND, Kea and Authentik
+configuration. Supply the intended host records, listener, DHCP scopes
+and private DDNS key. The checked-in DNS defaults use loopback port 5353
+behind the existing DNS frontend, and BIND and Kea activation is tied to
+Pi-hole cutover flags. Confirm which process will own port 53 and which
+server will answer DHCP on each segment. The standalone activation commands
+for a fresh installation still need verification. During an approved
+cutover, verify a test lease and its forward and reverse DDNS records.
 
-Pick a supported image and prepare a Proxmox cloud-init template. The
-[golden image guide](golden-images.md) covers the repository's image catalogue
-and refresh workflow. Image artifacts and the refresh state live outside Git.
-If you're using an existing template, verify the guest can start, take its
-cloud-init config and answer SSH before relying on it.
+Authentik serves application sign-in. Enable `authentik_manage` with the
+intended image, private database and application secrets, and its HTTPS
+endpoint. Verify that the endpoint loads and a test user can sign in to an
+application configured to use it. If your Authentik configuration uses IPA
+as an identity source, finish that integration after IPA is healthy.
 
-Start with a private VM declaration for a new ID and address. Follow
-the [controller guide](../CONTROLLER.md#setup-and-run) for the required
-variables and host-key workflow. Use the standalone `create_vm.yaml` entrypoint
-for a guest without optional services. Check its address and SSH, then confirm
-Proxmox reports the guest agent online. This gets the boring bits out of the
-way before a directory server or NAS is involved. I like boring here.
+## 2. FreeIPA — host authentication and autofs
 
-## Bring up the foundation
+Bring up the IPA server with a stable hostname, correct DNS and synchronized
+time. Verify the intended realm with a Kerberos login and identity lookup
+before enrolling clients. Use [ipa_policy.yaml](../ipa_policy.yaml) to review
+the supported users, groups, access rules and automount maps. Verify an
+enrolled client resolves the expected numeric UID and GID and sees the
+expected autofs map. Check that the map names the intended home export.
 
-The install order is **Services → FreeIPA → TrueNAS → PBS**. If Services
-needs records from the IPA realm, bring up bootstrap DNS first and come
-back to finish Services once IPA is answering. Keep the isolated lab on
-static addresses and point enrolled lab clients at IPA for their realm.
+Return to Services if it needs IPA discovery records or an IPA-backed
+Authentik source. For the BIND import, the controller needs the IPA CLI,
+reachability to the intended realm and a valid Kerberos ticket. Query the
+LDAP and Kerberos SRV records from the intended client network. For
+Authentik, verify application sign-in with an account from the configured
+source.
 
-### Services first
+## 3. TrueNAS — block storage for Proxmox
 
-Build the Services VM on independent bootstrap storage and give it a
-static address. Services is the home for BIND and Kea. For the first pass,
-you need working DNS where the IPA installer runs. Verify the intended
-resolver is reachable and answers the parent forward-zone SOA and reverse
-DNS lookups. Let IPA create its own lab zones during installation.
+Install TrueNAS on independent backing and verify the appliance, pool and
+disk identities before provisioning storage. Present the VM block storage
+only to the intended Proxmox initiators. Check that Proxmox sees the
+intended device and capacity. Put a disposable VM disk there, write a
+marker inside the guest, and confirm it survives a stop and restart.
 
-Use `services.yaml` as the reference for BIND, Kea and DDNS. It currently
-contains Deepthot-specific VM and LAN settings, reads host records from
-the BIND role’s `hosts.csv`, and defaults BIND to loopback port 5353 behind
-the existing DNS frontend. Its service activation paths are tied to the
-Pi-hole cutover flags. A fresh Services setup needs its own VM, DNS zone,
-resolver, listener, DHCP scope and private DDNS key settings. The standalone
-activation commands still need a clean-install walkthrough. Until then, an
-existing lab-approved resolver can supply bootstrap DNS for the IPA test.
-Leave Kea off on the static-only lab segment.
-[Services playbook](../services.yaml)
+Where TrueNAS also serves the NFS export named in the IPA automount map,
+keep it separate from VM block storage. Sign in on Ubuntu and Rocky with
+the same IPA user and confirm both clients see the same home files and
+numeric ownership. Verify that a second user cannot read or write the
+first user's private files.
 
-### IPA, TrueNAS and PBS
+## 4. Proxmox Backup Server — backup and restore
 
-1. **FreeIPA** gives the lab its accounts and DNS. Bootstrap the Rocky Linux
-   server first using `magrathea_ipa.yaml`. Verify the IPA health checks,
-   forward and reverse DNS, and a Kerberos login against the lab realm.
-   Use `ipa_policy.yaml` for the synthetic users, groups and automount maps.
-   Plan the policy first and check that a repeat run proposes no changes.
-   [IPA bootstrap](https://github.com/denebeim/mostly-harmless/pull/69) ·
-   [IPA policy](https://github.com/denebeim/mostly-harmless/pull/75)
+Install PBS and mount its designated backup disk before configuring the
+datastore. Check device identity, mount and free space before applying a
+datastore plan. Add PBS to Proxmox with a dedicated, datastore-scoped
+backup token and keep the secret in private configuration.
 
-   **Finish Services here if it needs IPA discovery.** On the bootstrap pass,
-   leave the Services VM unenrolled and set `bind9_import_ipa_discovery: false`.
-   Once IPA is healthy, enable the import only if BIND serves a zone that
-   needs those discovery records. The controller needs the IPA CLI, access
-   to the intended realm and a valid Kerberos ticket. Verify the LDAP and
-   Kerberos SRV answers from the intended client network. Where Services
-   provides DHCP on a separate segment, verify a test lease and its forward
-   and reverse DDNS records there.
+Back up a disposable VM, verify the backup in PBS, and restore to a
+different unused VM ID. Check the restored guest's network identity before
+booting it, then compare a known file with the original. Verify home-data
+recovery separately, including contents, ownership and access. Keep private
+profiles, keys, and supported native configuration exports somewhere you
+can reach while the foundation is down.
 
-2. **TrueNAS** serves the home directories and a separate disposable iSCSI
-   test disk. Install the appliance on independent backing, then use
-   `truenas_storage.yaml` with the private lab profile. Check the pool and
-   both services. Set home permissions with the numeric IDs issued by IPA.
-   The NFS policy playbook is available for capturing and planning a
-   reproduction of NFS settings. Retarget any client restrictions and
-   identity mappings before using the policy in a different lab.
-   [Storage playbook](https://github.com/denebeim/mostly-harmless/pull/67) ·
-   [NFS policy](https://github.com/denebeim/mostly-harmless/pull/79)
-3. **Proxmox Backup Server** holds the backup of your test guest. Install
-   PBS, prepare its separate data disk, and mount it before running
-   `pbs_service.yaml`. Start in plan mode and check the mount, device identity
-   and available space. Use a dedicated backup token scoped to the datastore
-   and keep its secret in your private configuration.
-   [PBS playbook and recovery test](https://github.com/denebeim/mostly-harmless/pull/68)
+## Verify the bring-up
 
-Now enroll a disposable Ubuntu client and a disposable Rocky client. Sign in
-as each test user on both. Make a file on one machine and read it from the
-other. Check that the numeric user and group IDs agree, and that neither
-user can read the other's private files. Replace one client and repeat the
-test. If you only test as root, you'll miss most of the interesting part.
+From a client, obtain a DHCP lease where DHCP is intended, resolve the
+service names, sign in through Authentik, and log in to an IPA-enrolled host
+with the expected home mounted. In Proxmox, verify the TrueNAS-backed disk
+and boot the PBS restore. Record the revision, settings checked, and results
+for each host. Before calling the guide finished, repeat these steps from a
+clean checkout of the release revision.
 
-## Put it back together
-
-Back up a disposable VM, verify it on PBS, and restore it to a different
-unused VM ID. Before you boot it, check its MAC and address. Inside the
-restored guest, compare a known file with the original. Keep the restored
-archive's `vzdump-qemu-` filename so Proxmox can recognize it.
-
-Test restoring home data into a separate dataset, including the file
-contents, ownership and access rules. Also keep your private profiles, keys
-and each appliance's supported configuration export someplace you can get
-to when the lab is down. Those are inputs to recovery.
-
-The [integrated acceptance matrix](https://github.com/denebeim/mostly-harmless/pull/70)
-lists the finished-system checks. The
-[release evidence](https://github.com/denebeim/mostly-harmless/blob/1b9cd41/docs/bootstrap-lab/acceptance.md#magrathea-release-evidence)
-records what passed during the Magrathea run. A working lab is your point of comparison
-for any existing machine. The
-[existing-machine rollout plan](https://github.com/denebeim/mostly-harmless/pull/71)
-covers adoption, backups and rollback separately.
-
-## Where this meets the rest of Deepthot
-
-The [playbook index](../README.md) lists other pieces from my setup. Eddie's local AI stack and the
-[Deepthot landing page](../ai-twiddles/www/README.md) have their own install
-paths and dependencies. The landing page needs a Docker host, an existing
-Traefik proxy network and a trusted certificate for the site name.
-
-By the end of the lab checks, you'll know how to get a new guest onto the
-network, log in and pick up your home directory from another machine, and
-recover a guest from backup. That's the part I want to be able to do again
-when I need it.
+The [playbook index](../README.md) lists the repository entrypoints.
