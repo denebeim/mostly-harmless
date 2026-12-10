@@ -35,6 +35,27 @@ ansible-playbook -i localhost, truenas_nfs.yaml \
   -e truenas_nfs_capture_path=/private/truenas-nfs-policy.json
 ```
 
+## Compare an existing appliance without changes
+
+Use the same verified private source profile and the JSON file from the capture
+step. The helper reads the capture as JSON and compares it with two matching
+live reads of the pinned appliance. It reports changed setting names and
+counts of added, missing, or changed exports. Export paths, client addresses
+and mappings stay out of the report.
+
+```sh
+ansible-playbook -i localhost, truenas_nfs.yaml --check \
+  -e @/private/truenas-source.yaml \
+  -e truenas_nfs_operation=check \
+  -e truenas_nfs_policy_path=/private/truenas-nfs-policy.json
+```
+
+A clean run reports `drift_count: 0` and `changed=0`. A difference marks the
+check changed for review. This operation performs the same read-only comparison
+even without Ansible's `--check`, and refuses the apply flag. The separate
+reconcile operation still requires an isolated lab appliance.
+[Track acceptance in #60](https://github.com/denebeim/mostly-harmless/issues/60).
+
 ## Plan and reproduce in Magrathea
 
 Prepare the lab appliance, pool, and datasets first. The

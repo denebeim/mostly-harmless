@@ -1,5 +1,5 @@
 ---
-- name: Capture TrueNAS NFS configuration or reconcile lab NFS policy
+- name: Capture or check TrueNAS NFS policy or reconcile a lab appliance
   hosts: localhost
   connection: local
   gather_facts: false
@@ -11,10 +11,13 @@
       ansible.builtin.assert:
         that:
           - truenas_profile is mapping
-          - truenas_nfs_operation in ['capture', 'reconcile']
+          - truenas_nfs_operation in ['capture', 'check', 'reconcile']
           - truenas_nfs_apply is boolean
-          - truenas_nfs_operation != 'capture' or not truenas_nfs_apply
+          - truenas_nfs_operation == 'reconcile' or not truenas_nfs_apply
           - truenas_nfs_operation != 'capture' or truenas_nfs_capture_path is defined
+          - truenas_nfs_operation != 'check' or
+            (truenas_nfs_policy_path is defined and truenas_nfs_policy_path is string
+            and truenas_nfs_policy_path | length > 0)
           - truenas_nfs_operation != 'reconcile' or truenas_nfs_policy is mapping
 
     - name: Verify target and inspect or reconcile NFS
@@ -24,15 +27,20 @@
           - "{{ playbook_dir }}/scripts/truenas_nfs.py"
         stdin: >-
           {{ {'profile': truenas_profile, 'operation': truenas_nfs_operation,
-              'policy': truenas_nfs_policy | default({}),
+              'policy': (truenas_nfs_policy if truenas_nfs_operation == 'reconcile' else {}),
+              'policy_path': truenas_nfs_policy_path | default(none),
               'apply': (truenas_nfs_apply and not ansible_check_mode)} | to_json }}
       check_mode: false
       register: truenas_nfs_run
       no_log: true
       changed_when: >-
-        truenas_nfs_operation == 'reconcile' and truenas_nfs_run.rc == 0 and
-        (truenas_nfs_run.stdout | from_json).applied and
-        ((truenas_nfs_run.stdout | from_json).changes | length > 0)
+        truenas_nfs_run.rc == 0 and (
+          (truenas_nfs_operation == 'check' and
+            (truenas_nfs_run.stdout | from_json).drift_count > 0) or
+          (truenas_nfs_operation == 'reconcile' and
+            (truenas_nfs_run.stdout | from_json).applied and
+            (truenas_nfs_run.stdout | from_json).changes | length > 0)
+        )
 
     - name: Save the private policy on the controller
       ansible.builtin.copy:
@@ -46,3 +54,8 @@
       ansible.builtin.debug:
         msg: "{{ truenas_nfs_run.stdout | from_json }}"
       when: truenas_nfs_operation == 'reconcile'
+
+    - name: Report read-only NFS drift
+      ansible.builtin.debug:
+        msg: "{{ truenas_nfs_run.stdout | from_json }}"
+      when: truenas_nfs_operation == 'check'
