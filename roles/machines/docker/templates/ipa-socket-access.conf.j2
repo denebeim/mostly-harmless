@@ -1,0 +1,4 @@
+# Managed by Mostly Harmless. Membership is owned by IPA, not this host.
+# The numeric GID avoids requiring live directory lookup during socket startup.
+[Socket]
+ExecStartPost=/usr/bin/setfacl --modify g:{{ docker_ipa_socket_gid }}:rw /run/docker.sock
