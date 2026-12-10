@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan or configure the two storage services on a verified lab TrueNAS VM."""
+"""Plan or configure storage on a verified lab TrueNAS VM."""
 
 import fcntl
 import ipaddress
@@ -81,6 +81,8 @@ class Appliance(Middleware):
     def __init__(self, profile):
         super().__init__(profile)
         require(600 <= self.vmid <= 700, "Invalid lab VM ID")
+        self.vm_storage = profile.get("vm_storage", "iscsi")
+        require(self.vm_storage in ("nfs", "iscsi"), "Invalid VM storage protocol")
 
     def verify(self):
         p = self.profile
@@ -130,7 +132,8 @@ class Appliance(Middleware):
                     "Lab appliance has a default route")
         network = ipaddress.ip_network(p["lab_network"])
         address = ipaddress.ip_address(p["address"])
-        client = ipaddress.ip_address(p["initiator_address"])
+        client_key = "vm_images_client" if self.vm_storage == "nfs" else "initiator_address"
+        client = ipaddress.ip_address(p[client_key])
         homes = [ipaddress.ip_address(host) for host in p["home_clients"]]
         require(network.version == 4 and network.is_private and address in network
                 and client in network and client != address and homes
@@ -140,17 +143,24 @@ class Appliance(Middleware):
         addresses = [(item["local"], item["prefixlen"]) for link in lab_links
                      for item in link.get("addr_info", [])]
         require(addresses == [(str(address), network.prefixlen)], "Wrong lab appliance address")
-        require(re.fullmatch(r"iqn\.[0-9]{4}-[0-9]{2}\.[a-z0-9.:-]+", p["initiator_iqn"]),
-                "Invalid initiator IQN")
-        for key in ("pool", "home_dataset", "block_volume", "target"):
-            require(re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", p[key]), f"Invalid {key}")
-        require(p["home_dataset"] != p["block_volume"], "Overlapping home and block names")
         require(ipaddress.ip_address(p["bootstrap_server"]) not in network,
                 "Bootstrap NFS server belongs to the lab network")
-        require(re.fullmatch(r"[A-Za-z0-9]{1,20}", p["extent_serial"]), "Invalid extent serial")
-        for limit in ("home_quota_gib", "block_size_gib"):
+        if self.vm_storage == "nfs":
+            require(client not in homes, "The VM images client must be separate from home clients")
+            disk_name_key, disk_size_key = "vm_images_dataset", "vm_images_quota_gib"
+            names = ("pool", "home_dataset", disk_name_key)
+        else:
+            require(re.fullmatch(r"iqn\.[0-9]{4}-[0-9]{2}\.[a-z0-9.:-]+", p["initiator_iqn"]),
+                    "Invalid initiator IQN")
+            require(re.fullmatch(r"[A-Za-z0-9]{1,20}", p["extent_serial"]), "Invalid extent serial")
+            disk_name_key, disk_size_key = "block_volume", "block_size_gib"
+            names = ("pool", "home_dataset", disk_name_key, "target")
+        for key in names:
+            require(re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", p[key]), f"Invalid {key}")
+        require(p["home_dataset"] != p[disk_name_key], "Overlapping home and VM storage names")
+        for limit in ("home_quota_gib", disk_size_key):
             require(type(p[limit]) is int and 0 < p[limit] <= 32, f"Invalid capacity: {limit}")
-        require(p["home_quota_gib"] + p["block_size_gib"] <= 48, "Service capacity exceeds lab limit")
+        require(p["home_quota_gib"] + p[disk_size_key] <= 48, "Service capacity exceeds lab limit")
         disks = self.call("disk.query")
         names = {disk["serial"]: disk["name"] for disk in disks if disk["serial"] in expected_disks.values()}
         require(len(names) == 3 and len(set(names.values())) == 3, "Unexpected guest disk serials")
@@ -164,13 +174,13 @@ class Appliance(Middleware):
             return self.call(name, body, job=job)
         return {}
 
-    def ensure(self, method, identity, body, verify=None):
-        row = self.find(method, identity, sole=True)
+    def ensure(self, method, identity, body, verify=None, *, sole=True):
+        row = self.find(method, identity, sole=sole)
         if row is None:
             self.create(f"{method}.create", body)
             if not self.apply:
                 return {}
-            row = self.find(method, identity, sole=True)
+            row = self.find(method, identity, sole=sole)
             require(row is not None, f"Created {method} was not returned by its query")
         fields = body if verify is None else verify
         require(all(row.get(key) == value for key, value in fields.items()), f"Unexpected {method} settings")
@@ -191,43 +201,42 @@ class Appliance(Middleware):
                     and not any(devices for name, devices in topology.items() if name != "data"),
                     "Unexpected pool topology or status")
 
-        chap_tag = p.get("iscsi_chap_tag")
-        require(type(chap_tag) is int and chap_tag > 0, "Declare a dedicated iSCSI CHAP tag")
-        require(self.find("iscsi.auth", {"tag": chap_tag}) is not None,
-                "Create the declared iSCSI CHAP credential before configuring storage")
         delegated_nfs = p.get("nfs_policy_managed", False)
         require(type(delegated_nfs) is bool, "nfs_policy_managed must be boolean")
+        if self.vm_storage == "iscsi":
+            chap_tag = p.get("iscsi_chap_tag")
+            require(type(chap_tag) is int and chap_tag > 0, "Declare a dedicated iSCSI CHAP tag")
+            require(self.find("iscsi.auth", {"tag": chap_tag}) is not None,
+                    "Create the declared iSCSI CHAP credential before configuring storage")
         if pool is None:
             self.create("pool.create", {"name": p["pool"], "topology": {
                 "data": [{"type": "MIRROR", "disks": disks}],
             }}, job=True)
 
         homes = f'{p["pool"]}/{p["home_dataset"]}'
+        self.ensure_filesystem(homes, p["home_quota_gib"])
+        if self.vm_storage == "nfs":
+            images = f'{p["pool"]}/{p["vm_images_dataset"]}'
+            self.ensure_filesystem(images, p["vm_images_quota_gib"])
+            if not delegated_nfs:
+                self.configure_nfs(homes, images)
+            return
+
         block = f'{p["pool"]}/{p["block_volume"]}'
-        for dataset, kind, size, property_name, properties in [
-            (homes, "FILESYSTEM", p["home_quota_gib"] * GIB, "quota", {"acltype": "POSIX", "aclmode": "DISCARD"}),
-            (block, "VOLUME", p["block_size_gib"] * GIB, "volsize", {"sparse": False}),
-        ]:
-            row = self.find("pool.dataset", {"id": dataset})
-            if row is None:
-                self.create("pool.dataset.create", {
-                    "name": dataset, "type": kind, property_name: size, **properties,
-                })
-            else:
-                require(row["type"] == kind and int(row[property_name]["rawvalue"]) == size,
-                        f"Unexpected dataset type or capacity: {dataset}")
-                if kind == "FILESYSTEM":
-                    require(row["acltype"]["value"].upper() == "POSIX", "Unexpected home ACL type")
-                    require(row["aclmode"]["value"].upper() == "DISCARD", "Unexpected home ACL mode")
-                else:
-                    require(int(row["refreservation"]["rawvalue"]) >= size,
-                            "Existing block volume does not reserve its full capacity")
+        size = p["block_size_gib"] * GIB
+        row = self.find("pool.dataset", {"id": block})
+        if row is None:
+            self.create("pool.dataset.create", {
+                "name": block, "type": "VOLUME", "volsize": size, "sparse": False,
+            })
+        else:
+            require(row["type"] == "VOLUME" and int(row["volsize"]["rawvalue"]) == size,
+                    f"Unexpected dataset type or capacity: {block}")
+            require(int(row["refreservation"]["rawvalue"]) >= size,
+                    "Existing block volume does not reserve its full capacity")
 
         if not delegated_nfs:
-            nfs = {"path": f"/mnt/{homes}", "hosts": p["home_clients"], "networks": [],
-                   "security": ["SYS"], "ro": False, "enabled": True}
-            mappings = dict.fromkeys(("maproot_user", "maproot_group", "mapall_user", "mapall_group"))
-            self.ensure("sharing.nfs", {"path": nfs["path"]}, nfs, {**nfs, **mappings})
+            self.ensure_export(homes, p["home_clients"])
         label = f'Lab {p["target"]}'
         portal_settings = {
             "comment": label, "listen": [{"ip": p["address"]}], "discovery_authmethod": "NONE",
@@ -255,16 +264,62 @@ class Appliance(Middleware):
             self.changes.append("iscsi.targetextent.create")
         services = ("iscsitarget",) if delegated_nfs else ("nfs", "iscsitarget")
         for service_name in services:
-            service = self.find("service", {"service": service_name})
-            require(service is not None, f"Missing service: {service_name}")
-            if not service["enable"]:
-                self.changes.append(f"{service_name} boot enable")
-                if self.apply:
-                    self.call("service.update", service["id"], {"enable": True})
-            if service["state"] != "RUNNING":
-                self.changes.append(f"{service_name} start")
-                if self.apply:
-                    require(self.call("service.start", service_name) is True, f"Could not start {service_name}")
+            self.enable_service(service_name)
+
+    def ensure_filesystem(self, name, quota_gib):
+        quota = quota_gib * GIB
+        row = self.find("pool.dataset", {"id": name})
+        if row is None:
+            self.create("pool.dataset.create", {
+                "name": name, "type": "FILESYSTEM", "quota": quota,
+                "acltype": "POSIX", "aclmode": "DISCARD",
+            })
+            return
+        require(row["type"] == "FILESYSTEM" and int(row["quota"]["rawvalue"]) == quota,
+                f"Unexpected dataset type or capacity: {name}")
+        require(row["acltype"]["value"].upper() == "POSIX", "Unexpected filesystem ACL type")
+        require(row["aclmode"]["value"].upper() == "DISCARD", "Unexpected filesystem ACL mode")
+
+    def configure_nfs(self, homes, images):
+        paths = {f"/mnt/{homes}", f"/mnt/{images}"}
+        exports = self.call("sharing.nfs.query")
+        require(all(row.get("path") in paths for row in exports),
+                "Unrelated sharing.nfs resources are present")
+        self.ensure_export(homes, self.profile["home_clients"], sole=False)
+        self.ensure_export(images, [self.profile["vm_images_client"]], root_mapping=True, sole=False)
+        protocols = self.call("nfs.config")["protocols"]
+        if "NFSV4" not in protocols:
+            self.changes.append("nfs enable NFSv4")
+            if self.apply:
+                self.call("nfs.update", {"protocols": [*protocols, "NFSV4"]})
+        self.enable_service("nfs")
+
+    def ensure_export(self, dataset, clients, *, root_mapping=False, sole=True):
+        export = {
+            "path": f"/mnt/{dataset}", "hosts": clients, "networks": [],
+            "security": ["SYS"], "ro": False, "enabled": True,
+        }
+        mappings = dict.fromkeys(("maproot_user", "maproot_group", "mapall_user", "mapall_group"))
+        if root_mapping:
+            # Proxmox creates VM image files as root on its dedicated export.
+            export.update(maproot_user="root", maproot_group="root")
+            mappings.update(maproot_user="root", maproot_group="root")
+        expected = {**export, **mappings}
+        if not sole:
+            expected["aliases"] = []
+        self.ensure("sharing.nfs", {"path": export["path"]}, export, expected, sole=sole)
+
+    def enable_service(self, service_name):
+        service = self.find("service", {"service": service_name})
+        require(service is not None, f"Missing service: {service_name}")
+        if not service["enable"]:
+            self.changes.append(f"{service_name} boot enable")
+            if self.apply:
+                self.call("service.update", service["id"], {"enable": True})
+        if service["state"] != "RUNNING":
+            self.changes.append(f"{service_name} start")
+            if self.apply:
+                require(self.call("service.start", service_name) is True, f"Could not start {service_name}")
 
 
 @contextmanager

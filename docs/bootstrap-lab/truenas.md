@@ -14,10 +14,9 @@ No TrueNAS install, apply, or live verification is claimed here.
 - Boot the appliance and back its lab data disks from the **existing dedicated
   Magrathea bootstrap datastore**. Use new virtual disks only. The lab TrueNAS
   appliance must not store its own disks on storage it exports.
-- Provide **two separately managed lab services**: block storage for lab VM
-  disks and an NFS export for synthetic roaming homes. An NFS home mount does
-  not prove VM disk backing. The lab block target must not share a volume,
-  export, or credentials with production or with the home dataset.
+- Provide two dedicated datasets and NFS exports for Proxmox VM images and
+  synthetic roaming homes. Only the designated lab Proxmox node can mount
+  the VM-images export.
 - Leave the legacy NAS, pools, shares, passthrough, production storage and home
   directories untouched. Do not import existing pools or copy production data.
   Keep PBS recovery and any existing-machine rollout out of this PR.
@@ -37,28 +36,22 @@ No TrueNAS install, apply, or live verification is claimed here.
 2. **Pin the lab plan before writes.** Choose an unused allowed VM ID and
    static lab address, a single isolated NIC, dedicated boot/data disk IDs,
    storage limits, and a verified appliance identity. Record the allocation
-   and decisions in `WORKLOG.md` on `work-log`; keep exact targets, secrets
-   and command output in private profiles or logs. Stop on overlap, insufficient
-   headroom or unverified backing. Confirm the VM-disk protocol and a lab-only
-   initiator before building the block target. The unnumbered lab bridge does
-   not itself give the Proxmox host storage access. Do not add a production route
-   or change the host's networking to make the test work.
+   and decisions in the issue checkpoint. Keep private configuration out of
+   Git and the issue. The unnumbered lab bridge does not give the Proxmox
+   host storage access. Use an isolated nested Proxmox node on that bridge.
 3. **Install and reconcile.** Use verified vendor install media and the
    release-supported appliance API. Use one service entrypoint with private
    profiles. The default is plan-only; before mutation, verify the exact
    appliance, version, lab boundary, pool and new disk identities. Refuse
    production profiles and unrelated resources; no implicit pool import,
    disk wipe, or replacement. Separate installation from configuration.
-4. **Prove the two storage paths independently.** Attach a single disposable
-   iSCSI LUN from inside a disposable VM on the isolated lab bridge. Confirm
-   the guest sees a block device with the expected target identity, write a
-   sentinel, reboot the guest, and read it back. Proxmox continues to back
-   the guest's boot disk from bootstrap storage. Never migrate an existing
-   disk as a probe. For homes, use only the lab NFS name and the Magrathea IPA identities
-   and automount maps. Record NFS version, authentication, numeric UID/GID
-   and ACL behavior; do not copy legacy permissions. On the Ubuntu and Rocky
-   test clients, verify each user sees their own file on both clients and
-   cannot read or write the other user's private home.
+4. **Prove the two storage paths independently.** On the isolated Proxmox node,
+   add the dedicated NFSv4.2 export as image storage. Create a disposable VM
+   disk there, write a sentinel from the guest, stop and boot it again, and
+   verify the data persists. Verify an unrelated lab client is denied the
+   images export. For homes, use synthetic IPA identities with consistent
+   numeric UID/GID. Verify each user sees their own files from the authorized
+   lab clients and is denied access to the other user's private home.
 5. **Prove recovery, then review.** Test a native config restore separately
    from synthetic data recovery. Keep exported configuration, recovery keys
    and other secret material private. Record the exact revision, repeat-run
@@ -68,9 +61,9 @@ No TrueNAS install, apply, or live verification is claimed here.
 
 - [ ] Offline schema/syntax and wrong-appliance, wrong-pool, and out-of-scope
   refusal tests pass before any live apply.
-- [ ] Live tests prove lab-only VM block backing and lab-only NFS homes.
+- [ ] Live tests prove NFS-backed Proxmox VM disks and IPA roaming homes.
 - [ ] Repeat run converges; recovery evidence covers config and data separately.
-- [ ] TrueNAS is reviewed on `acceptance/59-bootstrap-truenas`. IPA, TrueNAS
+- [ ] TrueNAS is reviewed on its dedicated acceptance branch. IPA, TrueNAS
   and PBS are tested together before one combined PR to `main`. No
   service-only merge to `main` and no production run.
 
@@ -95,19 +88,19 @@ ansible-playbook -i localhost, truenas_storage.yaml -e @/private/truenas-lab.yml
   -e '{"truenas_apply":true}'
 ```
 
-The playbook configures only the storage resources. The IPA DNS record,
-POSIX home ownership, client enrollment, and recovery tests are separate
-steps. NFS uses AUTH_SYS with root squashing in this lab. IPA and SSSD
-provide the UID and GID the clients send. Access is restricted to the
-two declared lab clients. Set up a dedicated CHAP credential in TrueNAS
-and on the disposable initiator before applying the playbook. Put its numeric
-`iscsi_chap_tag` in the private lab profile. The target also restricts
-the initiator address and IQN. An existing unauthenticated target
-requires a separate migration before it can pass the playbook checks.
+Set `vm_storage: nfs` for a fresh installation. The storage play prepares both
+POSIX datasets, enables NFSv4, and starts NFS. Homes use AUTH_SYS and root
+squashing. IPA and SSSD supply the UID and GID that authorized clients send.
+The VM-images export uses AUTH_SYS with an explicit root-to-root mapping
+for the single declared lab Proxmox IP, which lets Proxmox create disk files.
+DNS, IPA enrollment, automount maps, and home directory ownership are
+separate steps.
 
-Set `nfs_policy_managed: true` in the storage profile when using
-`truenas_nfs.yaml` to manage the export and service. Run the storage
-play first to prepare the datasets, then apply the NFS policy.
+Set `nfs_policy_managed: true` if `truenas_nfs.yaml` will own both NFS exports
+and the NFS service. Run the storage play first to prepare both datasets,
+then apply a private lab policy with the same separate client scopes.
+Legacy experimental profiles that omit `vm_storage` retain their iSCSI
+behavior and required CHAP credential.
 
 [pr]: https://github.com/denebeim/mostly-harmless/pull/67
 [bootstrap]: https://github.com/denebeim/mostly-harmless/issues/59

@@ -12,7 +12,7 @@ The [decision record](docs/decisions.md) explains current choices and explicit r
 | --- | --- |
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
 | [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
-| [`truenas_storage.yaml`](truenas_storage.yaml) | Plans or applies the isolated TrueNAS pool, NFS homes export, and iSCSI target from a lab profile. |
+| [`truenas_storage.yaml`](truenas_storage.yaml) | Plans or applies the isolated TrueNAS pool and separate NFS exports for Proxmox VM disks and IPA homes. |
 | [`truenas_nfs.yaml`](truenas_nfs.yaml) | Captures TrueNAS NFS policy into a private profile and plans or applies a lab reproduction. |
 | [`pbs_service.yaml`](pbs_service.yaml) | Plans or reconciles a pinned Proxmox Backup Server datastore on independent block storage. |
 | [`services.yaml`](services.yaml) | Configures the Services VM, BIND9 DNS, Kea DHCP and Authentik. |

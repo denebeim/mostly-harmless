@@ -74,3 +74,87 @@ class StorageGuards(TestCase):
             portal,
         )
         appliance.call.assert_called_once_with("iscsi.portal.create", {"comment": "Lab"}, job=False)
+
+
+    def test_nfs_only_fresh_apply_and_repeat(self):
+        p = {
+            "proxmox_host": "pve.example", "vmid": 613, "vm_storage": "nfs",
+            "pool": "tank", "home_dataset": "homes", "home_quota_gib": 16,
+            "home_clients": ["192.168.250.31", "192.168.250.32"],
+            "vm_images_dataset": "vm_images", "vm_images_quota_gib": 8,
+            "vm_images_client": "192.168.250.40",
+        }
+        appliance = storage.Appliance(p)
+        rows = {
+            "pool": [], "pool.dataset": [], "sharing.nfs": [],
+            "service": [{"id": 1, "service": "nfs", "enable": False, "state": "STOPPED"}],
+        }
+        protocols = ["NFSV3"]
+
+        def middleware(method, *params, job=False):
+            resource, _, action = method.rpartition(".")
+            if method == "pool.import_find":
+                return []
+            if method == "nfs.config":
+                return {"protocols": protocols.copy()}
+            if method == "nfs.update":
+                protocols[:] = params[0]["protocols"]
+                return
+            if action == "query":
+                return rows[resource]
+            if method == "pool.create":
+                disks = params[0]["topology"]["data"][0]["disks"]
+                rows["pool"].append({
+                    "name": "tank", "status": "ONLINE",
+                    "topology": {"data": [{
+                        "type": "MIRROR", "children": [{"disk": disk} for disk in disks],
+                    }]},
+                })
+            elif method == "pool.dataset.create":
+                dataset = params[0]
+                rows["pool.dataset"].append({
+                    "id": dataset["name"], "type": dataset["type"],
+                    "quota": {"rawvalue": str(dataset["quota"])},
+                    "acltype": {"value": "posix"}, "aclmode": {"value": "discard"},
+                })
+            elif method == "sharing.nfs.create":
+                rows["sharing.nfs"].append({
+                    "aliases": [], "maproot_user": None, "maproot_group": None,
+                    "mapall_user": None, "mapall_group": None, **params[0],
+                })
+            elif method == "service.update":
+                rows["service"][0].update(params[1])
+            elif method == "service.start":
+                rows["service"][0]["state"] = "RUNNING"
+                return True
+            else:
+                self.fail(f"Unexpected middleware call: {method}")
+
+        appliance.call = Mock(side_effect=middleware)
+        disks = ["sdb", "sdc"]
+        appliance.configure(disks)
+        plan = appliance.changes.copy()
+        self.assertEqual(len(plan), 8)
+        self.assertEqual(rows["pool"], [])
+
+        appliance.apply = True
+        appliance.changes.clear()
+        appliance.configure(disks)
+        self.assertEqual(appliance.changes, plan)
+        homes, images = rows["sharing.nfs"]
+        self.assertEqual(homes["path"], "/mnt/tank/homes")
+        self.assertEqual(homes["hosts"], p["home_clients"])
+        self.assertIsNone(homes["maproot_user"])
+        self.assertEqual(images["path"], "/mnt/tank/vm_images")
+        self.assertEqual(images["hosts"], [p["vm_images_client"]])
+        self.assertEqual((images["maproot_user"], images["maproot_group"]), ("root", "root"))
+        self.assertEqual(protocols, ["NFSV3", "NFSV4"])
+
+        appliance.changes.clear()
+        appliance.configure(disks)
+        self.assertEqual(appliance.changes, [])
+        self.assertTrue(all(not call.args[0].startswith("iscsi.") for call in appliance.call.call_args_list))
+
+        rows["sharing.nfs"].append({"path": "/mnt/unrelated"})
+        with self.assertRaisesRegex(ValueError, "Unrelated sharing.nfs resources"):
+            appliance.configure(disks)

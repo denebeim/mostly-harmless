@@ -24,12 +24,9 @@ truenas_profile:
   home_dataset: homes
   home_quota_gib: 16
   pool: tank
-  initiator_address: 192.168.250.31
-  initiator_iqn: iqn.2026-12.example.lab:client-1
-  target: test-block
-  block_volume: test-block
-  block_size_gib: 8
-  extent_serial: LABBLOCK01
-  iscsi_chap_tag: 42
-  # Set true when truenas_nfs.yaml owns the home export and NFS service.
+  vm_storage: nfs
+  vm_images_dataset: vm_images
+  vm_images_quota_gib: 8
+  vm_images_client: 192.168.250.40
+  # Set true only when truenas_nfs.yaml owns both exports and the NFS service.
   nfs_policy_managed: false
