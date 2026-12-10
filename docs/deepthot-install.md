@@ -2,7 +2,8 @@
 
 ![The Deepthot lounge, with a mug waiting for you](../ai-twiddles/www/images/02-minimalist-lounge-labeled-mug.webp)
 
-*Draft for release review. The Magrathea run passed for fresh installs.*
+*Draft for release review. The integrated Magrathea evidence covers IPA,
+TrueNAS and PBS. The Services-first walkthrough still needs a clean run.*
 
 Pull up a chair. I wanted a little corner of the internet I could run myself.
 Then I wanted to be able to put it back together after something ate the
@@ -57,7 +58,8 @@ Write down which device backs each datastore before creating anything.
 ```mermaid
 flowchart LR
     A["Ansible controller"] --> B["Proxmox and independent bootstrap storage"]
-    B --> C["FreeIPA and lab DNS"]
+    B --> S["Services and bootstrap DNS"]
+    S --> C["FreeIPA and lab DNS"]
     B --> D["TrueNAS and home datasets"]
     B --> E["PBS and a dedicated backup disk"]
     C --> F["Ubuntu and Rocky clients"]
@@ -80,10 +82,33 @@ for a guest without optional services. Check its address and SSH, then confirm
 Proxmox reports the guest agent online. This gets the boring bits out of the
 way before a directory server or NAS is involved. I like boring here.
 
-## Add the three lab services
+## Bring up the foundation
 
-These steps cover fresh installs on a Proxmox host you already run. The
-linked PRs contain profiles, command lines and verification results.
+The install order is **Services → FreeIPA → TrueNAS → PBS**. If Services
+needs records from the IPA realm, bring up bootstrap DNS first and come
+back to finish Services once IPA is answering. Keep the isolated lab on
+static addresses and point enrolled lab clients at IPA for their realm.
+
+### Services first
+
+Build the Services VM on independent bootstrap storage and give it a
+static address. Services is the home for BIND and Kea. For the first pass,
+you need working DNS where the IPA installer runs. Verify the intended
+resolver is reachable and answers the parent forward-zone SOA and reverse
+DNS lookups. Let IPA create its own lab zones during installation.
+
+Use `services.yaml` as the reference for BIND, Kea and DDNS. It currently
+contains Deepthot-specific VM and LAN settings, reads host records from
+the BIND role’s `hosts.csv`, and defaults BIND to loopback port 5353 behind
+the existing DNS frontend. Its service activation paths are tied to the
+Pi-hole cutover flags. A fresh Services setup needs its own VM, DNS zone,
+resolver, listener, DHCP scope and private DDNS key settings. The standalone
+activation commands still need a clean-install walkthrough. Until then, an
+existing lab-approved resolver can supply bootstrap DNS for the IPA test.
+Leave Kea off on the static-only lab segment.
+[Services playbook](../services.yaml)
+
+### IPA, TrueNAS and PBS
 
 1. **FreeIPA** gives the lab its accounts and DNS. Bootstrap the Rocky Linux
    server first using `magrathea_ipa.yaml`. Verify the IPA health checks,
@@ -92,6 +117,16 @@ linked PRs contain profiles, command lines and verification results.
    Plan the policy first and check that a repeat run proposes no changes.
    [IPA bootstrap](https://github.com/denebeim/mostly-harmless/pull/69) ·
    [IPA policy](https://github.com/denebeim/mostly-harmless/pull/75)
+
+   **Finish Services here if it needs IPA discovery.** On the bootstrap pass,
+   leave the Services VM unenrolled and set `bind9_import_ipa_discovery: false`.
+   Once IPA is healthy, enable the import only if BIND serves a zone that
+   needs those discovery records. The controller needs the IPA CLI, access
+   to the intended realm and a valid Kerberos ticket. Verify the LDAP and
+   Kerberos SRV answers from the intended client network. Where Services
+   provides DHCP on a separate segment, verify a test lease and its forward
+   and reverse DDNS records there.
+
 2. **TrueNAS** serves the home directories and a separate disposable iSCSI
    test disk. Install the appliance on independent backing, then use
    `truenas_storage.yaml` with the private lab profile. Check the pool and
@@ -136,9 +171,7 @@ covers adoption, backups and rollback separately.
 
 ## Where this meets the rest of Deepthot
 
-The [playbook index](../README.md) lists other pieces from my setup. BIND and
-Kea handle DNS and DHCP on the Deepthot LAN. The lab uses its own IPA DNS
-and static addresses. Eddie's local AI stack and the
+The [playbook index](../README.md) lists other pieces from my setup. Eddie's local AI stack and the
 [Deepthot landing page](../ai-twiddles/www/README.md) have their own install
 paths and dependencies. The landing page needs a Docker host, an existing
 Traefik proxy network and a trusted certificate for the site name.
