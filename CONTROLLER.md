@@ -66,7 +66,7 @@ See [LibreChat on Eddie](roles/librechat/README.md) for tag reconciliation, site
 
 ## Central Docker administration
 
-Authenticate at SSH login. IPA group `docker-admins` controls passwordless `sudo docker` through rule `docker-admin-access` on explicitly listed enrolled hosts. This is root-equivalent access; manage the group in IPA. Keep the host-local `docker` group for service accounts. No Docker TCP listener is needed.
+Authenticate at SSH login. IPA group `docker-admins` controls passwordless `sudo docker` through rule `docker-admin-access` on explicitly listed enrolled hosts. This is root-equivalent access; manage the group in IPA. Keep the host-local `docker` group for service accounts. On enrolled Docker hosts, the Docker role also grants direct socket access to the same IPA `docker-admins` group through a numeric-GID ACL; no per-user list or `.envrc` membership variable is used. A socket-unit override reapplies the grant when the socket is recreated. Reconciliation updates the live ACL without restarting Docker. Set `docker_ipa_socket_access: false` to remove this role's direct-access grant while retaining the separate IPA sudo policy. No Docker TCP listener is needed.
 
 The directory policy is a POSIX `docker-admins` group, the `/usr/bin/docker` sudo command, and the enabled `docker-admin-access` rule for that group and command with option `!authenticate` and order 100. The Docker role adds the enrolled FQDN idempotently for guests tagged both `docker` and `ipa`, using the controller ticket. Direct host membership was verified on this deployment. On retiring a host, remove its rule membership and IPA host record, then remove its scoped SSH trust artifacts. A Docker-only or DMZ VM is outside the IPA rule.
 
