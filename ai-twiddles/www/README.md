@@ -69,15 +69,27 @@ public issuer, sign-in flows and callbacks stay on their existing routes.
    public authentik sign-in and callback. An unexpected public 200 means remove
    the overlay immediately and diagnose the ingress before retrying.
 
-### Read-only findings for #98
+### Verification for #98
 
-The controller received a TLS-verified 200 from IPA's UI. PVE on 8006 and
-PBS on 8007 presented appliance certificates. Their
-`local.deepthot.org` names did not match the certificates, and the
-certificate-matching short names did not validate against the controller's
-trust store. Use the established browser hostname and trusted CA for each
-appliance. The attempted TrueNAS and authentik names did not resolve from
-the controller. Eddie's HTTPS endpoint and the public www HTTPS response
-could not be reached from this context. Verify those origins from a LAN
-browser and verify authentik's actual issuer and public callback before
-acceptance. Populate the directory only with confirmed URLs.
+- The LAN DMZ origin served www over HTTPS and its live script contained
+  all six room themes. The origin runs Traefik 3.5.3. The same origin
+  returned 502 for the apex from this workstation, so verify the Mastodon
+  redirect on the public path and record the baseline before rollout.
+- The controller received a TLS-verified 200 from IPA's UI. The LAN DMZ
+  origin redirected `https://auth.deepthot.org/` to a TLS-verified
+  authentik sign-in page. Public and relying-party callback checks remain
+  part of acceptance.
+- PVE on 8006 and PBS on 8007 presented appliance certificates. Their
+  LAN FQDNs did not match the certificates, and the matching short names
+  failed trust validation. The running TrueNAS guest's LAN address had a
+  reverse DNS name, but its certificate was valid only for `localhost`.
+  Use the established browser hostname and trusted CA for each appliance.
+  Eddie's HTTPS endpoint did not respond from this workstation.
+- Ansible, Compose, JavaScript and whitespace checks passed. A loopback
+  test with Traefik 3.6.1 and nginx 1.28.3 substituted local listen addresses,
+  a local allowlist and fixture destinations. It verified the allowed
+  GET and no-store header, off-LAN and forged-header 404 responses, a
+  denied POST and the exact path. Headless Firefox verified five native
+  launch links across all six themes and no entries on the public-only
+  backend. The fixture used HTTP on loopback, so it does not validate
+  production TLS, network address preservation or public reachability.
