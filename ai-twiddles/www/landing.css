@@ -451,15 +451,11 @@ footer img {
 
 @media (max-width:650px) {
   :root[data-theme="terminal"] .welcome {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  :root[data-theme="terminal"] .intro {
-    padding: 1rem;
-  }
-
-  :root[data-theme="terminal"] #terminal-art {
-    margin-inline-start: -3ch;
+  :root[data-theme="terminal"] .scene {
+    display: none;
   }
 
   .landing-layout {
