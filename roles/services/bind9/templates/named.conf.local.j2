@@ -23,3 +23,11 @@ zone "43.168.192.in-addr.arpa" {
     allow-update { key "{{ bind9_ddns_key_name }}"; };
     allow-transfer { none; };
 };
+{% if bind9_www_lan_ipv4 | length > 0 %}
+
+zone "www.deepthot.org" {
+    type primary;
+    file "/etc/bind/db.www.deepthot.org";
+    allow-transfer { none; };
+};
+{% endif %}

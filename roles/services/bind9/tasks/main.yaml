@@ -45,6 +45,18 @@
       address: "{{ 'none' if bind9_dns_loopback_only | bool else 'any' }}"
   notify: Reload bind9
 
+- name: Deploy the exact-host LAN zone for www.deepthot.org
+  ansible.builtin.template:
+    src: db.www.deepthot.org.j2
+    dest: /etc/bind/db.www.deepthot.org
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkzone www.deepthot.org %s
+  when: bind9_www_lan_ipv4 | length > 0
+  diff: false
+  notify: Reload bind9
+
 - name: Deploy BIND9 named.conf.local
   ansible.builtin.template:
     src: named.conf.local.j2
@@ -52,6 +64,8 @@
     owner: root
     group: bind
     mode: "0640"
+    validate: named-checkconf %s
+  diff: false
   notify: Reload bind9
 
 - name: Deploy initial BIND9 forward and reverse zone files (preserve DDNS journals)

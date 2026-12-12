@@ -1451,3 +1451,30 @@ rewriting its date. The image workflow is now on main through PR #64; worker
 commissioning remains separate. This edit changes documentation only. Existing
 Git history and other previously published files have not been rewritten or
 claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
+
+### 2026-12-12 — Restore the landing-page split DNS (#98)
+
+- Confirmed that both Pi-hole and BIND return the public alias on Services.
+  BIND logged removal of the exact-host zone during a December 2 reload.
+  The November zone file remains on disk and passes `named-checkzone`.
+  Its address still serves HTTPS 200 with standard certificate verification.
+  The original role change, `955c02f`, exists on a local branch outside main.
+- Reuse the exact-host zone in PR #99. Persist `bind9_www_lan_ipv4` in the
+  private Services host variables used for every Services run. Supply the
+  verified LAN address from the previous zone. An empty value omits the zone
+  declaration and leaves the zone file available for recovery.
+- Before approval for a live apply, verify an independent backup and take a
+  pre-change VM snapshot. Capture the existing BIND files and their modes
+  in a protected backup, then review the Services check-mode plan for
+  unrelated changes. Roll back DNS by restoring the prior zone and config
+  files, validating with `named-checkconf -z`, and reloading named. Restore
+  the prior private inventory value as part of rollback.
+- After an approved apply, verify authoritative A and SOA answers from BIND,
+  the LAN-facing resolver's address, certificate-verified HTTPS without an
+  address override, and the unchanged public alias from an outside client.
+  Repeat the Services run and verify zero changes from the split-DNS tasks
+  and stable DNS answers before continuing portal acceptance.
+- Offline Services syntax check passed. The enabled and disabled fixtures
+  passed BIND configuration and zone validation. The repeat fixture run
+  reported zero changes. The live read-only check also confirmed the public
+  authoritative CNAME. Production apply and post-apply verification are pending.
