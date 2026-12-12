@@ -1478,3 +1478,27 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   passed BIND configuration and zone validation. The repeat fixture run
   reported zero changes. The live read-only check also confirmed the public
   authoritative CNAME. Production apply and post-apply verification are pending.
+
+### 2026-12-12 — Corrected #98 appliance scope
+
+- #98 and #99 now require a working themed GUI on each Guide hostname and
+  the original native GUI on its existing origin. The deployed www cards
+  remain native links and do not satisfy this acceptance requirement.
+- Prepared opt-in exact-host LAN zones for the five Guide names. Private
+  inventory selects only hostnames whose restricted ingress is ready.
+  The default keeps the existing www zone alone. No live records or routes
+  were changed for this slice.
+- Services syntax and offline BIND configuration and zone validation passed.
+  A second offline Ansible run reported zero changes. This does not establish
+  live DNS convergence for the new hostnames.
+- Verified native LAN endpoint reachability for PVE, TrueNAS, PBS and IPA.
+  IPA returned TLS-verified 200. PVE, TrueNAS and PBS presented certificates
+  without the requested local hostname. The requested native Authentik
+  hostname did not resolve here. The established Authentik ingress returned
+  a TLS-verified 302 over the LAN path. No authenticated operation or
+  provider callback was exercised.
+- Start appliance acceptance with Authentik's hostname-specific Brand
+  after confirming its native entry, the installed version and approved
+  reverse-angle art. Check upstream TLS and separate login sessions for
+  each other appliance before enabling its route. Keep the public issuer and
+  callbacks intact and keep #81 outside the management allowlist.

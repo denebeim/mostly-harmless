@@ -7,3 +7,4 @@ bind9_dns_loopback_only: false
 bind9_cutover_pihole: false
 bind9_import_ipa_discovery: true
 bind9_www_lan_ipv4: ""
+bind9_guide_lan_hosts: []

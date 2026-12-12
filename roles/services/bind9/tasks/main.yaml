@@ -45,15 +45,44 @@
       address: "{{ 'none' if bind9_dns_loopback_only | bool else 'any' }}"
   notify: Reload bind9
 
+- name: Validate the private Guide DNS selection
+  ansible.builtin.assert:
+    that:
+      - bind9_www_lan_ipv4 | length > 0
+      - bind9_guide_lan_hosts | type_debug == 'list'
+      - bind9_guide_lan_hosts | unique | length == bind9_guide_lan_hosts | length
+      - >-
+        bind9_guide_lan_hosts
+        | difference(['heartogold', 'freenas', 'pbs', 'ipa', 'authentik'])
+        | length == 0
+    fail_msg: Select distinct approved Guide hostnames and set the LAN ingress address.
+  when: bind9_guide_lan_hosts | length > 0
+
 - name: Deploy the exact-host LAN zone for www.deepthot.org
   ansible.builtin.template:
-    src: db.www.deepthot.org.j2
+    src: db.deepthot-exact-host.j2
     dest: /etc/bind/db.www.deepthot.org
     owner: root
     group: bind
     mode: "0644"
     validate: named-checkzone www.deepthot.org %s
+  vars:
+    bind9_exact_host_ipv4: "{{ bind9_www_lan_ipv4 }}"
   when: bind9_www_lan_ipv4 | length > 0
+  diff: false
+  notify: Reload bind9
+
+- name: Deploy the exact-host LAN zones for selected Guide hosts
+  ansible.builtin.template:
+    src: db.deepthot-exact-host.j2
+    dest: "/etc/bind/db.{{ item }}.deepthot.org"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: "named-checkzone {{ item }}.deepthot.org %s"
+  vars:
+    bind9_exact_host_ipv4: "{{ bind9_www_lan_ipv4 }}"
+  loop: "{{ bind9_guide_lan_hosts | sort }}"
   diff: false
   notify: Reload bind9
 

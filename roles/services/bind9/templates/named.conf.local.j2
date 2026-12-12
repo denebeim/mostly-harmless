@@ -31,3 +31,11 @@ zone "www.deepthot.org" {
     allow-transfer { none; };
 };
 {% endif %}
+{% for appliance in bind9_guide_lan_hosts | sort %}
+
+zone "{{ appliance }}.deepthot.org" {
+    type primary;
+    file "/etc/bind/db.{{ appliance }}.deepthot.org";
+    allow-transfer { none; };
+};
+{% endfor %}
