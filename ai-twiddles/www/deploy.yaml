@@ -4,8 +4,33 @@
   gather_facts: false
   vars:
     deepthot_www_root: /home/ansible/deployments/deepthot-www
+    deepthot_www_lan_enabled: false
+    deepthot_www_lan_services: []
 
   tasks:
+    - name: Check the opt-in LAN service directory before changing files
+      when: deepthot_www_lan_enabled | bool
+      block:
+        - name: Require the five core appliances
+          ansible.builtin.assert:
+            that:
+              - deepthot_www_lan_services | type_debug == 'list'
+              - deepthot_www_lan_services | map(attribute='name') | unique | length == deepthot_www_lan_services | length
+              - >-
+                ['PVE', 'PBS', 'IPA', 'authentik', 'TrueNAS']
+                | difference(deepthot_www_lan_services | map(attribute='name') | list)
+                | length == 0
+
+        - name: Require plain HTTPS appliance destinations
+          ansible.builtin.assert:
+            that:
+              - item.keys() | difference(['name', 'description', 'url']) | length == 0
+              - item.name is string and item.name | length > 0
+              - item.description is string
+              - item.url is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^?#@\s]*)?$')
+          loop: "{{ deepthot_www_lan_services }}"
+          no_log: true
+
     - name: Create the static site directories
       ansible.builtin.file:
         path: "{{ deepthot_www_root }}/{{ item }}"
@@ -44,10 +69,40 @@
         dest: "{{ deepthot_www_root }}/compose.yaml"
         mode: '0644'
 
+    - name: Prepare the private directory outside the public document root
+      when: deepthot_www_lan_enabled | bool
+      block:
+        - name: Create the private configuration directory
+          ansible.builtin.file:
+            path: "{{ deepthot_www_root }}/lan"
+            state: directory
+            mode: '0755'
+
+        - name: Copy the private route and nginx configuration
+          ansible.builtin.copy:
+            src: "{{ playbook_dir }}/{{ item }}"
+            dest: "{{ deepthot_www_root }}/{{ item }}"
+            mode: '0644'
+          loop:
+            - compose.lan.yaml
+            - lan/default.conf
+
+        - name: Write the private appliance directory
+          ansible.builtin.copy:
+            content: |
+              {{ deepthot_www_lan_services | to_nice_json }}
+            dest: "{{ deepthot_www_root }}/lan/infrastructure.json"
+            mode: '0644'
+          no_log: true
+
     - name: Reconcile nginx on the existing Traefik network
       become: true
       community.docker.docker_compose_v2:
         project_src: "{{ deepthot_www_root }}"
+        files: >-
+          {{ ['compose.yaml', 'compose.lan.yaml'] if deepthot_www_lan_enabled | bool
+             else ['compose.yaml'] }}
+        remove_orphans: true
         state: present
         wait: true
 
