@@ -1506,3 +1506,23 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   for the native entry under the corrected naming matrix and
   `auth.deepthot.org` for the themed entry. The latter already carries
   public sign-in flows, which must be preserved. No Authentik route changed.
+
+- The owner reported both Authentik names unavailable. Suspended themed
+  acceptance and inspected production read-only. The server, worker,
+  PostgreSQL and Redis were healthy. The published service health
+  endpoints both returned 200. The existing DMZ router still forwards
+  `auth.deepthot.org` to the Authentik HTTP listener on Services; forced
+  through that ingress with its original hostname and TLS, the sign-in
+  page returned 200.
+- Services' LAN-facing resolver already supplies a local answer for
+  `auth.deepthot.org`. Direct BIND returns the public CNAME, and a fresh
+  workstation system lookup also selected the public address, which
+  refused 443 from the LAN. The existing native alias resolves to a
+  different machine than the current Authentik deployment, and its
+  HTTPS connection failed. External reachability and a relying-party
+  callback remain unverified. The www deployment did not change the
+  Authentik router or issuer.
+- Proposed first recovery is to route only `auth.deepthot.org` to the
+  existing LAN resolver on the affected workstation and verify normal
+  sign-in and the callback. Confirm the intended native entry before
+  changing its DNS or adding ingress. No production mutation made.
