@@ -93,3 +93,6 @@ public issuer, sign-in flows and callbacks stay on their existing routes.
   launch links across all six themes and no entries on the public-only
   backend. The fixture used HTTP on loopback, so it does not validate
   production TLS, network address preservation or public reachability.
+
+Terminal Void bundles Viacheslav Slavinsky's [GlassTTY VT220](https://github.com/svofski/glasstty/tree/2bed112c6844db70fbd857ab138d3fc283439102)
+under [The Unlicense](Glass_TTY_VT220.LICENSE).

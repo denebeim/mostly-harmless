@@ -46,7 +46,7 @@
         dest: "{{ deepthot_www_root }}/site/history.html"
         mode: '0644'
 
-    - name: Copy the landing page, styles and scripts
+    - name: Copy the landing page, styles, scripts and terminal font
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/{{ item }}"
         dest: "{{ deepthot_www_root }}/site/{{ item }}"
@@ -55,6 +55,8 @@
         - index.html
         - landing.css
         - landing.js
+        - Glass_TTY_VT220.ttf
+        - Glass_TTY_VT220.LICENSE
 
     - name: Copy the web-sized illustrations
       ansible.builtin.copy:
