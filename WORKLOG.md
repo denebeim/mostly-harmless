@@ -1502,3 +1502,7 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   reverse-angle art. Check upstream TLS and separate login sessions for
   each other appliance before enabling its route. Keep the public issuer and
   callbacks intact and keep #81 outside the management allowlist.
+- Joy confirmed the Authentik hostname is `auth`. Use `auth.local.deepthot.org`
+  for the native entry under the corrected naming matrix and
+  `auth.deepthot.org` for the themed entry. The latter already carries
+  public sign-in flows, which must be preserved. No Authentik route changed.

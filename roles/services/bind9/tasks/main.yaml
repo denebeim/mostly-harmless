@@ -53,7 +53,7 @@
       - bind9_guide_lan_hosts | unique | length == bind9_guide_lan_hosts | length
       - >-
         bind9_guide_lan_hosts
-        | difference(['heartogold', 'freenas', 'pbs', 'ipa', 'authentik'])
+        | difference(['heartogold', 'freenas', 'pbs', 'ipa', 'auth'])
         | length == 0
     fail_msg: Select distinct approved Guide hostnames and set the LAN ingress address.
   when: bind9_guide_lan_hosts | length > 0
