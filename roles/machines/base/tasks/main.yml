@@ -7,7 +7,9 @@
   ansible.builtin.command: cloud-init status --wait --long
   register: cloud_init
   changed_when: false
-  failed_when: cloud_init.rc not in [0, 2]
+  failed_when: >-
+    cloud_init.rc != 0 and not (cloud_init.rc == 2 and
+    'status: done' in cloud_init.stdout and 'errors: []' in cloud_init.stdout)
 
 - name: Grow the declared guest root filesystem
   ansible.builtin.include_tasks: grow_root.yml
@@ -26,7 +28,6 @@
     name: qemu-guest-agent
     state: started
     enabled: true
-  failed_when: false # Allow static units or units without [Install] to pass
 
 - name: Set the site timezone
   community.general.timezone:
