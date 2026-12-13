@@ -8,3 +8,4 @@ bind9_cutover_pihole: false
 bind9_import_ipa_discovery: true
 bind9_www_lan_ipv4: ""
 bind9_guide_lan_hosts: []
+bind9_deepthot_lan_zone: ""

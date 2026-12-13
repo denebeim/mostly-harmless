@@ -1526,3 +1526,25 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   existing LAN resolver on the affected workstation and verify normal
   sign-in and the callback. Confirm the intended native entry before
   changing its DNS or adding ingress. No production mutation made.
+
+### 2026-12-12 — Restore the authoritative LAN deepthot.org zone
+
+- Joy approved replacing the exact-host www override with one authoritative
+  LAN zone on Services. The initial LAN zone uses a read-only export of
+  stable public records, overrides www and auth to the DMZ, and preserves
+  the independently served local zone. Public Cloudflare records were
+  left alone. The inventory is private. Guide records await their routes.
+- Verified the existing independent Services backup, saved a separate
+  protected BIND configuration archive, and took a VM snapshot. Loaded
+  and validated the new zone with named-checkzone and named-checkconf.
+  The repeat scoped apply made zero changes.
+- Both www and auth returned the LAN A and no public alias for AAAA
+  through the LAN resolver. Cloudflare still returned the public CNAME
+  for both. IPA, FreeNAS, Heartogold and PBS native DNS still resolved.
+  The wired workstation profile now routes the LAN zone through Services.
+  Repeated normal HTTPS requests returned 200 for Authentik sign-in,
+  and the www LAN menu also returned 200.
+- Rollback is to restore the saved BIND configuration, remove the new
+  zone input from private inventory, validate and reload BIND. Existing
+  child zones and the old www zone file are available for rollback.
+  Eddie and authenticated callback verification remain separate.
