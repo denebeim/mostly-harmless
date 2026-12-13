@@ -23,3 +23,26 @@ zone "43.168.192.in-addr.arpa" {
     allow-update { key "{{ bind9_ddns_key_name }}"; };
     allow-transfer { none; };
 };
+{% if bind9_deepthot_lan_zone | length > 0 %}
+
+zone "deepthot.org" {
+    type primary;
+    file "/etc/bind/db.deepthot.org.lan";
+    allow-transfer { none; };
+};
+{% elif bind9_www_lan_ipv4 | length > 0 %}
+
+zone "www.deepthot.org" {
+    type primary;
+    file "/etc/bind/db.www.deepthot.org";
+    allow-transfer { none; };
+};
+{% endif %}
+{% for appliance in bind9_guide_lan_hosts | sort %}
+
+zone "{{ appliance }}.deepthot.org" {
+    type primary;
+    file "/etc/bind/db.{{ appliance }}.deepthot.org";
+    allow-transfer { none; };
+};
+{% endfor %}

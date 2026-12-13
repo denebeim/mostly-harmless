@@ -45,6 +45,66 @@
       address: "{{ 'none' if bind9_dns_loopback_only | bool else 'any' }}"
   notify: Reload bind9
 
+- name: Deploy the private deepthot.org zone
+  when: bind9_deepthot_lan_zone | length > 0
+  block:
+    - name: Reject Guide child zones when using the full LAN zone
+      ansible.builtin.assert:
+        that: bind9_guide_lan_hosts | length == 0
+        fail_msg: Define Guide records in the private deepthot.org zone.
+
+    - name: Install the authoritative LAN zone file
+      ansible.builtin.copy:
+        content: "{{ bind9_deepthot_lan_zone }}"
+        dest: /etc/bind/db.deepthot.org.lan
+        owner: root
+        group: bind
+        mode: "0644"
+        validate: named-checkzone deepthot.org %s
+      diff: false
+      notify: Reload bind9
+
+- name: Validate the private Guide DNS selection
+  ansible.builtin.assert:
+    that:
+      - bind9_www_lan_ipv4 | length > 0
+      - bind9_guide_lan_hosts | type_debug == 'list'
+      - bind9_guide_lan_hosts | unique | length == bind9_guide_lan_hosts | length
+      - >-
+        bind9_guide_lan_hosts
+        | difference(['heartogold', 'freenas', 'pbs', 'ipa', 'auth'])
+        | length == 0
+    fail_msg: Select distinct approved Guide hostnames and set the LAN ingress address.
+  when: bind9_guide_lan_hosts | length > 0
+
+- name: Deploy the exact-host LAN zone for www.deepthot.org
+  ansible.builtin.template:
+    src: db.deepthot-exact-host.j2
+    dest: /etc/bind/db.www.deepthot.org
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkzone www.deepthot.org %s
+  vars:
+    bind9_exact_host_ipv4: "{{ bind9_www_lan_ipv4 }}"
+  when: bind9_www_lan_ipv4 | length > 0 and bind9_deepthot_lan_zone | length == 0
+  diff: false
+  notify: Reload bind9
+
+- name: Deploy the exact-host LAN zones for selected Guide hosts
+  ansible.builtin.template:
+    src: db.deepthot-exact-host.j2
+    dest: "/etc/bind/db.{{ item }}.deepthot.org"
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: "named-checkzone {{ item }}.deepthot.org %s"
+  vars:
+    bind9_exact_host_ipv4: "{{ bind9_www_lan_ipv4 }}"
+  loop: "{{ bind9_guide_lan_hosts | sort }}"
+  diff: false
+  notify: Reload bind9
+
 - name: Deploy BIND9 named.conf.local
   ansible.builtin.template:
     src: named.conf.local.j2
@@ -52,6 +112,8 @@
     owner: root
     group: bind
     mode: "0640"
+    validate: named-checkconf %s
+  diff: false
   notify: Reload bind9
 
 - name: Deploy initial BIND9 forward and reverse zone files (preserve DDNS journals)

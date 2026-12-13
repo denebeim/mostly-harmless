@@ -1,0 +1,10 @@
+$TTL 300
+@ IN SOA localhost. hostmaster.deepthot.org. (
+    1          ; serial for this local primary with no transfers
+    3600       ; refresh
+    600        ; retry
+    86400      ; expire
+    300        ; negative cache TTL
+)
+@ IN NS localhost.
+@ IN A {{ bind9_exact_host_ipv4 }}

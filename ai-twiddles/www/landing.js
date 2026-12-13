@@ -121,3 +121,42 @@ calendar.addEventListener('change', () => {
 });
 renderDate();
 calendar.hidden = false;
+
+
+// Appliance links come from the LAN route and inherit the selected room.
+async function loadInfrastructure() {
+  const response = await fetch('/_lan/infrastructure.json', {
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+  });
+  if (!response.ok) return;
+
+  const services = await response.json();
+  if (!Array.isArray(services)) return;
+  const section = document.querySelector('#infrastructure');
+  const nav = section.querySelector('nav');
+  for (const service of services) {
+    if (typeof service?.name !== 'string' ||
+        typeof service.description !== 'string' ||
+        typeof service.url !== 'string' ||
+        !URL.canParse(service.url)) continue;
+    const url = new URL(service.url);
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        url.search || url.hash) continue;
+
+    const link = document.createElement('a');
+    link.href = url.href;
+    link.rel = 'noreferrer';
+    const name = document.createElement('h2');
+    name.textContent = service.name;
+    const description = document.createElement('p');
+    description.textContent = service.description;
+    link.append(name, description);
+    nav.append(link);
+  }
+  section.hidden = !nav.childElementCount;
+}
+
+// Outside the LAN the public server has no directory at this path.
+loadInfrastructure().catch(() => {});

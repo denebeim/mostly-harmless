@@ -1,3 +1,9 @@
+@font-face {
+  font-family: "Glass TTY VT220";
+  src: url("Glass_TTY_VT220.ttf") format("truetype");
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --bg: #151316;
@@ -58,17 +64,62 @@
 }
 
 [data-theme="terminal"] {
-  --bg: #080c09;
-  --panel: #101910;
-  --text: #90d698;
-  --muted: #87bc8c;
-  --accent: #a1eaa8;
-  --ink: #101910;
-  --edge: #527c57;
+  --bg: #08110b;
+  --panel: #0d1b11;
+  --text: #b0f5b7;
+  --muted: #9bd4a3;
+  --accent: #c1ffca;
+  --ink: #0b170f;
+  --edge: #557c5d;
   --radius: 0;
-  --heading: monospace;
-  --body: monospace;
-  --button: monospace;
+  --body: "Glass TTY VT220", monospace;
+  --heading: var(--body);
+  --button: var(--body);
+}
+
+:root[data-theme="terminal"] body {
+  background-image: radial-gradient(ellipse at top, #122519, var(--bg) 72%);
+  font-size: 1.25rem;
+}
+
+:root[data-theme="terminal"] :is(.masthead h1, .welcome h2, #terminal-art) {
+  text-shadow: 0 0 .35rem rgb(132 255 153 / 32%);
+}
+
+:root[data-theme="terminal"] .welcome {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+:root[data-theme="terminal"] .intro {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme="terminal"] .scene {
+  min-width: 0;
+  overflow: hidden;
+  place-items: center start;
+  background:
+    radial-gradient(ellipse at center, #1b3825 0%, transparent 78%),
+    repeating-linear-gradient(transparent 0 3px, rgb(0 0 0 / 12%) 3px 4px);
+  box-shadow: inset 0 0 2rem rgb(0 0 0 / 32%);
+}
+
+:root[data-theme="terminal"] #terminal-art {
+  margin: 0;
+  max-width: none;
+  overflow: visible;
+  font: 1.25rem/1.05 var(--body);
+  letter-spacing: normal;
+  font-variant-ligatures: none;
+  white-space: pre;
+}
+
+@media (forced-colors: active) {
+  :root[data-theme="terminal"] .scene {
+    background: none;
+    box-shadow: none;
+  }
 }
 
 [data-theme="joy"] {
@@ -399,6 +450,14 @@ footer img {
 }
 
 @media (max-width:650px) {
+  :root[data-theme="terminal"] .welcome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-theme="terminal"] .scene {
+    display: none;
+  }
+
   .landing-layout {
     grid-template-columns: minmax(0, 1fr);
   }

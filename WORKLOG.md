@@ -1451,3 +1451,100 @@ rewriting its date. The image workflow is now on main through PR #64; worker
 commissioning remains separate. This edit changes documentation only. Existing
 Git history and other previously published files have not been rewritten or
 claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
+
+### 2026-12-12 — Restore the landing-page split DNS (#98)
+
+- Confirmed that both Pi-hole and BIND return the public alias on Services.
+  BIND logged removal of the exact-host zone during a December 2 reload.
+  The November zone file remains on disk and passes `named-checkzone`.
+  Its address still serves HTTPS 200 with standard certificate verification.
+  The original role change, `955c02f`, exists on a local branch outside main.
+- Reuse the exact-host zone in PR #99. Persist `bind9_www_lan_ipv4` in the
+  private Services host variables used for every Services run. Supply the
+  verified LAN address from the previous zone. An empty value omits the zone
+  declaration and leaves the zone file available for recovery.
+- Before approval for a live apply, verify an independent backup and take a
+  pre-change VM snapshot. Capture the existing BIND files and their modes
+  in a protected backup, then review the Services check-mode plan for
+  unrelated changes. Roll back DNS by restoring the prior zone and config
+  files, validating with `named-checkconf -z`, and reloading named. Restore
+  the prior private inventory value as part of rollback.
+- After an approved apply, verify authoritative A and SOA answers from BIND,
+  the LAN-facing resolver's address, certificate-verified HTTPS without an
+  address override, and the unchanged public alias from an outside client.
+  Repeat the Services run and verify zero changes from the split-DNS tasks
+  and stable DNS answers before continuing portal acceptance.
+- Offline Services syntax check passed. The enabled and disabled fixtures
+  passed BIND configuration and zone validation. The repeat fixture run
+  reported zero changes. The live read-only check also confirmed the public
+  authoritative CNAME. Production apply and post-apply verification are pending.
+
+### 2026-12-12 — Corrected #98 appliance scope
+
+- #98 and #99 now require a working themed GUI on each Guide hostname and
+  the original native GUI on its existing origin. The deployed www cards
+  remain native links and do not satisfy this acceptance requirement.
+- Prepared opt-in exact-host LAN zones for the five Guide names. Private
+  inventory selects only hostnames whose restricted ingress is ready.
+  The default keeps the existing www zone alone. No live records or routes
+  were changed for this slice.
+- Services syntax and offline BIND configuration and zone validation passed.
+  A second offline Ansible run reported zero changes. This does not establish
+  live DNS convergence for the new hostnames.
+- Verified native LAN endpoint reachability for PVE, TrueNAS, PBS and IPA.
+  IPA returned TLS-verified 200. PVE, TrueNAS and PBS presented certificates
+  without the requested local hostname. The requested native Authentik
+  hostname did not resolve here. The established Authentik ingress returned
+  a TLS-verified 302 over the LAN path. No authenticated operation or
+  provider callback was exercised.
+- Start appliance acceptance with Authentik's hostname-specific Brand
+  after confirming its native entry, the installed version and approved
+  reverse-angle art. Check upstream TLS and separate login sessions for
+  each other appliance before enabling its route. Keep the public issuer and
+  callbacks intact and keep #81 outside the management allowlist.
+- Joy confirmed the Authentik hostname is `auth`. Use `auth.local.deepthot.org`
+  for the native entry under the corrected naming matrix and
+  `auth.deepthot.org` for the themed entry. The latter already carries
+  public sign-in flows, which must be preserved. No Authentik route changed.
+
+- The owner reported both Authentik names unavailable. Suspended themed
+  acceptance and inspected production read-only. The server, worker,
+  PostgreSQL and Redis were healthy. The published service health
+  endpoints both returned 200. The existing DMZ router still forwards
+  `auth.deepthot.org` to the Authentik HTTP listener on Services; forced
+  through that ingress with its original hostname and TLS, the sign-in
+  page returned 200.
+- Services' LAN-facing resolver already supplies a local answer for
+  `auth.deepthot.org`. Direct BIND returns the public CNAME, and a fresh
+  workstation system lookup also selected the public address, which
+  refused 443 from the LAN. The existing native alias resolves to a
+  different machine than the current Authentik deployment, and its
+  HTTPS connection failed. External reachability and a relying-party
+  callback remain unverified. The www deployment did not change the
+  Authentik router or issuer.
+- Proposed first recovery is to route only `auth.deepthot.org` to the
+  existing LAN resolver on the affected workstation and verify normal
+  sign-in and the callback. Confirm the intended native entry before
+  changing its DNS or adding ingress. No production mutation made.
+
+### 2026-12-12 — Restore the authoritative LAN deepthot.org zone
+
+- Joy approved replacing the exact-host www override with one authoritative
+  LAN zone on Services. The initial LAN zone uses a read-only export of
+  stable public records, overrides www and auth to the DMZ, and preserves
+  the independently served local zone. Public Cloudflare records were
+  left alone. The inventory is private. Guide records await their routes.
+- Verified the existing independent Services backup, saved a separate
+  protected BIND configuration archive, and took a VM snapshot. Loaded
+  and validated the new zone with named-checkzone and named-checkconf.
+  The repeat scoped apply made zero changes.
+- Both www and auth returned the LAN A and no public alias for AAAA
+  through the LAN resolver. Cloudflare still returned the public CNAME
+  for both. IPA, FreeNAS, Heartogold and PBS native DNS still resolved.
+  The wired workstation profile now routes the LAN zone through Services.
+  Repeated normal HTTPS requests returned 200 for Authentik sign-in,
+  and the www LAN menu also returned 200.
+- Rollback is to restore the saved BIND configuration, remove the new
+  zone input from private inventory, validate and reload BIND. Existing
+  child zones and the old www zone file are available for rollback.
+  Eddie and authenticated callback verification remain separate.
