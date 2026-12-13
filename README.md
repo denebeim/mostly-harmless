@@ -2,6 +2,8 @@
 
 Mostly Harmless is how I keep track of what makes Deepthot work and how to put it back together when something goes sideways. If you’re wondering where to start, here’s what the playbooks do. The [controller guide](CONTROLLER.md) covers setup and how to run them.
 
+For installation and deployment, start with the [Deepthot installation guide](docs/deepthot-install.md).
+
 Future work lives in the [Mostly Harmless roadmap](https://github.com/users/denebeim/projects/2).
 Start or resume a task from its issue URL using the [worker protocol](AGENTS.md).
 The [decision record](docs/decisions.md) explains current choices and explicit reversals.
@@ -13,7 +15,7 @@ The [decision record](docs/decisions.md) explains current choices and explicit r
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
 | [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
 | [`truenas_storage.yaml`](truenas_storage.yaml) | Plans or applies the isolated TrueNAS pool, NFS homes export, and iSCSI target from a lab profile. |
-| [`truenas_nfs.yaml`](truenas_nfs.yaml) | Captures TrueNAS NFS policy into a private profile and plans or applies a lab reproduction. |
+| [`truenas_nfs.yaml`](truenas_nfs.yaml) | Captures and checks existing TrueNAS NFS policy, or plans and applies an isolated lab reproduction. |
 | [`pbs_service.yaml`](pbs_service.yaml) | Plans or reconciles a pinned Proxmox Backup Server datastore on independent block storage. |
 | [`services.yaml`](services.yaml) | Configures the Services VM, BIND9 DNS, Kea DHCP and Authentik. |
 | [`authentik.yaml`](authentik.yaml) | Deploys the Authentik identity service on its inventory target. |

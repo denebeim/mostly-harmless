@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Capture TrueNAS NFS policy or reproduce it on a pinned lab appliance."""
+"""Capture or compare TrueNAS NFS policy, with reconciliation for isolated labs."""
 
 import ipaddress
 import json
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from truenas_storage import Appliance, Middleware, appliance_lock, require
 
@@ -33,9 +33,11 @@ def capture(source):
     require(uuid.lower() == source["vm_uuid"].lower(), "Wrong guest UUID")
     version = appliance.call("system.version")
     require(version == source["version"], "Wrong TrueNAS version")
+
     def snapshot():
         nfs = appliance.find("service", {"service": "nfs"})
-        require(nfs is not None, "No NFS service")
+        require(nfs is not None and nfs["state"] in {"RUNNING", "STOPPED"},
+                "Unexpected NFS service state during capture")
         shares = appliance.call("sharing.nfs.query")
         return {
             "version": version,
@@ -58,6 +60,54 @@ def normalized(row, fields):
         if isinstance(value, list):
             result[field] = sorted(value)
     return result
+
+
+def index_shares(shares):
+    require(isinstance(shares, list), "Expected a list of captured NFS exports")
+    indexed = {}
+    for share in shares:
+        require(isinstance(share, dict) and set(share) == set(SHARE_FIELDS),
+                "Unexpected captured NFS export fields")
+        path = share["path"]
+        require(isinstance(path, str) and path not in indexed,
+                "Invalid or duplicate captured NFS export path")
+        indexed[path] = normalized(share, SHARE_FIELDS)
+    return indexed
+
+
+def check_policy(profile, policy_path):
+    # A capture is data. Load it here so Ansible never templates the policy fields.
+    with Path(policy_path).open(encoding="utf-8") as stream:
+        capture_file = json.load(stream)
+    require(isinstance(capture_file, dict) and isinstance(capture_file.get("truenas_nfs_policy"), dict),
+            "Expected a TrueNAS NFS capture")
+    expected = capture_file["truenas_nfs_policy"]
+    flags = ("start_on_boot", "running")
+    require(set(expected) == {"version", "nfs", "shares", *flags}
+            and all(type(expected[field]) is bool for field in flags),
+            "Unexpected captured NFS policy fields")
+    require(expected["version"] == profile["version"], "NFS policy version must match the target")
+    require(isinstance(expected["nfs"], dict) and set(expected["nfs"]) == set(NFS_FIELDS),
+            "Unexpected captured NFS service fields")
+    expected_nfs = normalized(expected["nfs"], NFS_FIELDS)
+    expected_shares = index_shares(expected["shares"])
+
+    live = capture(profile)
+    live_shares = index_shares(live["shares"])
+    settings = [field for field in NFS_FIELDS if expected_nfs[field] != live["nfs"][field]]
+    service_flags = [field for field in flags if expected[field] != live[field]]
+    exports = {
+        "added": len(live_shares.keys() - expected_shares.keys()),
+        "missing": len(expected_shares.keys() - live_shares.keys()),
+        "changed": sum(live_shares[path] != expected_shares[path]
+                       for path in expected_shares.keys() & live_shares.keys()),
+    }
+    return {
+        "drift_count": len(settings) + len(service_flags) + sum(exports.values()),
+        "nfs_settings": settings,
+        "service_flags": service_flags,
+        "exports": exports,
+    }
 
 
 def plan(appliance, policy):
@@ -150,12 +200,18 @@ def reconcile_locked(appliance, policy, apply):
 
 def main():
     request = json.load(sys.stdin)
-    if request["operation"] == "capture":
+    operation = request["operation"]
+    apply = request["apply"] if operation == "reconcile" else request.get("apply", False)
+    require(operation in {"capture", "check", "reconcile"} and type(apply) is bool,
+            "Invalid NFS operation")
+    require(operation == "reconcile" or not apply,
+            "Capture and check cannot apply changes")
+    if operation == "capture":
         result = capture(request["profile"])
+    elif operation == "check":
+        result = check_policy(request["profile"], request["policy_path"])
     else:
-        require(request["operation"] == "reconcile" and type(request["apply"]) is bool,
-                "Invalid NFS operation")
-        result = reconcile(request["profile"], request["policy"], request["apply"])
+        result = reconcile(request["profile"], request["policy"], apply)
     print(json.dumps(result, indent=2))
 
 

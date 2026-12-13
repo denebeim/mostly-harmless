@@ -1,0 +1,4 @@
+---
+# Enrolled hosts use the existing central docker-admins group for direct access.
+# Disabling this removes only this role's grant; IPA sudo access is independent.
+docker_ipa_socket_access: true
