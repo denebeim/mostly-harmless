@@ -2325,3 +2325,14 @@ inference context. Verified identity-provider discovery read-only.
 Household acceptance still requires validated OIDC client registration,
 allow and deny tests, and an environment boundary for sessions and tools.
 No household cutover or merge ran. See #52 for the acceptance checklist.
+
+## 2026-12-13 — Private Authentik and session isolation check (#52)
+
+A separate public PKCE app reproduced the existing access decisions for all
+six active identities tested, with three allowed and three denied. Browser
+testing used disposable identities. Two allowed accounts signed in and
+Authentik rejected an authenticated outsider. Anonymous session access
+returned HTTP 401. The second allowed account could list and read the
+first account's synthetic conversation, so the shared gateway fails session
+isolation. Household rollout remains blocked. Temporary test resources were
+removed. The live route and portal work were left alone. No merge ran.
