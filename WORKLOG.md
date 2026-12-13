@@ -2315,3 +2315,13 @@ diagnostics and screens the complete serialized profile. All 13 focused
 tests passed, and the live read-only verification still matched production.
 GitGuardian passed on both PRs. Main contains the exact tested tree at
 `e23c122f070bc94d632992c294ed3f27e33f873c`. Issue #87 closed on merge.
+
+## 2026-12-12 — Private native Webapp validation (#52)
+
+Verified that the installed Hermes v0.23.0 supports its native Webapp and
+completed an authenticated browser chat using a reduced-tool test profile
+with disposable state. The full tool configuration exceeded the local
+inference context. Verified identity-provider discovery read-only.
+Household acceptance still requires validated OIDC client registration,
+allow and deny tests, and an environment boundary for sessions and tools.
+No household cutover or merge ran. See #52 for the acceptance checklist.
