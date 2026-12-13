@@ -2336,3 +2336,12 @@ returned HTTP 401. The second allowed account could list and read the
 first account's synthetic conversation, so the shared gateway fails session
 isolation. Household rollout remains blocked. Temporary test resources were
 removed. The live route and portal work were left alone. No merge ran.
+
+## 2026-12-13 — Eddie household cutover checkpoint (#52)
+
+Retired the LibreChat containers and removed the provisioning tag. Database
+volumes and recovery files were retained. Joy approved independent Hermes
+instances for household members. Three individual Authentik app bindings are
+in place. The launch stalled, followed by loss of administrative SSH and
+guest-agent access. Eddie still answers inference requests. Browser access
+and a signed-in chat remain pending. See #52 for current status.
