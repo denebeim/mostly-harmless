@@ -23,4 +23,3 @@ Build eddie, a full, self-contained local AI stack using a local GPU Qwen model,
 If you want to grab it and see how the pieces fit together, run git clone [https://github.com/denebeim/mostly-harmless.git](https://github.com/denebeim/mostly-harmless.git) and look at the README—that will point you straight to the build document.
 
 (And by "will," I mean there's still a few merges I need to get done before I officially drop the 1.0.0 tag, so give me just a bit to button those up.)
-g
