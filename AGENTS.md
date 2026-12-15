@@ -7,6 +7,12 @@ matter for history. Read only the ticket, its recent comments, and linked
 evidence and decisions relevant to the task. The board, an issue, or a prior
 worker's note does not by itself authorize production work.
 
+Record accepted architectural decisions in [docs/decisions.md](docs/decisions.md)
+as part of the change. Link the decision from the ticket so it survives handoff.
+Before assigning addresses or changing DNS or DHCP, read the
+[Deepthot address plan](docs/decisions.md#d009--deepthot-ip-address-allocation)
+and check for differences from the live controller.
+
 ## Claim, work, hand off
 
 1. Read the current checkpoint and comments. Verify the branch, dependent

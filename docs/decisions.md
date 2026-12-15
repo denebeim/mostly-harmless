@@ -3,7 +3,7 @@
 Short architecture decision records preserve the context behind choices. This
 is a record of decisions, not a future-work list; use the
 [roadmap](https://github.com/users/denebeim/projects/2) for work and priorities.
-Entries below were recorded on December 4, 2026. Earlier choices are identified
+The original entries were recorded on December 4, 2026. Earlier choices are identified
 as historical rather than assigned an invented decision date.
 
 When a decision changes, keep the old record, mark it Superseded and link the
@@ -161,3 +161,45 @@ select another release.
 
 Consequence: Newly created VMs that omit a template use Ubuntu 26.04 LTS.
 Existing VMs are not rebuilt or upgraded by changing this default.
+
+## D009 — Deepthot IP address allocation
+
+Status: Accepted by Joy on December 14, 2026.
+
+Keep room for each function to grow. A host's address should give an operator
+a useful clue about its role. This table governs planned allocations on
+`192.168.42.0/24`. Both ends of each range are inclusive.
+
+| Last octet | Purpose | Examples |
+| --- | --- | --- |
+| 0 | Network address | |
+| 1 | Router | router |
+| 2–31 | Low-level systems, authentication, DMZ and core services | services .2, IPA .4, auth .8, DMZ .15, PBS .17 |
+| 32–69 | No category assigned | |
+| 70–99 | User machines | giles .98, willow .99 |
+| 100–129 | Storage and core infrastructure | freenas .115 |
+| 130–159 | Applications | eddie .132 |
+| 160–199 | Services | |
+| 200–239 | Dynamic VMs | |
+| 240–254 | No category assigned | |
+| 255 | Broadcast address | |
+
+The IoT pool is `192.168.43.100–192.168.43.250` on `192.168.43.0/24`.
+The proposed Media category for Plex and Arr has no approved range.
+An unclassified address can already be occupied, as teddy at .69 illustrates.
+
+### How to use this decision
+
+Check live BIND records, Kea reservations and leases before assigning an
+address. The [managed hosts](../roles/services/bind9/files/hosts.csv) and
+[Kea defaults](../roles/services/kea/defaults/main.yaml) describe the
+repository configuration. A DHCP pool change does not revise this policy.
+
+On December 14, 2026, the active controller's `/etc/kea/kea-dhcp4.conf`
+configured .70–199 for user machines. The [capacity increase](https://github.com/denebeim/mostly-harmless/commit/439b2423fbbe09328a95bec52a8d3ce9903d19e2)
+overlaps storage, applications and services. FreeNAS and Eddie had reservations.
+Arr had a DNS record at .131 and no Kea reservation. Reconcile leases and
+capacity before narrowing the pool. This decision authorizes no live changes.
+
+The [original handoff](https://github.com/denebeim/mostly-harmless/blob/88ed7290da8fdb0e3988da3afc49977349214668/ai-twiddles/gemini/isc-services/HANDOFF.md#L20-L31)
+and `6732541:WORKLOG.md` (lines 976–978) preserve the history.
