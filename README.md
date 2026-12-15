@@ -14,6 +14,8 @@ The [decision record](docs/decisions.md) explains current choices and explicit r
 | --- | --- |
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
 | [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
+| [`truenas.yaml`](truenas.yaml) | [Stages a lab appliance from the vendor ISO or verifies an existing recovery](docs/bootstrap-lab/truenas-appliance.md). |
+| [`mergerfs.yaml`](mergerfs.yaml) | Checks the gateway media mounts and export, or explicitly prepares the mergerfs fstab entry. |
 | [`truenas_storage.yaml`](truenas_storage.yaml) | Plans or applies the isolated TrueNAS pool, NFS homes export, and iSCSI target from a lab profile. |
 | [`truenas_nfs.yaml`](truenas_nfs.yaml) | Captures and checks existing TrueNAS NFS policy, or plans and applies an isolated lab reproduction. |
 | [`pbs_service.yaml`](pbs_service.yaml) | Plans or reconciles a pinned Proxmox Backup Server datastore on independent block storage. |
