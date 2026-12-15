@@ -1,0 +1,106 @@
+---
+- name: Manage the media union on the Proxmox host
+  hosts: media_gateway
+  gather_facts: false
+  become: true
+  vars:
+    media_prepare: false
+    media_root: /srv/media/video
+    media_branches:
+      - path: /srv/san/video
+        source: san:/volume1/video
+        version: '4.1'
+      - path: /srv/san2/video
+        source: san2:/mnt/heartogold/video
+        version: '4.2'
+    media_options: >-
+      allow_other,noforget,use_ino,inodecalc=path-hash,category.create=lup,_netdev,noauto,x-systemd.requires=/srv/san/video,x-systemd.requires=/srv/san2/video
+  tasks:
+    - name: Verify the intended gateway
+      ansible.builtin.command: hostname -s
+      register: gateway
+      changed_when: false
+      check_mode: false
+
+    - name: Require one pinned gateway and separate confirmation for preparation
+      ansible.builtin.assert:
+        that:
+          - groups['media_gateway'] | length == 1
+          - gateway.stdout == media_node
+          - media_prepare is boolean
+          - not media_prepare or media_confirm_node | default('') == media_node
+          - media_node | length > 0
+
+    - name: Install mergerfs and NFS utilities only during explicit preparation
+      ansible.builtin.apt:
+        name: [mergerfs, nfs-common]
+        state: present
+      when: media_prepare
+
+    - name: Require both existing NFS mounts before configuring the union
+      ansible.builtin.command:
+        argv: [findmnt, -J, -M, "{{ item.path }}", -o, "SOURCE,FSTYPE,OPTIONS"]
+      loop: "{{ media_branches }}"
+      register: branches
+      changed_when: false
+      check_mode: false
+
+    - name: Validate actual servers and export paths even when aliases differ
+      vars:
+        rows: "{{ (item.stdout | from_json).filesystems }}"
+      ansible.builtin.assert:
+        that:
+          - rows | length == 1
+          - rows[0].fstype in ['nfs', 'nfs4']
+          - rows[0].source.split(':')[-1] == item.item.source.split(':')[-1]
+          - "'rw' in rows[0].options.split(',')"
+          - "'vers=' ~ item.item.version in rows[0].options.split(',')"
+          - >-
+            (rows[0].options.split(',') | select('match', '^addr=')
+             | map('regex_replace', '^addr=', '') | list)
+             | intersect(media_servers[item.item.path]) | length == 1
+      loop: "{{ branches.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Check for an existing media mount
+      ansible.builtin.command:
+        argv: [findmnt, -n, -M, "{{ media_root }}", -o, FSTYPE]
+      register: union
+      changed_when: false
+      failed_when: union.rc not in [0, 1]
+      check_mode: false
+
+    - name: Reject an unrelated filesystem or a missing union during verification
+      ansible.builtin.assert:
+        that:
+          - union.stdout == 'fuse.mergerfs' or (media_prepare and union.rc == 1)
+
+    - name: Record mount dependencies without remounting an active filesystem
+      ansible.posix.mount:
+        path: "{{ media_root }}"
+        src: "{{ media_branches | map(attribute='path') | join(':') }}"
+        fstype: fuse.mergerfs
+        opts: "{{ media_options }}"
+        state: present
+        backup: true
+      when: media_prepare
+
+    - name: Verify the configured branch order
+      ansible.builtin.command:
+        argv: [findmnt, --fstab, -n, -M, "{{ media_root }}", -o, SOURCE]
+      register: configured
+      changed_when: false
+      check_mode: false
+      failed_when: configured.stdout != media_branches | map(attribute='path') | join(':')
+      when: not media_prepare or not ansible_check_mode
+
+    - name: Check existing NFS publication without reloading exports
+      ansible.builtin.command: exportfs -s
+      register: exports
+      changed_when: false
+      check_mode: false
+      failed_when: >-
+        exports.stdout_lines | select('match', '^/srv/media/video\s+')
+        | select('search', 'mountpoint') | list | length == 0
+      when: not media_prepare

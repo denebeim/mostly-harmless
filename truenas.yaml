@@ -1,0 +1,59 @@
+---
+- name: Build or verify the TrueNAS appliance
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    truenas_stage: verify
+    truenas_apply: false
+  tasks:
+    - name: Require one gateway when verifying media
+      ansible.builtin.assert:
+        that: groups.get("media_gateway", []) | length == 1
+      when: truenas_media | default(false) | bool
+
+    - name: Require a private profile and an explicit lab target for writes
+      ansible.builtin.assert:
+        that:
+          - truenas_profile is mapping
+          - truenas_stage in ['install', 'boot', 'attach', 'storage', 'verify']
+          - truenas_apply is boolean
+          - >-
+            not truenas_apply or ansible_check_mode or
+            (truenas_stage != 'verify' and truenas_profile.mode == 'lab'
+             and truenas_confirm_uuid | default('') == truenas_profile.vm_uuid)
+        quiet: true
+
+    - name: Check the appliance identity and run one stage
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/truenas_appliance.py"
+        stdin: >-
+          {{ {'profile': truenas_profile, 'stage': truenas_stage,
+              'apply': truenas_apply and not ansible_check_mode} | to_json }}
+      check_mode: false
+      register: appliance_result
+      changed_when: >-
+        appliance_result.rc == 0 and (appliance_result.stdout | from_json).applied
+        and (appliance_result.stdout | from_json).changes | length > 0
+      no_log: true
+
+    - name: Show stage and operations without the private profile
+      ansible.builtin.debug:
+        msg:
+          stage: "{{ truenas_stage }}"
+          result: "{{ appliance_result.stdout | from_json }}"
+          next: >-
+            {{ {'install': 'Complete the vendor installer on the boot disk and shut down.',
+                'boot': 'Wait for the installed guest agent and confirm administrator access.',
+                'attach': 'Verify disk serials and prepare the storage profile.',
+                'storage': 'Verify the pool, exports and client access.',
+                'verify': 'Read-only verification complete.'}[truenas_stage] }}
+
+- name: Check or prepare the optional media layer after verifying TrueNAS
+  ansible.builtin.import_playbook: mergerfs.yaml
+  when:
+    - truenas_media | default(false) | bool
+    - truenas_stage | default('verify') == 'verify'
+    - hostvars["localhost"].appliance_result.rc | default(1) == 0
