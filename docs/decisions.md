@@ -174,19 +174,29 @@ a useful clue about its role. This table governs planned allocations on
 | --- | --- | --- |
 | 0 | Network address | |
 | 1 | Router | router |
-| 2–31 | Low-level systems, authentication, DMZ and core services | services .2, IPA .4, auth .8, DMZ .15, PBS .17 |
+| 2–31 | Core systems and infrastructure | services .2 (DNS/DHCP), IPA .4, auth .8, PBS .17 |
 | 32–69 | No category assigned | |
 | 70–99 | User machines | giles .98, willow .99 |
 | 100–129 | Storage and core infrastructure | freenas .115 |
-| 130–159 | Applications | eddie .132 |
-| 160–199 | Services | |
+| 130–199 | Applications | Eddie .132, DMZ, Mailcow, Mastodon, Plex, Arr |
 | 200–239 | Dynamic VMs | |
 | 240–254 | No category assigned | |
 | 255 | Broadcast address | |
 
 The IoT pool is `192.168.43.100–192.168.43.250` on `192.168.43.0/24`.
-The proposed Media category for Plex and Arr has no approved range.
 An unclassified address can already be occupied, as teddy at .69 illustrates.
+
+### Why one application range?
+
+The earlier plan split Applications (.130–159) from Services (.160–199).
+A workload such as Mastodon fits either description. Use the full .130–199
+range for applications, including media workloads and the DMZ reverse proxy.
+The host named `services` at .2 provides core DNS and DHCP and stays in the
+infrastructure range.
+
+On December 14, 2026, DMZ (.15) and Mailcow (.16) were exceptions to this
+plan. Keep their existing addresses until a separate migration is approved.
+Their addresses do not set a precedent for new applications.
 
 ### How to use this decision
 
@@ -197,7 +207,7 @@ repository configuration. A DHCP pool change does not revise this policy.
 
 On December 14, 2026, the active controller's `/etc/kea/kea-dhcp4.conf`
 configured .70–199 for user machines. The [capacity increase](https://github.com/denebeim/mostly-harmless/commit/439b2423fbbe09328a95bec52a8d3ce9903d19e2)
-overlaps storage, applications and services. FreeNAS and Eddie had reservations.
+overlaps storage and applications. FreeNAS and Eddie had reservations.
 Arr had a DNS record at .131 and no Kea reservation. Reconcile leases and
 capacity before narrowing the pool. This decision authorizes no live changes.
 
