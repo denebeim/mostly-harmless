@@ -177,13 +177,30 @@ addresses. Group hosts by function so their addresses help identify them.
 | 30–50 | Applications | Mastodon, chat, DMZ, web and other Fediverse services |
 | 51–69 | No category assigned | |
 | 70–99 | User machines | Giles, Willow |
-| 100–199 | No new category assigned in this revision | See existing allocations below |
-| 200–239 | Dynamic VMs | Existing Kea pool |
-| 240–254 | No category assigned | |
+| 100–159 | No category assigned | Existing hosts and leases remain |
+| 160–199 | Dynamic VMs (proposed) | 40 addresses |
+| 200–249 | IoT | 50 addresses |
+| 250–254 | No category assigned | |
 | 255 | Broadcast address | |
 
-The existing IoT pool is `192.168.43.100–192.168.43.250` on `192.168.43.0/24`.
+### Before VLANs
+
+Keep all clients on `192.168.42.0/24` until VLANs are available. The IoT
+range groups devices for administration. It provides no traffic isolation.
+The configured `192.168.43.100–250` pool is outside this interim plan.
 Unclassified space can already be occupied.
+
+On December 14, 2026, 22 of 39 active leases in .70–199 had names suggesting
+IoT devices. This snapshot excludes offline devices and cannot identify every
+client. None of the active leases matched the two IoT prefixes in the
+[Kea template](../roles/services/kea/templates/kea-dhcp4.conf.j2).
+Inventory devices and verify classification before shrinking the user pool.
+
+The proposed VM range preserves 40 slots below IoT. Kea still serves VMs
+at .200–239. Plex .201, NetBird .203, Valheim .204 and Home Assistant .207
+had active leases inside the planned IoT range. The proposed VM range also
+had active leases at .170, .188 and .195. Reconcile both sets of leases
+and reservations before changing pools. Never serve overlapping pools.
 
 ### DMZ and www
 
