@@ -45,16 +45,52 @@ Repeat with the appropriate stage. Inspect the console after any interruption.
    VM ID, name, UUID, version, pool and address. Compare with independently
    retained recovery records. Test permissions and I/O from a client.
 
-## Recovering an existing NAS
+## Rebuilding production TrueNAS
 
-Keep the storage controller disconnected during boot-disk restoration.
-Restore the verified boot backup or install the matching vendor release on
-an independent disk and restore the saved TrueNAS configuration and keys.
-Check controller identity, disk serials and pool GUID before reconnecting
-the controller with the VM off. Use the vendor import workflow only if
-needed. Stop if asked to initialize a disk. Run **verify** and the NFS
-policy check. The lab stages cannot perform production recovery. A boot
-backup alone cannot restore lost data on a passed-through pool.
+Production recovery is separate from lab provisioning. Use the production VM
+identity and passthrough controller recorded in the private recovery profile.
+Install the recorded TrueNAS release on its boot disk. Never select the data
+drives as installer targets.
+
+After first boot, verify the controller and all four expected data drives by
+serial number and capacity. Check for an importable pool before creating
+anything. If the existing `heartogold` pool appears, import it and confirm its
+GUID and healthy RAIDZ1 layout. Do not create a replacement pool over those
+disks.
+
+Restore the saved TrueNAS configuration after the pool is imported. Confirm
+the network addresses, datasets, NFS service settings and five captured
+exports. Verify client restrictions, mapping, read/write mode and paths
+against the saved capture before enabling access. Start NFS and verify each
+export from its intended client. Keep both LAN addresses during the address
+transition. Reconnect Proxmox storage and Heartogold mounts only after the
+pool and exports pass these checks.
+
+### Creating a new pool when needed
+
+Use this only when replacing the data drives or deliberately starting with
+empty storage. First check the TrueNAS pool import screen and import listing.
+If any pool is importable, stop and use the import procedure. If a disk is
+missing, its serial differs, or its prior contents are uncertain, stop.
+Creating a pool erases the selected disks.
+
+1. Confirm four data drives are visible through the passed-through controller.
+   Match each drive to the private inventory by serial number and capacity.
+   Exclude the boot disk.
+2. Confirm none of the four drives contains an importable pool. Do not wipe
+   signatures to make the pool-creation option appear.
+3. In TrueNAS, create pool `heartogold` using the four verified data drives
+   in one RAIDZ1 vdev. Do not add cache, log, spare, special or dedup devices
+   unless the recovery inventory records them.
+4. Confirm the resulting pool is ONLINE with one RAIDZ1 vdev containing the
+   four expected drives. Record its new pool GUID. Recreate datasets and
+   shares from the saved configuration, then verify NFS access.
+5. If a step reports a pool, disk or topology mismatch, stop. Do not accept a
+   prompt to initialize or erase disks as a troubleshooting shortcut.
+
+The new pool has a different GUID from the former pool. Update the recovery
+inventory after deliberate replacement. A new empty pool does not restore
+data. Restore data from backups before reconnecting normal clients.
 
 ## Optional media handoff
 
