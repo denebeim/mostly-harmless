@@ -164,39 +164,47 @@ Existing VMs are not rebuilt or upgraded by changing this default.
 
 ## D009 — Deepthot IP address allocation
 
-Status: Accepted by Joy on December 14, 2026.
+Status: Revised by Joy on December 14, 2026. Documentation only.
 
-Keep room for each function to grow. A host's address should give an operator
-a useful clue about its role. This table governs planned allocations on
-`192.168.42.0/24`. Both ends of each range are inclusive.
+Use the following inclusive ranges on `192.168.42.0/24` when planning
+addresses. Group hosts by function so their addresses help identify them.
 
 | Last octet | Purpose | Examples |
 | --- | --- | --- |
 | 0 | Network address | |
-| 1 | Router | router |
-| 2–31 | Core systems and infrastructure | services .2 (DNS/DHCP), IPA .4, auth .8, PBS .17 |
-| 32–69 | No category assigned | |
-| 70–99 | User machines | giles .98, willow .99 |
-| 100–129 | Storage and core infrastructure | freenas .115 |
-| 130–199 | Applications | Eddie .132, DMZ, Mailcow, Mastodon, Plex, Arr |
-| 200–239 | Dynamic VMs | |
+| 1–9 | Critical infrastructure | Routers, hypervisors, DNS, DHCP |
+| 10–29 | Systems | Printers, TrueNAS, home automation |
+| 30–50 | Applications | Mastodon, chat, DMZ, web and other Fediverse services |
+| 51–69 | No category assigned | |
+| 70–99 | User machines | Giles, Willow |
+| 100–199 | No new category assigned in this revision | See existing allocations below |
+| 200–239 | Dynamic VMs | Existing Kea pool |
 | 240–254 | No category assigned | |
 | 255 | Broadcast address | |
 
-The IoT pool is `192.168.43.100–192.168.43.250` on `192.168.43.0/24`.
-An unclassified address can already be occupied, as teddy at .69 illustrates.
+The existing IoT pool is `192.168.43.100–192.168.43.250` on `192.168.43.0/24`.
+Unclassified space can already be occupied.
 
-### Why one application range?
+### DMZ and www
 
-The earlier plan split Applications (.130–159) from Services (.160–199).
-A workload such as Mastodon fits either description. Use the full .130–199
-range for applications, including media workloads and the DMZ reverse proxy.
-The host named `services` at .2 provides core DNS and DHCP and stays in the
-infrastructure range.
+Count addresses by host. On December 14, LAN BIND answered both
+`dmz.local.deepthot.org` and `www.deepthot.org` with 192.168.42.15.
+The [www deployment](../ai-twiddles/www/compose.yaml) runs nginx on DMZ.
+Traefik selects the site by hostname. The current deployment needs one LAN
+address for the DMZ host and no separate allocation for www. The name
+alone says nothing about network isolation.
 
-On December 14, 2026, DMZ (.15) and Mailcow (.16) were exceptions to this
-plan. Keep their existing addresses until a separate migration is approved.
-Their addresses do not set a precedent for new applications.
+### Earlier plans and current exceptions
+
+This revision supersedes the [earlier .130–199 application range](https://github.com/denebeim/mostly-harmless/blob/2a1b8f6/docs/decisions.md#d009--deepthot-ip-address-allocation)
+and moves storage from .100–129 into Systems. The low ranges separate
+critical infrastructure from devices and applications while keeping all
+three below the current DHCP pool.
+
+The December 14 controller check found printer .6, TrueNAS .115 and home
+automation .207 outside Systems. DMZ .15, Mailcow .16, Arr .131, Eddie .132
+and Plex .201 were outside Applications. Keep existing addresses pending
+a separately approved migration.
 
 ### How to use this decision
 
@@ -207,7 +215,8 @@ repository configuration. A DHCP pool change does not revise this policy.
 
 On December 14, 2026, the active controller's `/etc/kea/kea-dhcp4.conf`
 configured .70–199 for user machines. The [capacity increase](https://github.com/denebeim/mostly-harmless/commit/439b2423fbbe09328a95bec52a8d3ce9903d19e2)
-overlaps storage and applications. FreeNAS and Eddie had reservations.
+extends beyond .70–99 into addresses still used by existing hosts.
+FreeNAS and Eddie had reservations.
 Arr had a DNS record at .131 and no Kea reservation. Reconcile leases and
 capacity before narrowing the pool. This decision authorizes no live changes.
 
