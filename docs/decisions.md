@@ -178,12 +178,12 @@ a particular assignment. Use the larger blocks for new allocations.
 | 7–9 | Critical infrastructure | h2gt2g .7, auth .8 |
 | 10–14 | Systems | |
 | 15–16 | Applications | dmz .15 (www), mailcow .16 |
-| 17–29 | Systems | pbs .17, k8s-cont1 .21 |
+| 17–29 | Systems | pbs .17, TrueNAS .18, k8s-cont1 .21 |
 | 30–50 | Applications | New application hosts |
 | 51–69 | Unassigned | teddy .69 is in DNS, role unconfirmed |
 | 70–99 | Assigned user machines | giles .98, willow .99 |
 | 100–114 | Dynamic physical computers | 15 slots |
-| 115 | Systems | freenas (TrueNAS) |
+| 115 | Systems | Temporary TrueNAS address during migration |
 | 116–125 | Dynamic physical computers | 10 slots |
 | 126–129 | Unassigned | |
 | 130–149 | Applications | arr .131, eddie .132 |
@@ -208,6 +208,20 @@ current dynamic records span the planned user and physical pools.
 Keep those leases valid until the devices are identified and migrated.
 The proposed IoT block also has existing leases, including .170, .188
 and .195. Reconcile them before enabling it.
+
+### TrueNAS transition to .18
+
+TrueNAS belongs in Systems at .18. On December 14, 2026, VM 310 gained
+.18/24 as a persistent secondary address on ens18. The primary remains
+.115/24. HTTPS and NFSv4 responded on both. Keep the .115 reservation
+until every client has moved and the old address has been retired.
+
+At cutover planning time, Heartogold and PBS still used NFS on .115.
+Heartogold resolved truenas and san2 via /etc/hosts. LAN DNS and local
+hosts entries for freenas also used .115. Changing a name alone leaves
+active NFS mounts on the old address. Check active sessions and remount
+clients in a planned migration before retiring .115. The movie copy uses
+the direct NFS paths /srv/san/video and /srv/san2/video on Heartogold.
 
 ### Sizing the dynamic pools
 
