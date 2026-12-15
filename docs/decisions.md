@@ -164,31 +164,56 @@ Existing VMs are not rebuilt or upgraded by changing this default.
 
 ## D009 — Deepthot IP address allocation
 
-Status: Revised by Joy on December 14, 2026. Documentation only.
+Status: Revised draft for review, December 14, 2026.
 
-Use the following inclusive ranges on `192.168.42.0/24` when planning
-addresses. Group hosts by function so their addresses help identify them.
+Keep existing assignments on `192.168.42.0/24` when planning ranges.
+The table includes both endpoints. A single address in a category preserves
+a particular assignment. Use the larger blocks for new allocations.
 
-| Last octet | Purpose | Examples |
+| Last octet | Category | Existing names or purpose |
 | --- | --- | --- |
 | 0 | Network address | |
-| 1–9 | Critical infrastructure | Routers, hypervisors, DNS, DHCP |
-| 10–29 | Systems | Printers, TrueNAS, home automation |
-| 30–50 | Applications | Mastodon, chat, DMZ, web and other Fediverse services |
-| 51–69 | No category assigned | |
-| 70–99 | Assigned user machines | Giles, Willow |
-| 100–125 | Dynamic physical computers | 26 addresses |
-| 126–159 | No category assigned | 34 addresses for future allocation |
-| 160–199 | Dynamic VMs | 40 addresses |
-| 200–249 | IoT | 50 addresses |
-| 250–254 | No category assigned | |
+| 1–5 | Critical infrastructure | router .1, services .2, heartogold .3, ipa and ipa-ca .4, pve .5 |
+| 6 | Systems | printer |
+| 7–9 | Critical infrastructure | h2gt2g .7, auth .8 |
+| 10–14 | Systems | |
+| 15–16 | Applications | dmz .15 (www), mailcow .16 |
+| 17–29 | Systems | pbs .17, k8s-cont1 .21 |
+| 30–50 | Applications | New application hosts |
+| 51–69 | Unassigned | teddy .69 is in DNS, role unconfirmed |
+| 70–99 | Assigned user machines | giles .98, willow .99 |
+| 100–114 | Dynamic physical computers | 15 slots |
+| 115 | Systems | freenas (TrueNAS) |
+| 116–125 | Dynamic physical computers | 10 slots |
+| 126–129 | Unassigned | |
+| 130–149 | Applications | arr .131, eddie .132 |
+| 150–199 | IoT | 50 slots, proposed before VLANs |
+| 200–239 | Dynamic VMs | plex .201, netbird .203, valheim .204, haos .207 |
+| 240–254 | Unassigned | |
 | 255 | Broadcast address | |
+
+### How existing assignments shape the plan
+
+The [previous draft](https://github.com/denebeim/mostly-harmless/blob/4a6ec28/docs/decisions.md#d009--deepthot-ip-address-allocation)
+placed IoT at .200–249 and VMs at .160–199. Keeping Kea's current VM pool
+avoids moving four active leases. A dynamic VM keeps its lease regardless
+of workload. For a permanent assignment, use the workload's category.
+For example, Home Assistant is a system and Plex is an application.
+
+The December 14 check used forward answers from LAN BIND on services
+(`127.0.0.1:5353`), `/var/lib/bind/managed-hosts.csv` and Kea lease data.
+A DNS name alone does not establish a permanent allocation. In particular,
+the thermostat at .76, Chromecast at .82 and Wemo at .112 illustrate how
+current dynamic records span the planned user and physical pools.
+Keep those leases valid until the devices are identified and migrated.
+The proposed IoT block also has existing leases, including .170, .188
+and .195. Reconcile them before enabling it.
 
 ### Sizing the dynamic pools
 
-Physical computers use .100–125 until they receive a permanent assignment,
-if ever. A known user computer can then move to .70–99. Before enabling
-the physical pool, account for the existing TrueNAS reservation at .115.
+Physical computers can use 25 slots until assigned a permanent address.
+Keep the TrueNAS reservation at .115 outside both dynamic blocks.
+A known user computer can move to .70–99.
 
 Size the VM pool by simultaneous DHCP leases. Several applications can
 share one VM address through separate ports or hostname routing. A VM
@@ -196,9 +221,7 @@ with two interfaces that each obtain a lease from this pool uses two slots.
 Plan separately for dedicated service addresses, such as Kubernetes load
 balancer IPs, and keep them clear of dynamic leases.
 
-Thirty simultaneous VM leases leave ten slots. If demand grows, review
-.126–159 for expansion after checking existing assignments, including
-Arr .131 and Eddie .132.
+Thirty simultaneous VM leases leave ten slots.
 
 ### Before VLANs
 
@@ -213,12 +236,6 @@ client. None of the active leases matched the two IoT prefixes in the
 [Kea template](../roles/services/kea/templates/kea-dhcp4.conf.j2).
 Inventory devices and verify classification before shrinking the user pool.
 
-The planned VM range preserves 40 slots below IoT. Kea still serves VMs
-at .200–239. Plex .201, NetBird .203, Valheim .204 and Home Assistant .207
-had active leases inside the planned IoT range. The planned VM range also
-had active leases at .170, .188 and .195. Reconcile both sets of leases
-and reservations before changing pools. Never serve overlapping pools.
-
 ### DMZ and www
 
 On December 14, LAN BIND answered both
@@ -227,18 +244,6 @@ The [www deployment](../ai-twiddles/www/compose.yaml) runs nginx on DMZ.
 Traefik selects the site by hostname. The current deployment needs one LAN
 address for the DMZ host and no separate allocation for www. The name
 alone says nothing about network isolation.
-
-### Earlier plans and current exceptions
-
-This revision supersedes the [earlier .130–199 application range](https://github.com/denebeim/mostly-harmless/blob/2a1b8f6/docs/decisions.md#d009--deepthot-ip-address-allocation)
-and moves storage from .100–129 into Systems. The low ranges separate
-critical infrastructure from devices and applications while keeping all
-three below the current DHCP pool.
-
-The December 14 controller check found printer .6, TrueNAS .115 and home
-automation .207 outside Systems. DMZ .15, Mailcow .16, Arr .131, Eddie .132
-and Plex .201 were outside Applications. Keep existing addresses pending
-a separately approved migration.
 
 ### How to use this decision
 
