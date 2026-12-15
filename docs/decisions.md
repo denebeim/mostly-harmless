@@ -176,12 +176,29 @@ addresses. Group hosts by function so their addresses help identify them.
 | 10–29 | Systems | Printers, TrueNAS, home automation |
 | 30–50 | Applications | Mastodon, chat, DMZ, web and other Fediverse services |
 | 51–69 | No category assigned | |
-| 70–99 | User machines | Giles, Willow |
-| 100–159 | No category assigned | Existing hosts and leases remain |
-| 160–199 | Dynamic VMs (proposed) | 40 addresses |
+| 70–99 | Assigned user machines | Giles, Willow |
+| 100–125 | Dynamic physical computers | 26 addresses |
+| 126–159 | No category assigned | 34 addresses for future allocation |
+| 160–199 | Dynamic VMs | 40 addresses |
 | 200–249 | IoT | 50 addresses |
 | 250–254 | No category assigned | |
 | 255 | Broadcast address | |
+
+### Sizing the dynamic pools
+
+Physical computers use .100–125 until they receive a permanent assignment,
+if ever. A known user computer can then move to .70–99. Before enabling
+the physical pool, account for the existing TrueNAS reservation at .115.
+
+Size the VM pool by simultaneous DHCP leases. Several applications can
+share one VM address through separate ports or hostname routing. A VM
+with two interfaces that each obtain a lease from this pool uses two slots.
+Plan separately for dedicated service addresses, such as Kubernetes load
+balancer IPs, and keep them clear of dynamic leases.
+
+Thirty simultaneous VM leases leave ten slots. If demand grows, review
+.126–159 for expansion after checking existing assignments, including
+Arr .131 and Eddie .132.
 
 ### Before VLANs
 
@@ -196,15 +213,15 @@ client. None of the active leases matched the two IoT prefixes in the
 [Kea template](../roles/services/kea/templates/kea-dhcp4.conf.j2).
 Inventory devices and verify classification before shrinking the user pool.
 
-The proposed VM range preserves 40 slots below IoT. Kea still serves VMs
+The planned VM range preserves 40 slots below IoT. Kea still serves VMs
 at .200–239. Plex .201, NetBird .203, Valheim .204 and Home Assistant .207
-had active leases inside the planned IoT range. The proposed VM range also
+had active leases inside the planned IoT range. The planned VM range also
 had active leases at .170, .188 and .195. Reconcile both sets of leases
 and reservations before changing pools. Never serve overlapping pools.
 
 ### DMZ and www
 
-Count addresses by host. On December 14, LAN BIND answered both
+On December 14, LAN BIND answered both
 `dmz.local.deepthot.org` and `www.deepthot.org` with 192.168.42.15.
 The [www deployment](../ai-twiddles/www/compose.yaml) runs nginx on DMZ.
 Traefik selects the site by hostname. The current deployment needs one LAN
