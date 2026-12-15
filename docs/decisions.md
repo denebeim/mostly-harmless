@@ -173,10 +173,8 @@ a particular assignment. Use the larger blocks for new allocations.
 | Last octet | Category | Existing names or purpose |
 | --- | --- | --- |
 | 0 | Network address | |
-| 1–5 | Critical infrastructure | router .1, services .2, heartogold .3, ipa and ipa-ca .4, pve .5 |
-| 6 | Systems | printer |
-| 7–9 | Critical infrastructure | h2gt2g .7, auth .8 |
-| 10–14 | Systems | |
+| 1–9 | Critical infrastructure | router .1, services .2, heartogold .3, ipa and ipa-ca .4, pve .5, h2gt2g .7, auth .8 |
+| 10–14 | Systems | printer .11 |
 | 15–16 | Applications | dmz .15 (www), mailcow .16 |
 | 17–29 | Systems | pbs .17, TrueNAS .18, k8s-cont1 .21 |
 | 30–50 | Applications | New application hosts |
