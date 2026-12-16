@@ -9,7 +9,7 @@ Run from this checkout; `~/ansible/deepthot-configuration` is the working refere
 - Use the ticket checkpoint described in [AGENTS.md](AGENTS.md). Continue the existing `WORKLOG.md` practice until the [board cutover](docs/project-board.md#cutover-check) is verified; preserve its history afterward.
 - Append command stdout/stderr to untracked `chat.log`. Use `python3 scripts/log-session.py COMMAND ...`; it redacts secret-like values and private PEM blocks before writing/displaying output. Never print credentials or raw private configuration deliberately; Ansible secret tasks must use `no_log`.
 - Static IPs may be documented. Never commit `.envrc`, inventory secrets, ticket caches, private certificates/keys or the private Pi-hole TOML.
-- Per-machine playbooks declare a `vm` and import `vm.yaml`. Shared roles converge absent-to-installed. Do not add permanent fix/repair playbooks; apply the change, record it and update the owning role.
+- Per-machine playbooks declare a `vm` and import `vm.yaml`. Shared roles converge absent-to-installed. Do not add permanent fix/repair playbooks; apply the change, record it and update the owning role. All port configuration goes into the playbook that sets up the corresponding service (D010).
 - VM tags select optional applications. Optional application roles reconcile both the present and absent states. Eddie preserves the live Proxmox `librechat` tag and declares Ollama and Hermes as core features. An empty tag list is supported on general-purpose guests. IPA is optional and handles identity and automount. BIND9 serves LAN DNS.
 
 ## Future work and decisions
@@ -21,11 +21,16 @@ entries as history, not a second live roadmap. A roadmap entry is not deployment
 authorization; check its current status, prerequisites and review requirements.
 
 Before acting on a new direction, read [the decision record](docs/decisions.md)
-and the owning issue and configuration. If the request conflicts with an
-existing choice, tell Joy what was chosen and why before making the reversal.
-Allow deliberate changes; record which decision is superseded and the reason.
-Do not ask for repeated permission when the current instruction already clearly
-acknowledges and replaces the earlier choice.
+on the synchronized `work-log` branch and the owning issue and configuration.
+All decisions must reference existing records in `docs/decisions.md`; if you
+encounter something inconsistent with `docs/decisions.md`, surface and reconcile
+it before proceeding. `docs/decisions.md` shares `work-log` branch governance
+with `WORKLOG.md`: pull/merge from `origin/work-log` before editing either file
+and push to `origin/work-log` immediately after updating (D011). If the request
+conflicts with an existing choice, tell Joy what was chosen and why before
+making the reversal. Allow deliberate changes; record which decision is
+superseded and the reason. Do not ask for repeated permission when the current
+instruction already clearly acknowledges and replaces the earlier choice.
 
 ## Review and acceptance
 
@@ -36,7 +41,9 @@ layout on the pull branch. For functional changes, create an acceptance branch f
 target the pull request there. Docs-only changes may target main for owner
 review. Joy reviews the concrete diff, performs the
 first merge and owns the acceptance branch afterward. Joy approves and performs
-the second merge into main. Keep any work-log entries on the separate `work-log` branch.
+the second merge into main. Keep `WORKLOG.md` and `docs/decisions.md` updates on
+the separate `work-log` branch, pulling/merging from `origin/work-log` before
+editing and pushing immediately after.
 
 ## Setup and run
 
