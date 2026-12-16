@@ -15,7 +15,8 @@ Author: OpenAI Codex
   worker commissioning and bootstrap-access review remain tracked in the
   [roadmap](https://github.com/users/denebeim/projects/2). Source acceptance does
   not establish that those deployments or tests are complete.
-- Read [CONTROLLER.md](CONTROLLER.md) and [the decision record](docs/decisions.md)
+- Read [CONTROLLER.md](CONTROLLER.md) and
+  [the authoritative decision record](https://github.com/denebeim/mostly-harmless/blob/work-log/docs/decisions.md)
   before changes. Use the owning configuration and private inventory for exact
   operational endpoints. No live verification or configuration change was made
   while updating this handoff; dated observations remain observations.

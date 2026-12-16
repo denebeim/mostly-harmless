@@ -486,7 +486,10 @@ Deferred work is tracked in the [Mostly Harmless roadmap](https://github.com/use
 
 Read each item's status and prerequisites before starting. Listing work does not
 authorize a deployment or reverse an existing decision. The
-[decision record](decisions.md) preserves the choices behind the current recipe.
+[D004](https://github.com/denebeim/mostly-harmless/blob/423c39f6b3e384469cd9df6a6e6a9eaa502ec012/docs/decisions.md#d004--upgrade-normal-vms-on-first-boot-with-an-opt-out)
+and [D005](https://github.com/denebeim/mostly-harmless/blob/423c39f6b3e384469cd9df6a6e6a9eaa502ec012/docs/decisions.md#d005--keep-monthly-image-refresh-separate-from-release-bundle-ideas)
+preserve the choices behind the current recipe in the immutable
+[work-log decision snapshot](https://github.com/denebeim/mostly-harmless/blob/423c39f6b3e384469cd9df6a6e6a9eaa502ec012/docs/decisions.md).
 
 ## Debian commissioning — December 4, 2026
 

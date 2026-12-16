@@ -7,11 +7,18 @@ matter for history. Read only the ticket, its recent comments, and linked
 evidence and decisions relevant to the task. The board, an issue, or a prior
 worker's note does not by itself authorize production work.
 
-Record accepted architectural decisions in [docs/decisions.md](docs/decisions.md)
-as part of the change. Link the decision from the ticket so it survives handoff.
+Record accepted architectural decisions in the
+[authoritative decision record](https://github.com/denebeim/mostly-harmless/blob/work-log/docs/decisions.md)
+on `work-log`. Link the decision from the ticket so it survives handoff.
 Before assigning addresses or changing DNS or DHCP, read the
-[Deepthot address plan](docs/decisions.md#d009--deepthot-ip-address-allocation)
-and check for differences from the live controller.
+[Deepthot address plan](https://github.com/denebeim/mostly-harmless/blob/work-log/docs/decisions.md#d009--deepthot-ip-address-allocation)
+and check for differences from the live controller. Read the current record
+without changing the implementation checkout with:
+
+```bash
+git fetch origin work-log
+git show origin/work-log:docs/decisions.md
+```
 
 ## Claim, work, hand off
 
@@ -25,22 +32,28 @@ and check for differences from the live controller.
    a competing claim. Reuse the existing card. If you cannot update the
    board, record that in the issue and do not create a replacement card or
    board. If you cannot claim the issue, stop at read-only inspection.
-3. Use a scoped branch and isolated checkout. Checkpoint the intended target,
-   scope and recovery boundary before significant operations; after each,
-   record verified results, exact revisions and outstanding checks. Label
-   proposals and unverified state as such. Keep evidence useful but redacted;
-   no credentials or private configuration in Git, issues, or comments.
+3. Use a scoped branch and isolated checkout. Persist a checkpoint to the
+   issue before significant production operations, immediately after verifying
+   their results, after each meaningful implementation increment, and before
+   pausing or handing off. A local edit or conversation summary is not
+   persistent. Include the target, scope, recovery boundary, verified state,
+   exact revisions, evidence links, outstanding checks and one next action.
+   Label proposals and unverified state as such. Keep evidence useful but
+   redacted. Do not put credentials or private configuration in Git, issues,
+   or comments.
 4. On pause, interruption, or handoff, replace the one **Current checkpoint**
    with UTC, claim status, verified state, active work, branch/commit/PR,
    blocker (or none), evidence links and one concrete next action. Preserve
    consequential milestones in comments. Release the claim and move the
    card to the matching status. A waiting ticket is not still In progress.
 5. Keep `WORKLOG.md` and `docs/decisions.md` synchronized on the `work-log`
-   branch: pull/merge from `origin/work-log` before editing either file and
-   push to `origin/work-log` immediately after updating (D011). Until #76
-   verifies the board cutover, keep the existing `work-log` practice and link
-   any needed entries. After cutover, the ticket and its evidence links must be
-   sufficient to resume without scanning WORKLOG.
+   branch: fetch and fast-forward or reconcile with `origin/work-log` before
+   editing either file, then push promptly after each update (D011). If a
+   concurrent update prevents a fast-forward, fetch and reconcile before
+   retrying. Never force-push. Until #76 verifies the board cutover, keep the
+   existing `work-log` practice and link any needed entries. After cutover,
+   the ticket and its evidence links must be sufficient to resume without
+   scanning WORKLOG.
 
 ## Board statuses
 
@@ -53,13 +66,35 @@ and check for differences from the live controller.
 | Acceptance | Implementation is ready for the named tests or owner review |
 | Done | Acceptance criteria are evidenced, including integration if required |
 
+## Architectural and operational states
+
+Use these terms consistently. They describe evidence and acceptance, not
+additional project board statuses.
+
+| State | Meaning |
+| --- | --- |
+| Proposed | Suggested but not yet accepted |
+| Accepted | Architectural choice approved by Joy |
+| Implemented | Represented in the relevant code or configuration |
+| Deployed | Applied to the target environment |
+| Verified | Demonstrated to satisfy the relevant acceptance criteria, with scope, target, and evidence recorded |
+
+An accepted decision does not authorize deployment. Repository inspection,
+syntax checks, and unit tests do not establish deployed or verified production
+state.
+
 ## Safety and review
 
-Read [CONTROLLER.md](CONTROLLER.md) and the [decision record](docs/decisions.md)
-(from the synchronized `work-log` branch) for the affected subsystem. Reference
-existing decisions and surface any inconsistency with `docs/decisions.md`
-before acting. Do not expand scope, alter production without
-explicit approval, or merge automatically. Show Joy the diff before merging.
+Read [CONTROLLER.md](CONTROLLER.md) and the
+[authoritative decision record](https://github.com/denebeim/mostly-harmless/blob/work-log/docs/decisions.md)
+for the affected subsystem. Reference existing decisions and surface any
+inconsistency with the authoritative record before acting. Authorized manual
+production repairs are legitimate. When they change intended configuration,
+record what changed, why, what was verified, the owning automation, and the
+issue tracking reconciliation. An incident may be operationally resolved while
+repository reconciliation remains outstanding. Do not expand scope or alter
+production without explicit approval, or merge automatically. Show Joy the
+diff before merging.
 Docs-only PRs may target `main` directly for review. Functional Magrathea
 changes use separate IPA, TrueNAS and PBS acceptance branches, then one
 combined update to `main` after integrated regression and explicit approval.
