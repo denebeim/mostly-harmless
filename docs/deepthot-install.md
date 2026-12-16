@@ -4,6 +4,18 @@
 
 *Draft for release review. The complete production bring-up still needs a clean-checkout walkthrough.*
 
+## Architectural decision context
+
+This guide's relevant decisions are D004 (first-boot package upgrades), D008
+(the default operating-system release for new VMs), and D009 (Deepthot address
+allocation). Their immutable source for this review is the
+[work-log decision record at `423c39f6b3e384469cd9df6a6e6a9eaa502ec012`](https://github.com/denebeim/mostly-harmless/blob/423c39f6b3e384469cd9df6a6e6a9eaa502ec012/docs/decisions.md). D010 through D012 were
+accepted after the Deepthot 1.0 release-candidate work and are not represented
+as decisions made for that earlier release. The guide remains a draft and does
+not yet name a published release revision. Before publication, record the
+release's exact Git revision and confirm which decision IDs applied to that
+revision.
+
 Pull up a chair. I wanted a little corner of the internet I could run myself.
 Then I wanted to be able to put it back together after something ate the
 disks. That's how you get from a mug of tea to a repository full of Ansible.

@@ -1,6 +1,9 @@
 # Deepthot Ansible controller
 
-Run from this checkout; `~/ansible/deepthot-configuration` is the working reference.
+Run playbooks from this checkout. Under D012, Mostly Harmless is the
+authoritative, executable representation of Deepthot's intended configuration.
+The separate `~/ansible/deepthot-configuration` checkout may provide
+operational context, but it does not replace the tracked source of truth.
 
 ## Operating contract
 
@@ -8,8 +11,21 @@ Run from this checkout; `~/ansible/deepthot-configuration` is the working refere
 - Keep text source files formatted for people to read. Use multiline strings for embedded scripts and templates, and break dense expressions at meaningful boundaries. Avoid long escaped-newline strings or compressed runs of statements when ordinary lines make the structure easier to follow. When compact output is useful, generate it during the build or deployment and keep the readable source in Git.
 - Use the ticket checkpoint described in [AGENTS.md](AGENTS.md). Continue the existing `WORKLOG.md` practice until the [board cutover](docs/project-board.md#cutover-check) is verified; preserve its history afterward.
 - Append command stdout/stderr to untracked `chat.log`. Use `python3 scripts/log-session.py COMMAND ...`; it redacts secret-like values and private PEM blocks before writing/displaying output. Never print credentials or raw private configuration deliberately; Ansible secret tasks must use `no_log`.
-- Static IPs may be documented. Never commit `.envrc`, inventory secrets, ticket caches, private certificates/keys or the private Pi-hole TOML.
-- Per-machine playbooks declare a `vm` and import `vm.yaml`. Shared roles converge absent-to-installed. Do not add permanent fix/repair playbooks; apply the change, record it and update the owning role. All port configuration goes into the playbook that sets up the corresponding service (D010).
+- Maintain all non-secret reconstruction configuration in version control,
+  including internal hostnames, IP addresses, topology, machine declarations,
+  service configuration, storage paths, exports, automount maps and identity
+  policy (D012). Private network configuration is not inherently secret.
+  Static IPs may be documented.
+- Keep credentials, private keys, tokens and other sensitive material outside
+  the public repository, with independent documented recovery mechanisms.
+  Persistent application data needs appropriate backup and restoration
+  procedures. Destructive operations and replacement or restoration of
+  persistent data require explicit recovery procedures and authorization.
+  Never commit `.envrc`, inventory secrets, ticket caches, private
+  certificates/keys or the private Pi-hole TOML.
+- Under D012, every managed machine has a named root playbook as its composition layer. It declares machine identity, resources, capabilities, services and execution order, then composes independently executable provisioning and service playbooks. A service verifies its prerequisites, owns its installation, configuration and port requirements, and avoids unrelated machine-wide changes. This is the accepted contract. Reconcile existing automation progressively and track gaps. Current shared VM entrypoints and reusable roles remain in place.
+- Do not add permanent fix/repair playbooks. Apply changes through owning automation, record the result, and update the owning role.
+- A service playbook declares its required ports and exposure policy. Shared infrastructure implements those declarations while preserving unrelated services' entries (D010).
 - VM tags select optional applications. Optional application roles reconcile both the present and absent states. Eddie preserves the live Proxmox `librechat` tag and declares Ollama and Hermes as core features. An empty tag list is supported on general-purpose guests. IPA is optional and handles identity and automount. BIND9 serves LAN DNS.
 
 ## Future work and decisions
@@ -20,32 +36,68 @@ roadmap items rather than maintain competing task lists. Keep dated work-log
 entries as history, not a second live roadmap. A roadmap entry is not deployment
 authorization; check its current status, prerequisites and review requirements.
 
-Before acting on a new direction, read [the decision record](docs/decisions.md)
-on the synchronized `work-log` branch and the owning issue and configuration.
-All decisions must reference existing records in `docs/decisions.md`; if you
-encounter something inconsistent with `docs/decisions.md`, surface and reconcile
-it before proceeding. `docs/decisions.md` shares `work-log` branch governance
-with `WORKLOG.md`: pull/merge from `origin/work-log` before editing either file
-and push to `origin/work-log` immediately after updating (D011). If the request
-conflicts with an existing choice, tell Joy what was chosen and why before
-making the reversal. Allow deliberate changes; record which decision is
-superseded and the reason. Do not ask for repeated permission when the current
-instruction already clearly acknowledges and replaces the earlier choice.
+Before acting on a new direction, read
+[the authoritative decision record](https://github.com/denebeim/mostly-harmless/blob/work-log/docs/decisions.md)
+and the owning issue and configuration. Read the record without switching the
+implementation checkout:
+
+```bash
+git fetch origin work-log
+git show origin/work-log:docs/decisions.md
+```
+
+All decisions must reference existing records in the authoritative file. If
+you encounter an inconsistency, surface and reconcile it before proceeding.
+The decision record shares `work-log` branch governance with `WORKLOG.md`:
+fetch and fast-forward or reconcile with `origin/work-log` before editing
+either file, then push promptly after updating (D011). If a concurrent update
+prevents a fast-forward, fetch and reconcile before retrying. Never force-push.
+If the request conflicts with an existing choice, tell Joy what was chosen and
+why before making the reversal. Allow deliberate changes. Record which decision
+is superseded and the reason. Do not ask for repeated permission when the
+current instruction clearly acknowledges and replaces the earlier choice.
 
 ## Review and acceptance
 
 Develop in an isolated checkout and keep experiments under the appropriate
 `ai-twiddles/` directory. Assistants may commit and push to their scoped pull
 branches. Address review feedback and move deployable files to the regular
-layout on the pull branch. For functional changes, create an acceptance branch from current main and
-target the pull request there. Docs-only changes may target main for owner
-review. Joy reviews the concrete diff, performs the
-first merge and owns the acceptance branch afterward. Joy approves and performs
-the second merge into main. Keep `WORKLOG.md` and `docs/decisions.md` updates on
-the separate `work-log` branch, pulling/merging from `origin/work-log` before
-editing and pushing immediately after.
+layout on the pull branch. For functional changes, create an acceptance branch
+from current main and target the pull request there. Docs-only changes may
+target main for owner review. Joy reviews the concrete diff and performs the
+first merge. Joy approves and performs the second merge into main. Keep
+`WORKLOG.md` and `docs/decisions.md` updates on the separate `work-log`
+branch. Persist issue checkpoints before significant production operations,
+after verified results, after meaningful implementation increments, and
+before pausing or handing off. Record exact revisions and evidence links.
 
-## Setup and run
+## Intended operator experience
+
+D012 establishes the accepted target for a configured controller. Entering the
+repository should load the environment required by its playbooks, so the
+ordinary machine workflow is:
+
+```bash
+cd ~/projects/mostly-harmless
+ansible-playbook eddie.yaml
+```
+
+Use the existing private environment-loading mechanisms, including `.envrc`
+and direnv where appropriate. Operators should not need to remember separate
+activation, inventory, or credential-loading commands for each machine.
+Interactive prerequisites such as an expired Kerberos ticket must produce
+clear errors. Document how to reconstruct the controller independently of the
+original controller. The setup commands below describe the current manual
+bootstrap. They do not claim that the accepted one-command environment is
+fully implemented.
+
+## Controller reconstruction and current setup
+
+Clone the repository onto the controller and restore its private `.envrc`,
+inventory inputs and credentials from their independently maintained recovery
+sources. They are intentionally absent from Git. The repository cannot by
+itself recover those private values. This is the documented bootstrap sequence
+for a configured controller:
 
 ```bash
 python3 -m venv .venv
@@ -56,7 +108,16 @@ source .envrc
 python3 scripts/log-session.py .venv/bin/ansible-playbook eddie.yaml --ssh-common-args='-F /dev/null'
 ```
 
-The private `.envrc` selects the project Python and inventory environment. A valid controller Kerberos ticket (`kinit admin` if needed) is required for a new `ipa` enrollment and for managing the Docker sudo rule on hosts with both `ipa` and `docker` tags. Untagged guests and the local Hermes account do not need a ticket.
+The private `.envrc` selects the project Python and inventory environment.
+When direnv is configured, entering the repository loads that environment. The
+sequence above still shows the current manual bootstrap and invocation. D012's
+accepted target is for a configured checkout to load the environment
+automatically, after which the operator runs only the named machine playbook.
+A valid controller Kerberos ticket (`kinit admin` if needed) is required for
+a new `ipa` enrollment and for managing the Docker sudo rule on hosts with both
+`ipa` and `docker` tags. Expired or missing interactive credentials must
+produce clear prerequisite errors. Untagged guests and the local Hermes account
+do not need a ticket.
 
 `create_vm.yaml` provisions/base-bootstraps, `join_deepthot.yaml` joins tagged clients, and `install_docker.yaml` configures tagged Docker hosts. `vm.yaml` composes these and the optional applications. Invoke a shared entrypoint with a private `-e @vm-spec.json` declaration, or use a minimal machine file such as `eddie.yaml`. Destructive cleanup is a separately reviewed operation, never implicit in provisioning.
 
@@ -104,4 +165,9 @@ It does not rebuild existing guests or generic-bootstrap vendor appliances.
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Record real deployment results separately from syntax/unit checks. Do not call a partial run accepted. Update the current ticket checkpoint before stopping.
+Record real deployment results separately from syntax or unit checks. Do not
+call a partial run accepted. For each verification, record its scope, target,
+and evidence. A successful manual repair must be reconciled into the owning
+automation. Track any remaining reconciliation in an issue even when the
+operational incident is resolved. Update the current ticket checkpoint before
+stopping.

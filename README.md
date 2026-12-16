@@ -6,7 +6,7 @@ For installation and deployment, start with the [Deepthot installation guide](do
 
 Future work lives in the [Mostly Harmless roadmap](https://github.com/users/denebeim/projects/2).
 Start or resume a task from its issue URL using the [worker protocol](AGENTS.md).
-The [decision record](docs/decisions.md) explains current choices and explicit reversals.
+The [authoritative decision record](https://github.com/denebeim/mostly-harmless/blob/work-log/docs/decisions.md) explains current choices and explicit reversals.
 
 ## Machines and services
 
