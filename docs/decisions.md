@@ -287,13 +287,23 @@ but now uses WireGuard VPN.
 Decision: Deepthot remains self-hosted with `dmz` (VM 216, aka `www`) as the
 internet-facing edge for external traffic and well-known internet service
 ports (such as SMTP port `25`), while WireGuard VPN handles remote
-administrative access. All port configuration belongs in the playbook that sets
-up the corresponding service. Cloudflare Tunnels may be evaluated later, but
-are not part of the current architecture.
+administrative access. Cloudflare Tunnels may be evaluated later, but are not
+part of the current architecture. Do not expose administrative SSH through
+`dmz`.
 
-Consequence: Mail and other public-facing services route through `dmz` with
-their port mappings declared in their owning service playbooks. Do not expose
-administrative SSH on `dmz` or treat Cloudflare Tunnels as current policy.
+Each service playbook declares its required ports and exposure policy. Shared
+infrastructure provides reusable mechanisms that implement those declarations.
+Reconciliation must preserve entries owned by unrelated services. Independent
+service playbooks must not replace a complete shared firewall, forwarding, or
+reverse-proxy configuration with only their own entries. Mailcow, for example,
+owns its SMTP exposure requirements while `dmz` provides the forwarding
+mechanism. The architecture should support deriving an exposure inventory
+with ports, destinations, exposure scope, and owning services.
+
+Consequence: Service port requirements live with the owning service, while
+shared infrastructure applies them without removing unrelated services.
+Changes to forwarding mechanisms remain separately scoped implementation work.
+Cloudflare Tunnels are not current policy.
 
 ## D011 — Maintain `docs/decisions.md` on `work-log` with pull-before-edit sync
 
@@ -314,3 +324,112 @@ push to `origin/work-log` immediately after updating.
 Consequence: Cooperating agents always read and update `docs/decisions.md` and
 `WORKLOG.md` on the synchronized `work-log` branch rather than leaving
 unpushed local decision edits behind.
+
+## D012 — Recoverability and composable machine provisioning
+
+Status: Accepted. Decision owner: Joy. Date: December 16, 2026.
+
+### Context
+
+Mostly Harmless exists primarily to make Deepthot reconstructable and
+maintainable. Joy frequently establishes working production configurations
+manually and subsequently captures them in Ansible. Multiple agents contribute
+to the infrastructure, and both agents and Joy need a predictable operational
+interface that does not depend on remembering historical conversations,
+installation sequences, or machine-specific procedures.
+
+### Decision
+
+Mostly Harmless is the authoritative, executable representation of Deepthot's
+intended infrastructure configuration.
+
+#### Controller execution environment
+
+Entering the Mostly Harmless repository directory on a configured controller
+shall establish the environment necessary to execute its playbooks. The
+intended normal operator experience is:
+
+```bash
+cd ~/projects/mostly-harmless
+ansible-playbook eddie.yaml
+```
+
+The operator should not need to remember separate environment activation,
+inventory selection, or credential-loading commands for each machine. Use the
+existing environment-loading mechanisms, such as `.envrc` and direnv, where
+appropriate. Credentials requiring interactive authentication, including
+expired Kerberos tickets, must produce clear prerequisite errors. The
+controller itself must have a documented reconstruction procedure. Recovery
+must not depend on the continued existence of the original controller.
+
+#### Machine entry points
+
+Every managed machine shall have a named playbook in the repository root.
+Running that playbook shall idempotently converge the machine from an absent
+or partially configured state toward its intended production configuration,
+subject to documented external dependencies and recovery requirements.
+
+Examples include `services.yaml`, `ipa.yaml`, `truenas.yaml`, `pbs.yaml`,
+`eddie.yaml`, `dmz.yaml`, `mailcow.yaml`, `arr.yaml`, and `plex.yaml`.
+These names illustrate the intended interface. They do not authorize creating
+or restructuring these playbooks as part of this decision.
+
+The machine playbook is the composition layer. It declares the machine's
+identity, resources, capabilities, services, and their required execution
+order.
+
+#### Composable provisioning and services
+
+Machine playbooks compose independently executable provisioning and service
+playbooks maintained in appropriate subdirectories. Reusable roles provide
+the underlying implementation.
+
+Machine-level capabilities include, where appropriate, VM provisioning and
+operating-system configuration, network configuration, FreeIPA enrollment in
+`LOCAL.DEEPTHOT.ORG`, Docker installation, storage access, and machine-specific
+users and privileges. Not every machine requires every capability.
+
+Service playbooks declare and verify their prerequisites, assume the target
+machine has been prepared to receive the service, and own the service
+installation, configuration, and port requirements. They are independently
+executable against an appropriately prepared target, converge idempotently,
+and avoid silently introducing unrelated machine-wide configuration.
+
+A service requiring Docker verifies Docker availability rather than
+independently redesigning machine provisioning. A service requiring IPA
+verifies the necessary identity prerequisites rather than silently enrolling
+an otherwise independent machine. The root machine playbook establishes
+capabilities in the appropriate order.
+
+Preserve existing reusable provisioning mechanisms where they satisfy this
+contract. The precise directory layout is an implementation detail to be
+established through subsequent scoped work.
+
+#### Recovery and configuration completeness
+
+All non-secret configuration required for reconstruction shall be maintained
+in version control. This includes internal hostnames, IP addresses, topology,
+machine declarations, service configuration, storage paths, exports, automount
+maps, and identity policy. Private network configuration is not inherently
+secret.
+
+Actual credentials, private keys, tokens, and other sensitive material shall
+remain outside the public repository and have independent, documented recovery
+mechanisms. Persistent application data shall have appropriate backup and
+restoration procedures.
+
+Authorized manual production changes must subsequently be reconciled into the
+owning automation. Destructive operations, replacement of existing storage,
+and restoration of persistent data require explicit recovery procedures and
+authorization. Idempotent convergence does not authorize destruction or
+replacement of existing data.
+
+### Consequence
+
+An operator should be able to reconstruct an entire machine using its named
+root playbook, or reconcile an individual component using its independently
+executable service playbook. A successful installation is insufficient if the
+resulting configuration cannot reproduce the intended production environment.
+
+Existing automation must be progressively reconciled against this contract.
+This decision does not itself authorize restructuring or deployment.

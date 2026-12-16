@@ -2369,3 +2369,14 @@ Completed read-only starting-sequence checks from the December 16 handoff:
 - Synced `docs/decisions.md` onto `work-log` and recorded D010 (self-hosted
   `dmz` edge, WireGuard admin, service-owned port configuration) and D011
   (`docs/decisions.md` governance and pull/push sync on `work-log`).
+
+## 2026-12-16 — Accepted governance improvements (#110)
+
+Joy approved a governance update covering recoverable, composable machine
+provisioning and interruption-safe operations. On the synchronized
+`work-log` branch, D010 now clarifies service-owned exposure declarations and
+shared implementation ownership. D012 records the accepted provisioning and
+recovery contract. Operational protocol and controller guidance, release
+references, and review evidence are being updated on the scoped documentation
+branch `codex/110-governance`. No production or functional playbook changes
+are authorized or included. See [issue #110](https://github.com/denebeim/mostly-harmless/issues/110).
