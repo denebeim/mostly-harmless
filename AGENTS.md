@@ -35,10 +35,12 @@ and check for differences from the live controller.
    blocker (or none), evidence links and one concrete next action. Preserve
    consequential milestones in comments. Release the claim and move the
    card to the matching status. A waiting ticket is not still In progress.
-5. Keep WORKLOG history intact. Until #76 verifies the board cutover, keep
-   the existing `work-log` practice and link any needed entries. After
-   cutover, the ticket and its evidence links must be sufficient to resume
-   without scanning WORKLOG.
+5. Keep `WORKLOG.md` and `docs/decisions.md` synchronized on the `work-log`
+   branch: pull/merge from `origin/work-log` before editing either file and
+   push to `origin/work-log` immediately after updating (D011). Until #76
+   verifies the board cutover, keep the existing `work-log` practice and link
+   any needed entries. After cutover, the ticket and its evidence links must be
+   sufficient to resume without scanning WORKLOG.
 
 ## Board statuses
 
@@ -54,7 +56,9 @@ and check for differences from the live controller.
 ## Safety and review
 
 Read [CONTROLLER.md](CONTROLLER.md) and the [decision record](docs/decisions.md)
-for the affected subsystem. Do not expand scope, alter production without
+(from the synchronized `work-log` branch) for the affected subsystem. Reference
+existing decisions and surface any inconsistency with `docs/decisions.md`
+before acting. Do not expand scope, alter production without
 explicit approval, or merge automatically. Show Joy the diff before merging.
 Docs-only PRs may target `main` directly for review. Functional Magrathea
 changes use separate IPA, TrueNAS and PBS acceptance branches, then one
