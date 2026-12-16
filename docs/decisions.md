@@ -3,7 +3,7 @@
 Short architecture decision records preserve the context behind choices. This
 is a record of decisions, not a future-work list; use the
 [roadmap](https://github.com/users/denebeim/projects/2) for work and priorities.
-Entries below were recorded on December 4, 2026. Earlier choices are identified
+The original entries were recorded on December 4, 2026. Earlier choices are identified
 as historical rather than assigned an invented decision date.
 
 When a decision changes, keep the old record, mark it Superseded and link the
@@ -161,3 +161,115 @@ select another release.
 
 Consequence: Newly created VMs that omit a template use Ubuntu 26.04 LTS.
 Existing VMs are not rebuilt or upgraded by changing this default.
+
+## D009 — Deepthot IP address allocation
+
+Status: Revised draft for review, December 14, 2026.
+
+Keep existing assignments on `192.168.42.0/24` when planning ranges.
+The table includes both endpoints. A single address in a category preserves
+a particular assignment. Use the larger blocks for new allocations.
+
+| Last octet | Category | Existing names or purpose |
+| --- | --- | --- |
+| 0 | Network address | |
+| 1–9 | Critical infrastructure | router .1, services .2, heartogold .3, ipa and ipa-ca .4, pve .5, h2gt2g .7, auth .8 |
+| 10–14 | Systems | printer .11 |
+| 15–16 | Applications | dmz .15 (www), mailcow .16 |
+| 17–29 | Systems | pbs .17, TrueNAS .18, k8s-cont1 .21 |
+| 30–50 | Applications | New application hosts |
+| 51–69 | Unassigned | teddy .69 is in DNS, role unconfirmed |
+| 70–99 | Assigned user machines | giles .98, willow .99 |
+| 100–114 | Dynamic physical computers | 15 slots |
+| 115 | Systems | Temporary TrueNAS address during migration |
+| 116–125 | Dynamic physical computers | 10 slots |
+| 126–129 | Unassigned | |
+| 130–149 | Applications | arr .131, eddie .132 |
+| 150–199 | IoT | 50 slots, proposed before VLANs |
+| 200–239 | Dynamic VMs | plex .201, netbird .203, valheim .204, haos .207 |
+| 240–254 | Unassigned | |
+| 255 | Broadcast address | |
+
+### How existing assignments shape the plan
+
+The [previous draft](https://github.com/denebeim/mostly-harmless/blob/4a6ec28/docs/decisions.md#d009--deepthot-ip-address-allocation)
+placed IoT at .200–249 and VMs at .160–199. Keeping Kea's current VM pool
+avoids moving four active leases. A dynamic VM keeps its lease regardless
+of workload. For a permanent assignment, use the workload's category.
+For example, Home Assistant is a system and Plex is an application.
+
+The December 14 check used forward answers from LAN BIND on services
+(`127.0.0.1:5353`), `/var/lib/bind/managed-hosts.csv` and Kea lease data.
+A DNS name alone does not establish a permanent allocation. In particular,
+the thermostat at .76, Chromecast at .82 and Wemo at .112 illustrate how
+current dynamic records span the planned user and physical pools.
+Keep those leases valid until the devices are identified and migrated.
+The proposed IoT block also has existing leases, including .170, .188
+and .195. Reconcile them before enabling it.
+
+### TrueNAS transition to .18
+
+TrueNAS belongs in Systems at .18. On December 14, 2026, VM 310 gained
+.18/24 as a persistent secondary address on ens18. The primary remains
+.115/24. HTTPS and NFSv4 responded on both. Keep the .115 reservation
+until every client has moved and the old address has been retired.
+
+At cutover planning time, Heartogold and PBS still used NFS on .115.
+Heartogold resolved truenas and san2 via /etc/hosts. LAN DNS and local
+hosts entries for freenas also used .115. Changing a name alone leaves
+active NFS mounts on the old address. Check active sessions and remount
+clients in a planned migration before retiring .115. The movie copy uses
+the direct NFS paths /srv/san/video and /srv/san2/video on Heartogold.
+
+### Sizing the dynamic pools
+
+Physical computers can use 25 slots until assigned a permanent address.
+Keep the TrueNAS reservation at .115 outside both dynamic blocks.
+A known user computer can move to .70–99.
+
+Size the VM pool by simultaneous DHCP leases. Several applications can
+share one VM address through separate ports or hostname routing. A VM
+with two interfaces that each obtain a lease from this pool uses two slots.
+Plan separately for dedicated service addresses, such as Kubernetes load
+balancer IPs, and keep them clear of dynamic leases.
+
+Thirty simultaneous VM leases leave ten slots.
+
+### Before VLANs
+
+Keep all clients on `192.168.42.0/24` until VLANs are available. The IoT
+range groups devices for administration. It provides no traffic isolation.
+The configured `192.168.43.100–250` pool is outside this interim plan.
+Unclassified space can already be occupied.
+
+On December 14, 2026, 22 of 39 active leases in .70–199 had names suggesting
+IoT devices. This snapshot excludes offline devices and cannot identify every
+client. None of the active leases matched the two IoT prefixes in the
+[Kea template](../roles/services/kea/templates/kea-dhcp4.conf.j2).
+Inventory devices and verify classification before shrinking the user pool.
+
+### DMZ and www
+
+On December 14, LAN BIND answered both
+`dmz.local.deepthot.org` and `www.deepthot.org` with 192.168.42.15.
+The [www deployment](../ai-twiddles/www/compose.yaml) runs nginx on DMZ.
+Traefik selects the site by hostname. The current deployment needs one LAN
+address for the DMZ host and no separate allocation for www. The name
+alone says nothing about network isolation.
+
+### How to use this decision
+
+Check live BIND records, Kea reservations and leases before assigning an
+address. The [managed hosts](../roles/services/bind9/files/hosts.csv) and
+[Kea defaults](../roles/services/kea/defaults/main.yaml) describe the
+repository configuration. A DHCP pool change does not revise this policy.
+
+On December 14, 2026, the active controller's `/etc/kea/kea-dhcp4.conf`
+configured .70–199 for user machines. The [capacity increase](https://github.com/denebeim/mostly-harmless/commit/439b2423fbbe09328a95bec52a8d3ce9903d19e2)
+extends beyond .70–99 into addresses still used by existing hosts.
+FreeNAS and Eddie had reservations.
+Arr had a DNS record at .131 and no Kea reservation. Reconcile leases and
+capacity before narrowing the pool. This decision authorizes no live changes.
+
+The [original handoff](https://github.com/denebeim/mostly-harmless/blob/88ed7290da8fdb0e3988da3afc49977349214668/ai-twiddles/gemini/isc-services/HANDOFF.md#L20-L31)
+and `6732541:WORKLOG.md` (lines 976–978) preserve the history.
