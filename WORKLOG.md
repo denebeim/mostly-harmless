@@ -2345,3 +2345,27 @@ instances for household members. Three individual Authentik app bindings are
 in place. The launch stalled, followed by loss of administrative SSH and
 guest-agent access. Eddie still answers inference requests. Browser access
 and a signed-in chat remain pending. See #52 for current status.
+
+
+## 2026-12-16 — Starting-sequence audit, PR #71/#106, and D010/D011 governance
+
+Author: Gemini
+
+Completed read-only starting-sequence checks from the December 16 handoff:
+- Closed PR #71 as superseded per Joy's instruction (no Eddie audit comment
+  was present; issue #59 was already closed). Merged PR #106 (D009) into
+  `main`.
+- Verified `mergerfs.balance -p 5 /srv/media/video` is running on HOG in `tmux`
+  `balance-0` (`h2gt2g:/volume1/video` at 87% / 3.0T avail; `truenas` at 12%
+  / 32T avail).
+- Verified `arr` lacks `/etc/systemd/journald.conf.d/size.conf` (root at 83%);
+  `sssd` running 18h; Dec 15 watchdog root cause remains unresolved.
+- Inspected Mailcow VM 206 (`192.168.42.16`): root disk was 100% full, causing
+  `unbound`, `netfilter`, and `dovecot` failures; Joy's `docker system prune`
+  freed space to 65% (6.5G avail) and removed stopped/restarting containers,
+  while `docker compose ps` processes are stuck in `D` state on
+  `docker-cli-plugin-metadata`. `deepthot.org` in Cloudflare has two
+  conflicting `v=spf1` TXT records.
+- Synced `docs/decisions.md` onto `work-log` and recorded D010 (self-hosted
+  `dmz` edge, WireGuard admin, service-owned port configuration) and D011
+  (`docs/decisions.md` governance and pull/push sync on `work-log`).
