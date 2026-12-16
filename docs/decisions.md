@@ -433,3 +433,26 @@ resulting configuration cannot reproduce the intended production environment.
 
 Existing automation must be progressively reconciled against this contract.
 This decision does not itself authorize restructuring or deployment.
+
+
+## D013 — Mailcow TLS via local Cloudflare DNS-01 and cleanup of stale cert traps
+
+Status: Accepted. Decision owner: Joy (recorded December 16, 2026).
+
+Context: `dmz` (VM 216) terminates HTTPS (`:443`) for `mail.deepthot.org` using
+Traefik and Cloudflare DNS-01, while mail ports (`25`, `465`, `587`, `143`,
+`993`) are forwarded by the router directly to `mailcow` (VM 206,
+`192.168.42.16`). Mailcow's `/opt/mailcow-dockerized/data/assets/ssl/cert.pem`
+was an expired self-signed cert, and `/media/auto/public/certs/` contained an
+inactive June 2025 Nginx Proxy Manager (`npm-3`) Certbot tree.
+
+Decision: Mailcow manages its own TLS certificate locally on VM 206 using
+`certbot-dns-cloudflare` (DNS-01) with a deploy hook that writes
+`/opt/mailcow-dockerized/data/assets/ssl/{cert.pem,key.pem}` and reloads
+`postfix`, `dovecot`, and `nginx`, keeping `SKIP_LETS_ENCRYPT=y` in
+`mailcow.conf`. Retire and remove inactive/stale certificate artifacts such as
+`/media/auto/public/certs/` so future operators and agents do not mistake them
+for active infrastructure.
+
+Consequence: Mailcow TLS renewal is self-contained in the Mailcow VM/playbook
+with no cross-VM cert sync from `dmz` and no `:80` conflict with `dmz`.

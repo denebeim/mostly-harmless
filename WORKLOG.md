@@ -2380,3 +2380,22 @@ recovery contract. Operational protocol and controller guidance, release
 references, and review evidence are being updated on the scoped documentation
 branch `codex/110-governance`. No production or functional playbook changes
 are authorized or included. See [issue #110](https://github.com/denebeim/mostly-harmless/issues/110).
+
+
+## 2026-12-16 — Router evaluation, Mailcow disk/stack recovery, and D013
+
+Author: Gemini
+
+- Evaluated MikroTik hEX router (`192.168.42.1`, RouterOS `7.12.1`): confirmed
+  mail ports (`25`, `465`, `587`, `143`, `993`) DNAT directly to `192.168.42.16`
+  while `80`/`443` and WireGuard (`51820/udp`) go to `dmz` (`192.168.42.15`).
+  Confirmed `192.168.42.246` (NAT rule 14 target) has no active host.
+- Resized VM 206 `scsi0` from 20G to 40G and rebooted; `cloud-init` expanded
+  `/` to 38G (26G free, 33% used). Brought all 18 Mailcow containers up via
+  `docker compose up -d` and verified ports `25`, `80`, `143`, `443`, `465`,
+  `587`, `993` listening.
+- Verified outbound port 25 from VM 206 is open (`gmail-smtp-in.l.google.com:25`)
+  and `postqueue -p` is empty.
+- Pulled `origin/work-log` (`423c39f`, containing D012) and recorded D013
+  (Mailcow local `certbot-dns-cloudflare` TLS + cleanup of stale
+  `/media/auto/public/certs/`).
