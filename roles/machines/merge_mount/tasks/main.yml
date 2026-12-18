@@ -1,0 +1,101 @@
+---
+- name: Verify the intended merge mount
+  ansible.builtin.assert:
+    that:
+      - ansible_play_hosts | length == 1
+      - inventory_hostname == merge_mount_target
+      - >-
+        hostvars[inventory_hostname].proxmox_vmid | int ==
+        merge_mount_proxmox_vmid | int
+      - merge_mount_proxmox_vmid | int > 0
+      - merge_mount_destination | length > 0
+      - merge_mount_filesystems | length >= 2
+      - >-
+        merge_mount_filesystems | map(attribute='mountpoint') | unique | length ==
+        merge_mount_filesystems | length
+      - >-
+        merge_mount_destination not in (merge_mount_filesystems
+        | map(attribute='mountpoint') | list)
+      - merge_mount_clients | length > 0
+      - merge_mount_exposure.protocol == 'tcp'
+      - merge_mount_exposure.port | int == 2049
+      - merge_mount_exposure.sources == merge_mount_clients
+    fail_msg: >-
+      Configure the merge mount only on its selected inventory host, with
+      declared branches and export clients.
+
+- name: Install NFS utilities
+  ansible.builtin.apt:
+    name:
+      - nfs-common
+      - nfs-kernel-server
+    state: present
+    update_cache: false
+
+- name: Download the pinned upstream mergerfs package
+  ansible.builtin.get_url:
+    url: "{{ merge_mount_mergerfs_package_url }}"
+    dest: "/var/cache/apt/archives/{{ merge_mount_mergerfs_package }}"
+    checksum: "{{ merge_mount_mergerfs_package_checksum }}"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Install the verified upstream mergerfs package
+  ansible.builtin.apt:
+    deb: "/var/cache/apt/archives/{{ merge_mount_mergerfs_package }}"
+    state: present
+
+- name: Create merge mountpoints
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop: >-
+    {{ merge_mount_filesystems | map(attribute='mountpoint') | list
+    + [merge_mount_destination] }}
+
+- name: Mount the NFS branches
+  ansible.posix.mount:
+    path: "{{ item.mountpoint }}"
+    src: "{{ item.device }}"
+    fstype: nfs
+    opts: "{{ merge_mount_nfs_mount_options }},vers={{ item.nfs_version }}"
+    state: mounted
+    backup: true
+  loop: "{{ merge_mount_filesystems }}"
+  loop_control:
+    label: "{{ item.mountpoint }}"
+
+- name: Mount the mergerfs union
+  ansible.posix.mount:
+    path: "{{ merge_mount_destination }}"
+    src: "{{ merge_mount_filesystems | map(attribute='mountpoint') | join(':') }}"
+    fstype: fuse.mergerfs
+    opts: >-
+      {{ merge_mount_union_options | join(',') }},{{ merge_mount_filesystems
+      | map(attribute='mountpoint')
+      | map('regex_replace', '^', 'x-systemd.requires=')
+      | join(',') }}
+    state: mounted
+    backup: true
+
+- name: Export the mergerfs union to its clients
+  ansible.builtin.template:
+    src: exports.conf.j2
+    dest: "{{ merge_mount_export_file }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload merge mount NFS exports
+
+- name: Enable and start the NFS server
+  ansible.builtin.service:
+    name: nfs-kernel-server
+    enabled: true
+    state: started
+
+- name: Apply the export configuration
+  ansible.builtin.meta: flush_handlers

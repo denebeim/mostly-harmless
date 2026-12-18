@@ -1,0 +1,16 @@
+---
+- name: Reconcile the shared IPA media automount key
+  ansible.builtin.import_playbook: ipa_policy.yaml
+  vars:
+    ipa_policy:
+      server: ipa.local.deepthot.org
+      realm: LOCAL.DEEPTHOT.ORG
+      ca_file: "{{ ipa_ca_file }}"
+      # This updates only auto.media's video key. Other keys, including the
+      # wildcard, remain untouched by the IPA policy reconciler.
+      automount:
+        default:
+          auto.media:
+            video: >-
+              -fstype=nfs,vers=4.2,rw,hard
+              arr.local.deepthot.org:/
