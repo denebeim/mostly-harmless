@@ -20,6 +20,22 @@
         fail_msg: Supply ipa_policy_allow_id_changes as a JSON or YAML boolean.
         quiet: true
 
+    - name: Check the controller's IPA CA certificate
+      ansible.builtin.stat:
+        path: "{{ ipa_policy.ca_file }}"
+        follow: true
+      register: ipa_policy_ca_file
+
+    - name: Require a regular IPA CA certificate on the controller
+      ansible.builtin.assert:
+        that:
+          - ipa_policy_ca_file.stat.exists
+          - ipa_policy_ca_file.stat.isreg
+        fail_msg: >-
+          Set ipa_policy.ca_file to a CA certificate file readable on the
+          controller, normally /etc/ipa/ca.crt after ipa-client-install.
+        quiet: true
+
     - name: Compare and converge selected FreeIPA records
       ansible.builtin.command:
         argv:
