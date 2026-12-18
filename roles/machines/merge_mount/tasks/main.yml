@@ -4,11 +4,18 @@
     that:
       - ansible_play_hosts | length == 1
       - inventory_hostname == merge_mount_target
-      - merge_mount_branches | length >= 2
       - >-
-        merge_mount_branches | map(attribute='path') | unique | length ==
-        merge_mount_branches | length
-      - merge_mount_root not in (merge_mount_branches | map(attribute='path') | list)
+        hostvars[inventory_hostname].proxmox_vmid | int ==
+        merge_mount_proxmox_vmid | int
+      - merge_mount_proxmox_vmid | int > 0
+      - merge_mount_destination | length > 0
+      - merge_mount_filesystems | length >= 2
+      - >-
+        merge_mount_filesystems | map(attribute='mountpoint') | unique | length ==
+        merge_mount_filesystems | length
+      - >-
+        merge_mount_destination not in (merge_mount_filesystems
+        | map(attribute='mountpoint') | list)
       - merge_mount_clients | length > 0
       - merge_mount_exposure.protocol == 'tcp'
       - merge_mount_exposure.port | int == 2049
@@ -46,28 +53,30 @@
     owner: root
     group: root
     mode: '0755'
-  loop: "{{ merge_mount_branches | map(attribute='path') | list + [merge_mount_root] }}"
+  loop: >-
+    {{ merge_mount_filesystems | map(attribute='mountpoint') | list
+    + [merge_mount_destination] }}
 
 - name: Mount the NFS branches
   ansible.posix.mount:
-    path: "{{ item.path }}"
-    src: "{{ item.source }}"
+    path: "{{ item.mountpoint }}"
+    src: "{{ item.device }}"
     fstype: nfs
-    opts: "{{ merge_mount_nfs_mount_options }},vers={{ item.version }}"
+    opts: "{{ merge_mount_nfs_mount_options }},vers={{ item.nfs_version }}"
     state: mounted
     backup: true
-  loop: "{{ merge_mount_branches }}"
+  loop: "{{ merge_mount_filesystems }}"
   loop_control:
-    label: "{{ item.path }}"
+    label: "{{ item.mountpoint }}"
 
 - name: Mount the mergerfs union
   ansible.posix.mount:
-    path: "{{ merge_mount_root }}"
-    src: "{{ merge_mount_branches | map(attribute='path') | join(':') }}"
+    path: "{{ merge_mount_destination }}"
+    src: "{{ merge_mount_filesystems | map(attribute='mountpoint') | join(':') }}"
     fstype: fuse.mergerfs
     opts: >-
-      {{ merge_mount_union_options | join(',') }},{{ merge_mount_branches
-      | map(attribute='path')
+      {{ merge_mount_union_options | join(',') }},{{ merge_mount_filesystems
+      | map(attribute='mountpoint')
       | map('regex_replace', '^', 'x-systemd.requires=')
       | join(',') }}
     state: mounted
@@ -76,7 +85,7 @@
 - name: Export the mergerfs union to its clients
   ansible.builtin.template:
     src: exports.conf.j2
-    dest: /etc/exports.d/media-gateway.exports
+    dest: "{{ merge_mount_export_file }}"
     owner: root
     group: root
     mode: '0644'
