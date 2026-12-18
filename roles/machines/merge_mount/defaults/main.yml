@@ -27,9 +27,11 @@ merge_mount_union_options:
   - never-forget-nodes=true
   - inodecalc=path-hash
   - category.create=lup
+  - export-support=true
   - dev
   - suid
   - _netdev
   - noauto
+  - x-systemd.automount
 merge_mount_export_options: >-
   rw,sync,wdelay,hide,no_subtree_check,fsid=0,mountpoint,sec=sys,no_root_squash,no_all_squash
