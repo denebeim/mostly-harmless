@@ -351,3 +351,10 @@ __marimo__/
 
 # Read-only IPA export and check-mode regression tests.
 !/tests/test_ipa_policy_export.py
+
+# Arr merge mount service playbook and role.
+!/media_gateway.yaml
+!/roles/machines/merge_mount/
+!/roles/machines/merge_mount/**
+!/ipa_media_gateway.yaml
+!/tests/test_merge_mount_profile.py
