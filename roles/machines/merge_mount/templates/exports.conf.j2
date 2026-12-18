@@ -1,2 +1,4 @@
 # Managed by Mostly Harmless merge mount role
-{{ merge_mount_destination }} {{ merge_mount_clients | join(' ') }}({{ merge_mount_export_options }})
+{% for client in merge_mount_clients %}
+{{ merge_mount_destination }} {{ client }}({{ merge_mount_export_options }})
+{% endfor %}
