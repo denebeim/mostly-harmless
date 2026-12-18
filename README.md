@@ -26,6 +26,10 @@ The [authoritative decision record](https://github.com/denebeim/mostly-harmless/
 | [`media_gateway.yaml`](media_gateway.yaml) | Configures Arr’s NFS branches, mergerfs union and LAN export for media. |
 | [`ipa_media_gateway.yaml`](ipa_media_gateway.yaml) | Sets the shared IPA video automount key to Arr. |
 
+The MergerFS role declares its NFS exposure but does not manage a host or
+hypervisor firewall. Allow TCP 2049 only from the configured client networks
+in the firewall policy that owns the gateway.
+
 ## Shared VM setup
 
 | Playbook | What it does |
