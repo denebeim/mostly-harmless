@@ -10,21 +10,24 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MergeMountProfileTests(unittest.TestCase):
-    def test_gateway_profile_names_one_host_and_declares_unique_branches(self):
+    def test_gateway_profile_declares_host_vm_id_destination_and_filesystems(self):
         plays = yaml.safe_load((ROOT / "media_gateway.yaml").read_text(encoding="utf-8"))
         self.assertEqual(len(plays), 1)
         play = plays[0]
         self.assertEqual(play["hosts"], "{{ merge_mount_target }}")
         self.assertEqual(play["vars"]["merge_mount_target"], "torrent")
+        self.assertEqual(play["vars"]["merge_mount_proxmox_vmid"], 301)
+        self.assertEqual(play["vars"]["merge_mount_destination"], "/srv/media/video")
 
-        branches = play["vars"]["merge_mount_branches"]
-        self.assertGreaterEqual(len(branches), 2)
-        self.assertEqual(len({branch["path"] for branch in branches}), len(branches))
-        for branch in branches:
-            with self.subTest(branch=branch):
-                self.assertTrue(branch["path"].startswith("/srv/"))
-                self.assertRegex(branch["source"], r"^192\.168\.42\.\d+:/")
-                self.assertIn(branch["version"], {"4.0", "4.1", "4.2"})
+        filesystems = play["vars"]["merge_mount_filesystems"]
+        self.assertGreaterEqual(len(filesystems), 2)
+        mountpoints = [filesystem["mountpoint"] for filesystem in filesystems]
+        self.assertEqual(len(set(mountpoints)), len(filesystems))
+        for filesystem in filesystems:
+            with self.subTest(filesystem=filesystem):
+                self.assertTrue(filesystem["mountpoint"].startswith("/srv/"))
+                self.assertRegex(filesystem["device"], r"^192\.168\.42\.\d+:/")
+                self.assertIn(filesystem["nfs_version"], {"4.0", "4.1", "4.2"})
 
     def test_ipa_profile_changes_only_the_video_key_in_auto_media(self):
         plays = yaml.safe_load((ROOT / "ipa_media_gateway.yaml").read_text(encoding="utf-8"))
@@ -58,7 +61,12 @@ class MergeMountProfileTests(unittest.TestCase):
             (ROOT / "roles/machines/merge_mount/tasks/main.yml").read_text(encoding="utf-8")
         )
         validation = tasks[0]["ansible.builtin.assert"]["that"]
-        self.assertIn("merge_mount_branches | length >= 2", validation)
+        self.assertIn("merge_mount_filesystems | length >= 2", validation)
+        self.assertIn("proxmox_vmid", " ".join(validation))
+        self.assertEqual(defaults["merge_mount_target"], "")
+        self.assertEqual(defaults["merge_mount_destination"], "")
+        self.assertEqual(defaults["merge_mount_filesystems"], [])
+        self.assertEqual(defaults["merge_mount_export_file"], "/etc/exports.d/merge-mount.exports")
 
         packages = next(task for task in tasks if task["name"] == "Install NFS utilities")
         self.assertEqual(
@@ -66,10 +74,12 @@ class MergeMountProfileTests(unittest.TestCase):
             {"nfs-common", "nfs-kernel-server"},
         )
         union = next(task for task in tasks if task["name"] == "Mount the mergerfs union")
-        self.assertIn("map(attribute='path')", union["ansible.posix.mount"]["src"])
-        self.assertIn("map(attribute='path')", union["ansible.posix.mount"]["opts"])
+        self.assertIn("map(attribute='mountpoint')", union["ansible.posix.mount"]["src"])
+        self.assertIn("map(attribute='mountpoint')", union["ansible.posix.mount"]["opts"])
         self.assertNotIn("/srv/san/video", defaults["merge_mount_union_options"])
         self.assertNotIn("/srv/san2/video", defaults["merge_mount_union_options"])
+        export = next(task for task in tasks if task["name"] == "Export the mergerfs union to its clients")
+        self.assertEqual(export["ansible.builtin.template"]["dest"], "{{ merge_mount_export_file }}")
 
         environment = jinja2.Environment()
         environment.filters["regex_replace"] = lambda value, pattern, replacement: re.sub(
@@ -77,10 +87,10 @@ class MergeMountProfileTests(unittest.TestCase):
         )
         context = {
             "merge_mount_union_options": ["rw", "allow_other"],
-            "merge_mount_branches": [
-                {"path": "/srv/first"},
-                {"path": "/srv/second"},
-                {"path": "/srv/third"},
+            "merge_mount_filesystems": [
+                {"mountpoint": "/srv/first"},
+                {"mountpoint": "/srv/second"},
+                {"mountpoint": "/srv/third"},
             ],
         }
         source = environment.from_string(union["ansible.posix.mount"]["src"]).render(context)
