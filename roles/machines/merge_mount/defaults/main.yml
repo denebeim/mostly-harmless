@@ -1,0 +1,32 @@
+---
+merge_mount_root: /srv/media/video
+merge_mount_branches: []
+merge_mount_clients: []
+merge_mount_exposure:
+  protocol: tcp
+  port: 2049
+  sources: []
+merge_mount_mergerfs_version: 2.42.0
+merge_mount_mergerfs_package: mergerfs_2.42.0.ubuntu-jammy_amd64.deb
+merge_mount_mergerfs_package_url: >-
+  {{
+    'https://github.com/trapexit/mergerfs/releases/download/'
+    ~ merge_mount_mergerfs_version
+    ~ '/'
+    ~ merge_mount_mergerfs_package
+  }}
+merge_mount_mergerfs_package_checksum: >-
+  sha256:2fded6b274721e89f7ac89f6063f6e6cf7684519c6562e4461157edad2cb2d53
+merge_mount_nfs_mount_options: rw,hard,_netdev,noauto,x-systemd.automount
+merge_mount_union_options:
+  - rw
+  - allow_other
+  - never-forget-nodes=true
+  - inodecalc=path-hash
+  - category.create=lup
+  - dev
+  - suid
+  - _netdev
+  - noauto
+merge_mount_export_options: >-
+  rw,sync,wdelay,hide,no_subtree_check,fsid=0,mountpoint,sec=sys,no_root_squash,no_all_squash

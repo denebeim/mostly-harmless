@@ -1,0 +1,23 @@
+---
+- name: Configure the Arr merge mount
+  hosts: "{{ merge_mount_target }}"
+  become: true
+  gather_facts: true
+  vars:
+    merge_mount_target: torrent
+    merge_mount_root: /srv/media/video
+    merge_mount_branches:
+      - path: /srv/san/video
+        source: 192.168.42.7:/volume1/video
+        version: '4.1'
+      - path: /srv/san2/video
+        source: 192.168.42.18:/mnt/heartogold/video
+        version: '4.2'
+    merge_mount_clients:
+      - 192.168.42.0/24
+    merge_mount_exposure:
+      protocol: tcp
+      port: 2049
+      sources: "{{ merge_mount_clients }}"
+  roles:
+    - role: machines/merge_mount  # noqa: role-name[path]

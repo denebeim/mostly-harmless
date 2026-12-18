@@ -23,6 +23,8 @@ The [authoritative decision record](https://github.com/denebeim/mostly-harmless/
 | [`librechat-authentik.yaml`](librechat-authentik.yaml) | Manages Eddie’s LibreChat OpenID Connect application in Authentik. |
 | [`magrathea_ipa.yaml`](magrathea_ipa.yaml) | Plans and, with explicit approval, bootstraps IPA on an already provisioned isolated Rocky 9 lab guest. |
 | [`ipa_policy.yaml`](ipa_policy.yaml) | Compares and converges selected identity, access, automount and certificate policy on an installed IPA server. |
+| [`media_gateway.yaml`](media_gateway.yaml) | Configures Arr’s NFS branches, mergerfs union and LAN export for media. |
+| [`ipa_media_gateway.yaml`](ipa_media_gateway.yaml) | Sets the shared IPA video automount key to Arr. |
 
 ## Shared VM setup
 
