@@ -5,9 +5,13 @@
     ipa_policy:
       server: ipa.local.deepthot.org
       realm: LOCAL.DEEPTHOT.ORG
-      ca_file: "{{ ipa_ca_file }}"
+      # This playbook runs on the controller. ipa-client-install normally
+      # provides /etc/ipa/ca.crt there. Override ipa_ca_file if stored elsewhere.
+      ca_file: "{{ ipa_ca_file | default('/etc/ipa/ca.crt') }}"
       # This updates only auto.media's video key. Other keys, including the
       # wildcard, remain untouched by the IPA policy reconciler.
+      # Clients may use cached automount data until their autofs map cache
+      # expires or is refreshed after this policy changes.
       automount:
         default:
           auto.media:
