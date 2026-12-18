@@ -89,7 +89,6 @@
     owner: root
     group: root
     mode: '0644'
-  notify: Reload merge mount NFS exports
 
 - name: Enable and start the NFS server
   ansible.builtin.service:
@@ -97,5 +96,6 @@
     enabled: true
     state: started
 
-- name: Apply the export configuration
-  ansible.builtin.meta: flush_handlers
+- name: Reconcile NFS exports
+  ansible.builtin.command: exportfs -ra
+  changed_when: false
