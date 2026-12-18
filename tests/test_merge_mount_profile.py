@@ -12,10 +12,17 @@ ROOT = Path(__file__).resolve().parents[1]
 class MergeMountProfileTests(unittest.TestCase):
     def test_gateway_profile_declares_host_vm_id_destination_and_filesystems(self):
         plays = yaml.safe_load((ROOT / "media_gateway.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(len(plays), 1)
-        play = plays[0]
+        self.assertEqual(len(plays), 2)
+        preflight = plays[0]
+        self.assertEqual(preflight["hosts"], "localhost")
+        self.assertIn("merge_mount_target in hostvars", preflight["tasks"][0]["ansible.builtin.assert"]["that"])
+
+        play = plays[1]
         self.assertEqual(play["hosts"], "{{ merge_mount_target }}")
         self.assertEqual(play["vars"]["merge_mount_target"], "torrent")
+        self.assertEqual(
+            preflight["vars"]["merge_mount_target"], play["vars"]["merge_mount_target"]
+        )
         self.assertEqual(play["vars"]["merge_mount_proxmox_vmid"], 301)
         self.assertEqual(play["vars"]["merge_mount_destination"], "/srv/media/video")
 
@@ -38,6 +45,18 @@ class MergeMountProfileTests(unittest.TestCase):
             media_map["video"],
             "-fstype=nfs,vers=4.2,rw,hard arr.local.deepthot.org:/",
         )
+        self.assertEqual(
+            plays[0]["vars"]["ipa_policy"]["ca_file"],
+            "{{ ipa_ca_file | default('/etc/ipa/ca.crt') }}",
+        )
+
+        policy_plays = yaml.safe_load((ROOT / "ipa_policy.yaml").read_text(encoding="utf-8"))
+        tasks = policy_plays[0]["tasks"]
+        ca_check = next(task for task in tasks if task["name"] == "Check the controller's IPA CA certificate")
+        self.assertEqual(ca_check["ansible.builtin.stat"]["path"], "{{ ipa_policy.ca_file }}")
+        ca_assert = next(task for task in tasks if task["name"] == "Require a regular IPA CA certificate on the controller")
+        self.assertIn("ipa_policy_ca_file.stat.exists", ca_assert["ansible.builtin.assert"]["that"])
+        self.assertIn("ipa_policy_ca_file.stat.isreg", ca_assert["ansible.builtin.assert"]["that"])
 
     def test_role_installs_pinned_package_and_derives_union_from_branch_list(self):
         defaults = yaml.safe_load(
@@ -67,6 +86,8 @@ class MergeMountProfileTests(unittest.TestCase):
         self.assertEqual(defaults["merge_mount_destination"], "")
         self.assertEqual(defaults["merge_mount_filesystems"], [])
         self.assertEqual(defaults["merge_mount_export_file"], "/etc/exports.d/merge-mount.exports")
+        self.assertIn("export-support=true", defaults["merge_mount_union_options"])
+        self.assertIn("x-systemd.automount", defaults["merge_mount_union_options"])
 
         packages = next(task for task in tasks if task["name"] == "Install NFS utilities")
         self.assertEqual(
@@ -103,6 +124,32 @@ class MergeMountProfileTests(unittest.TestCase):
             "rw,allow_other,x-systemd.requires=/srv/first,x-systemd.requires=/srv/second,"
             "x-systemd.requires=/srv/third",
         )
+
+        export_template = jinja2.Environment().from_string(
+            (ROOT / "roles/machines/merge_mount/templates/exports.conf.j2").read_text(
+                encoding="utf-8"
+            )
+        )
+        exports = export_template.render(
+            merge_mount_destination="/srv/union",
+            merge_mount_clients=["192.0.2.10", "192.0.2.11"],
+            merge_mount_export_options="rw,sync,root_squash",
+        )
+        self.assertEqual(
+            [
+                line
+                for line in exports.splitlines()
+                if line.strip() and not line.lstrip().startswith("#")
+            ],
+            [
+                "/srv/union 192.0.2.10(rw,sync,root_squash)",
+                "/srv/union 192.0.2.11(rw,sync,root_squash)",
+            ],
+        )
+
+        reconcile = next(task for task in tasks if task["name"] == "Reconcile NFS exports")
+        self.assertEqual(reconcile["ansible.builtin.command"], "exportfs -ra")
+        self.assertFalse(reconcile["changed_when"])
 
 
 if __name__ == "__main__":
