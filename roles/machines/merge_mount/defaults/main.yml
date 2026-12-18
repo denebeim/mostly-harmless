@@ -1,7 +1,10 @@
 ---
-merge_mount_root: /srv/media/video
-merge_mount_branches: []
+merge_mount_target: ""
+merge_mount_proxmox_vmid: 0
+merge_mount_destination: ""
+merge_mount_filesystems: []
 merge_mount_clients: []
+merge_mount_export_file: /etc/exports.d/merge-mount.exports
 merge_mount_exposure:
   protocol: tcp
   port: 2049
