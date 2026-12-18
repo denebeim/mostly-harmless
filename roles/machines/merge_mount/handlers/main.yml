@@ -1,4 +1,0 @@
----
-- name: Reload merge mount NFS exports
-  ansible.builtin.command: exportfs -ra
-  changed_when: true
