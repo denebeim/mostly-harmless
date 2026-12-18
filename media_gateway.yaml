@@ -1,4 +1,18 @@
 ---
+- name: Validate the merge mount target exists in inventory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    merge_mount_target: torrent
+  tasks:
+    - name: Require exactly one matching inventory host
+      ansible.builtin.assert:
+        that: merge_mount_target in hostvars
+        fail_msg: >-
+          The configured merge mount target must match exactly one inventory
+          host. Check the selected inventory and merge_mount_target.
+
 - name: Configure the Arr merge mount
   hosts: "{{ merge_mount_target }}"
   become: true
