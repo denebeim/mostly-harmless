@@ -3,7 +3,7 @@
 # Pi-hole owns DNS: do not register host records or change resolver ownership.
 - name: Install IPA and NFS home client prerequisites
   ansible.builtin.apt:
-    name: [freeipa-client, autofs, nfs-common, sssd-tools]
+    name: [freeipa-client, autofs, nfs-common, sssd-tools, python3-packaging]
     state: present
     update_cache: true
     cache_valid_time: 3600
