@@ -456,3 +456,26 @@ for active infrastructure.
 
 Consequence: Mailcow TLS renewal is self-contained in the Mailcow VM/playbook
 with no cross-VM cert sync from `dmz` and no `:80` conflict with `dmz`.
+
+
+## D014 — Classic sudo (/usr/bin/sudo.ws) on Ubuntu 26.04 FreeIPA clients
+
+Status: Accepted. Decision owner: Joy (recorded December 19, 2026).
+
+Context: Ubuntu 26.04 (`deepthot-ubuntu-26-04`) defaults `/etc/alternatives/sudo`
+to `sudo-rs` (priority 50), which does not implement `libsss-sudo` /
+`sudoers: sss`. As a result, FreeIPA `admins` and `docker-admin-access`
+sudo rules fail on Ubuntu 26.04 IPA clients even when `sssd` and
+`libsss-sudo` are installed and configured. Classic `sudo`
+(`/usr/bin/sudo.ws`, priority 40) is already installed on the image.
+
+Decision: Configure `roles/machines/ipa` to switch the `sudo` alternative to
+`/usr/bin/sudo.ws` whenever `/usr/bin/sudo.ws` is present so FreeIPA
+SSSD sudoers rules work immediately on Ubuntu 26.04 hosts. Track whether to
+also bake this alternative into the `deepthot-ubuntu-26-04` golden image
+separately in issue #120.
+
+Consequence: IPA-enrolled Ubuntu 26.04 guests honor centralized FreeIPA sudo
+rules without modifying non-IPA guests, and the trade-off between keeping
+`sudo-rs` on non-IPA hosts versus baking `sudo.ws` into the golden image is
+revisited during the next golden-image pass (#120).
