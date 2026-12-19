@@ -12,7 +12,7 @@
       tags: [ipa, docker]
 
 - name: Configure Mailcow, TLS, Cloudflare DNS, and router NAT
-  hosts: "{{ vm.name | default('mailcow') }}"
+  hosts: "{{ mailcow_host | default('mailcow') }}"
   become: true
   gather_facts: true
   roles:

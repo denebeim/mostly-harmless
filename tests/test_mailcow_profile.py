@@ -12,6 +12,7 @@ class MailcowProfileTests(unittest.TestCase):
         self.assertEqual(len(playbook), 2)
         self.assertEqual(playbook[0]["ansible.builtin.import_playbook"], "vm.yaml")
         self.assertEqual(playbook[0]["vars"]["vm"]["id"], "{{ mailcow_vm_id | default(206) | int }}")
+        self.assertEqual(playbook[1]["hosts"], "{{ mailcow_host | default('mailcow') }}")
         self.assertEqual(playbook[1]["roles"][0]["role"], "mailcow")
 
         defaults = yaml.safe_load(
