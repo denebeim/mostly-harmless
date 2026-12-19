@@ -57,7 +57,7 @@ mailcow_nat_ports:
   - 993
 
 mailcow_manage_local_dns: false
-mailcow_local_dns_host: services
+mailcow_local_dns_host: 192.168.42.2
 mailcow_local_domain: local.deepthot.org
 mailcow_local_cname_name: mail
 mailcow_local_cname_target: "{{ mailcow_host }}.{{ mailcow_local_domain }}."
