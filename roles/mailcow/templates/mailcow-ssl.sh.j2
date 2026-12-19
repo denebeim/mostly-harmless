@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+
+install -m 644 /etc/letsencrypt/live/{{ mailcow_hostname }}/fullchain.pem {{ mailcow_install_dir }}/data/assets/ssl/cert.pem
+install -m 600 /etc/letsencrypt/live/{{ mailcow_hostname }}/privkey.pem {{ mailcow_install_dir }}/data/assets/ssl/key.pem
+
+docker restart \
+  {{ mailcow_compose_project_name }}-postfix-mailcow-1 \
+  {{ mailcow_compose_project_name }}-dovecot-mailcow-1 \
+  {{ mailcow_compose_project_name }}-nginx-mailcow-1 >/dev/null

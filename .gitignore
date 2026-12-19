@@ -358,3 +358,10 @@ __marimo__/
 !/roles/machines/merge_mount/**
 !/ipa_media_gateway.yaml
 !/tests/test_merge_mount_profile.py
+
+# Mailcow mail server playbook, role, user guide, and regression tests.
+!/mailcow.yaml
+!/roles/mailcow/
+!/roles/mailcow/**
+!/docs/mailcow-user-setup.md
+!/tests/test_mailcow_profile.py

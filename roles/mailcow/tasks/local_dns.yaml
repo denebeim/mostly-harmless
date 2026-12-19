@@ -1,0 +1,62 @@
+---
+- name: Reconcile local CNAME for {{ mailcow_local_cname_name }}.{{ mailcow_local_domain }} on {{ mailcow_local_dns_host }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ZONE="{{ mailcow_local_domain }}"
+    NAME="{{ mailcow_local_cname_name }}.{{ mailcow_local_domain }}."
+    TARGET="{{ mailcow_local_cname_target }}"
+    CURRENT=$(dig @127.0.0.1 -p 5353 +short "$NAME" CNAME | head -n 1 || true)
+    if [ "$CURRENT" = "$TARGET" ]; then
+      exit 0
+    fi
+    nsupdate -l <<EOF
+    server 127.0.0.1 5353
+    zone $ZONE
+    update delete $NAME CNAME
+    update add $NAME 300 CNAME $TARGET
+    send
+    EOF
+    echo "CHANGED"
+  args:
+    executable: /bin/bash
+  delegate_to: "{{ mailcow_local_dns_host }}"
+  register: mailcow_local_cname_result
+  changed_when: "'CHANGED' in mailcow_local_cname_result.stdout"
+
+- name: Reconcile LAN A record for {{ mailcow_hostname }} in {{ mailcow_local_lan_zone_file }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ZONE_FILE="{{ mailcow_local_lan_zone_file }}"
+    FQDN="{{ mailcow_hostname }}."
+    IP="{{ mailcow_ip }}"
+    CURRENT=$(awk -v h="$FQDN" '$1 == h && $3 == "IN" && $4 == "A" { print $5 }' "$ZONE_FILE" | head -n 1 || true)
+    if [ "$CURRENT" = "$IP" ]; then
+      exit 0
+    fi
+    python3 - "$ZONE_FILE" "$FQDN" "$IP" <<'PYEOF'
+    import datetime, re, sys
+    path, fqdn, ip = sys.argv[1], sys.argv[2], sys.argv[3]
+    text = open(path).read()
+    today = datetime.date.today().strftime("%Y%m%d")
+    m = re.search(r"(\d{10})(\s*;\s*Serial)", text)
+    if m:
+        old = m.group(1)
+        new_serial = str(int(old) + 1) if old.startswith(today) else f"{today}01"
+        text = text[:m.start(1)] + new_serial + text[m.end(1):]
+    pattern = re.compile(rf"^{re.escape(fqdn)}\s+\d+\s+IN\s+A\s+\S+.*$", re.MULTILINE)
+    new_line = f"{fqdn} 300 IN A {ip}"
+    if pattern.search(text):
+        text = pattern.sub(new_line, text)
+    else:
+        text = text.rstrip() + "\n" + new_line + "\n"
+    open(path, "w").write(text)
+    PYEOF
+    named-checkzone "{{ mailcow_domain }}" "$ZONE_FILE"
+    rndc reload "{{ mailcow_domain }}"
+    pihole reloaddns || true
+    echo "CHANGED"
+  args:
+    executable: /bin/bash
+  delegate_to: "{{ mailcow_local_dns_host }}"
+  register: mailcow_local_a_result
+  changed_when: "'CHANGED' in mailcow_local_a_result.stdout"

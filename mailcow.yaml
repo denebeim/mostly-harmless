@@ -1,0 +1,19 @@
+---
+- ansible.builtin.import_playbook: vm.yaml
+  vars:
+    vm:
+      name: "{{ mailcow_host | default('mailcow') }}"
+      id: "{{ mailcow_vm_id | default(206) | int }}"
+      ip: "{{ mailcow_ip | default('192.168.42.16') }}"
+      memory: 4096
+      cores: 2
+      disk: 40G
+      grow_root_filesystem: true
+      tags: [ipa, docker]
+
+- name: Configure Mailcow, TLS, Cloudflare DNS, and router NAT
+  hosts: "{{ vm.name | default('mailcow') }}"
+  become: true
+  gather_facts: true
+  roles:
+    - role: mailcow

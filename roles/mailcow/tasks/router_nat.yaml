@@ -1,0 +1,30 @@
+---
+- name: Ensure MikroTik WAN DSTNAT rules exist for Mailcow ports
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ASK=$(mktemp)
+    trap 'rm -f "$ASK"' EXIT
+    printf '#!/bin/sh\ncat "%s"\n' "{{ mailcow_router_password_file }}" > "$ASK"
+    chmod 700 "$ASK"
+    EXISTING=$(DISPLAY=1 SSH_ASKPASS="$ASK" SSH_ASKPASS_REQUIRE=force \
+      ssh -o ConnectTimeout=5 -o NumberOfPasswordPrompts=1 \
+      "{{ mailcow_router_user }}@{{ mailcow_router_host }}" \
+      "/ip firewall nat print terse where chain=dstnat in-interface-list=WAN")
+    CHANGED=0
+    for PORT in {{ mailcow_nat_ports | join(' ') }}; do
+      if ! printf '%s\n' "$EXISTING" | grep -qE "dst-port=${PORT}\b.*to-addresses={{ mailcow_ip }}\b"; then
+        DISPLAY=1 SSH_ASKPASS="$ASK" SSH_ASKPASS_REQUIRE=force \
+          ssh -o ConnectTimeout=5 -o NumberOfPasswordPrompts=1 \
+          "{{ mailcow_router_user }}@{{ mailcow_router_host }}" \
+          "/ip firewall nat add chain=dstnat action=dst-nat protocol=tcp in-interface-list=WAN dst-port=${PORT} to-addresses={{ mailcow_ip }} to-ports=${PORT} comment=\"mailcow\""
+        CHANGED=1
+      fi
+    done
+    if [ "$CHANGED" -eq 1 ]; then echo "CHANGED"; fi
+  args:
+    executable: /bin/bash
+  register: mailcow_router_nat_result
+  changed_when: "'CHANGED' in mailcow_router_nat_result.stdout"
+  delegate_to: localhost
+  become: false
+  no_log: true

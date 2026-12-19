@@ -1,0 +1,52 @@
+from pathlib import Path
+import unittest
+import yaml
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class MailcowProfileTests(unittest.TestCase):
+    def test_playbook_and_defaults_exist(self):
+        playbook = yaml.safe_load((REPO_ROOT / "mailcow.yaml").read_text())
+        self.assertEqual(len(playbook), 2)
+        self.assertEqual(playbook[0]["ansible.builtin.import_playbook"], "vm.yaml")
+        self.assertEqual(playbook[0]["vars"]["vm"]["id"], "{{ mailcow_vm_id | default(206) | int }}")
+        self.assertEqual(playbook[1]["roles"][0]["role"], "mailcow")
+
+        defaults = yaml.safe_load(
+            (REPO_ROOT / "roles" / "mailcow" / "defaults" / "main.yaml").read_text()
+        )
+        self.assertEqual(defaults["mailcow_hostname"], "mail.deepthot.org")
+        self.assertEqual(defaults["mailcow_recipient_delimiter"], "+-")
+        self.assertEqual(defaults["mailcow_nat_ports"], [25, 587, 465, 143, 993])
+        self.assertIn("auth.deepthot.org:192.168.42.15", defaults["mailcow_oidc_extra_hosts"])
+
+    def test_install_tasks_include_subaddressing_and_oidc_override(self):
+        install_tasks = (
+            REPO_ROOT / "roles" / "mailcow" / "tasks" / "install.yaml"
+        ).read_text()
+        self.assertIn("data/conf/postfix/extra.cf", install_tasks)
+        self.assertIn("data/conf/dovecot/extra.conf", install_tasks)
+        self.assertIn("docker-compose.override.yml", install_tasks)
+
+        override_tpl = (
+            REPO_ROOT / "roles" / "mailcow" / "templates" / "docker-compose.override.yml.j2"
+        ).read_text()
+        self.assertIn("php-fpm-mailcow:", override_tpl)
+        self.assertIn("extra_hosts:", override_tpl)
+
+    def test_user_guide_and_www_link(self):
+        guide = (REPO_ROOT / "docs" / "mailcow-user-setup.md").read_text()
+        self.assertIn("https://mail.deepthot.org/SOGo", guide)
+        self.assertIn("https://mail.deepthot.org/user", guide)
+        self.assertIn("993", guide)
+        self.assertIn("465", guide)
+        self.assertIn("587", guide)
+
+        www_index = (REPO_ROOT / "ai-twiddles" / "www" / "index.html").read_text()
+        self.assertIn("https://mail.deepthot.org/SOGo", www_index)
+
+
+if __name__ == "__main__":
+    unittest.main()

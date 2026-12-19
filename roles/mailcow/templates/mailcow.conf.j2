@@ -1,0 +1,63 @@
+MAILCOW_HOSTNAME={{ mailcow_hostname }}
+DBNAME=mailcow
+DBUSER=mailcow
+DBPASS={{ mailcow_dbpass }}
+DBROOT={{ mailcow_dbroot }}
+REDISPASS={{ mailcow_redispass }}
+
+HTTP_PORT={{ mailcow_http_port }}
+HTTP_BIND=
+HTTPS_PORT={{ mailcow_https_port }}
+HTTPS_BIND=
+HTTP_REDIRECT=n
+
+SMTP_PORT={{ mailcow_smtp_port }}
+SMTPS_PORT={{ mailcow_smtps_port }}
+SUBMISSION_PORT={{ mailcow_submission_port }}
+IMAP_PORT={{ mailcow_imap_port }}
+IMAPS_PORT={{ mailcow_imaps_port }}
+POP_PORT={{ mailcow_pop_port }}
+POPS_PORT={{ mailcow_pops_port }}
+SIEVE_PORT={{ mailcow_sieve_port }}
+DOVEADM_PORT=127.0.0.1:19991
+SQL_PORT=127.0.0.1:13306
+REDIS_PORT=127.0.0.1:7654
+
+TZ={{ mailcow_tz }}
+COMPOSE_PROJECT_NAME={{ mailcow_compose_project_name }}
+DOCKER_COMPOSE_VERSION=native
+ACL_ANYONE=disallow
+MAILDIR_GC_TIME=7200
+ADDITIONAL_SAN=
+AUTODISCOVER_SAN=n
+ADDITIONAL_SERVER_NAMES=
+
+SKIP_LETS_ENCRYPT={{ mailcow_skip_lets_encrypt }}
+ENABLE_SSL_SNI=n
+SKIP_IP_CHECK=n
+SKIP_HTTP_VERIFICATION={{ mailcow_skip_http_verification }}
+SKIP_UNBOUND_HEALTHCHECK=n
+SKIP_CLAMD={{ mailcow_skip_clamd }}
+SKIP_OLEFY={{ mailcow_skip_olefy }}
+SKIP_SOGO={{ mailcow_skip_sogo }}
+SKIP_FTS={{ mailcow_skip_fts }}
+FTS_HEAP=128
+FTS_PROCS=1
+
+ALLOW_ADMIN_EMAIL_LOGIN=n
+USE_WATCHDOG={{ mailcow_use_watchdog }}
+WATCHDOG_NOTIFY_EMAIL={{ mailcow_watchdog_notify_email }}
+WATCHDOG_NOTIFY_BAN=y
+WATCHDOG_NOTIFY_START=y
+WATCHDOG_EXTERNAL_CHECKS=n
+WATCHDOG_VERBOSE=n
+
+LOG_LINES=9999
+IPV4_NETWORK=172.22.1
+IPV6_NETWORK=fd4d:6169:6c63:6f77::/64
+MAILDIR_SUB=Maildir
+SOGO_EXPIRE_SESSION=480
+DOVECOT_MASTER_USER=
+ACME_CONTACT={{ mailcow_acme_contact }}
+WEBAUTHN_ONLY_TRUSTED_VENDORS=n
+DISABLE_NETFILTER_ISOLATION_RULE=n
