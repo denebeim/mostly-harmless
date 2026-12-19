@@ -3,10 +3,21 @@
 # Pi-hole owns DNS: do not register host records or change resolver ownership.
 - name: Install IPA and NFS home client prerequisites
   ansible.builtin.apt:
-    name: [freeipa-client, autofs, nfs-common, sssd-tools]
+    name: [freeipa-client, autofs, nfs-common, sssd-tools, python3-packaging]
     state: present
     update_cache: true
     cache_valid_time: 3600
+
+- name: Check whether classic sudo (/usr/bin/sudo.ws) is available
+  ansible.builtin.stat:
+    path: /usr/bin/sudo.ws
+  register: classic_sudo_bin
+
+- name: Use classic sudo instead of sudo-rs for FreeIPA SSSD sudoers support
+  community.general.alternatives:
+    name: sudo
+    path: /usr/bin/sudo.ws
+  when: classic_sudo_bin.stat.exists
 
 - name: Set the IPA client fully qualified hostname
   ansible.builtin.hostname:

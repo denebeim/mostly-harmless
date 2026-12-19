@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-theme="club">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How to set up email, App Passwords, IMAP/SMTP, and +tag filtering on deepthot.org.">
+<title>Deepthot Mail Setup</title>
+<link rel="stylesheet" href="landing.css?v=2">
+</head>
+<body>
+<main id="landing">
+  <header class="masthead">
+    <h1>Deepthot Mail Setup</h1>
+  </header>
+  <div class="landing-content">
+    <section class="welcome" aria-labelledby="setup-title">
+      <div class="intro">
+        <p><a href="index.html">← Back to Deepthot</a></p>
+        <h2 id="setup-title">Quick Reference</h2>
+        <p>Use <code>mail.deepthot.org</code> for both incoming and outgoing servers (do not use <code>imap.deepthot.org</code> or <code>smtp.deepthot.org</code>).</p>
+        <ul>
+          <li><strong>Webmail (SOGo):</strong> <a href="https://mail.deepthot.org/SOGo">https://mail.deepthot.org/SOGo</a></li>
+          <li><strong>User Portal (App Passwords &amp; 2FA):</strong> <a href="https://mail.deepthot.org/user">https://mail.deepthot.org/user</a></li>
+          <li><strong>Incoming IMAP:</strong> <code>mail.deepthot.org</code> · Port <code>993</code> · <code>SSL/TLS</code> (or <code>143</code> · <code>STARTTLS</code>)</li>
+          <li><strong>Outgoing SMTP:</strong> <code>mail.deepthot.org</code> · Port <code>465</code> · <code>SSL/TLS</code> (or <code>587</code> · <code>STARTTLS</code>)</li>
+          <li><strong>Username:</strong> Full email address (<code>&lt;user&gt;@deepthot.org</code>)</li>
+        </ul>
+
+        <h2>1. App Passwords for Mail Clients</h2>
+        <p>Accounts using Single Sign-On (<code>auth.deepthot.org</code>) use an <strong>App Password</strong> for IMAP and SMTP:</p>
+        <ol>
+          <li>Open <a href="https://mail.deepthot.org/user">https://mail.deepthot.org/user</a> and sign in with <strong>Single Sign-On</strong>.</li>
+          <li>Select the <strong>App passwords</strong> tab and click <strong>Add app password</strong>.</li>
+          <li>Label it (for example, <code>Thunderbird</code>), select <strong>IMAP</strong> and <strong>SMTP</strong>, and save the generated password.</li>
+          <li>In Thunderbird or other clients, set <strong>Authentication method</strong> to <code>Normal password</code> and use your full <code>&lt;user&gt;@deepthot.org</code> address for both IMAP and SMTP.</li>
+        </ol>
+
+        <h2>2. Sub-Addressing (<code>+</code> and <code>-</code> Tags)</h2>
+        <p>Both <code>+</code> and <code>-</code> delimiters are enabled on <code>deepthot.org</code>. Mail sent to <code>&lt;user&gt;+tag@deepthot.org</code> or <code>&lt;user&gt;-tag@deepthot.org</code> lands in your mailbox without creating an alias.</p>
+        <ul>
+          <li><strong>Per-site addresses:</strong> Give each vendor its own tag (use <code>-tag</code> on forms that reject <code>+</code>).</li>
+          <li><strong>Leak tracking:</strong> If spam arrives for <code>&lt;user&gt;+acme@deepthot.org</code>, you know where it came from.</li>
+          <li><strong>Easy muting:</strong> Filter a noisy or leaked tag to Trash without changing your address anywhere else.</li>
+          <li><strong>Automatic sorting:</strong> Route receipts, bills, or server alerts straight into dedicated folders.</li>
+        </ul>
+
+        <h3>Filtering a Tag into a Special Folder</h3>
+        <ol>
+          <li>In <a href="https://mail.deepthot.org/SOGo">SOGo</a>, create your target folder (e.g., <code>Shopping</code>, <code>Finance</code>, or <code>Alerts</code>).</li>
+          <li>Open <strong>Preferences</strong> (gear icon) → <strong>Mail</strong> → <strong>Filters</strong> → <strong>Add Filter</strong>.</li>
+          <li>Add a rule matching <strong>Any</strong> of <code>To</code> or <code>Cc</code> <strong>contains</strong> <code>+shopping@</code> (or <code>-shopping@</code>), and set the action to <strong>File the message in</strong> → <code>Shopping</code>.</li>
+          <li>To mute a leaked vendor tag, match <code>To</code> <strong>contains</strong> <code>+leakedvendor@</code> and set the action to <strong>Discard the message</strong> or file to <code>Trash</code>.</li>
+        </ol>
+
+        <h2>3. Spam Training</h2>
+        <p>Moving missed spam into <strong>Junk</strong> (or moving false positives back to <strong>Inbox</strong>) in SOGo or any IMAP client automatically trains Rspamd.</p>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

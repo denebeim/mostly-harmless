@@ -1,0 +1,66 @@
+---
+- name: Install certbot and Cloudflare DNS plugin
+  ansible.builtin.apt:
+    name:
+      - certbot
+      - python3-certbot-dns-cloudflare
+    state: present
+    update_cache: true
+
+- name: Ensure Let's Encrypt deploy hook directory exists
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install Mailcow SSL deploy hook
+  ansible.builtin.template:
+    src: mailcow-ssl.sh.j2
+    dest: "{{ mailcow_certbot_deploy_hook }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Enable certbot renewal timer
+  ansible.builtin.systemd:
+    name: certbot.timer
+    enabled: true
+    state: started
+
+- name: Write Cloudflare DNS-01 credentials for certbot
+  ansible.builtin.copy:
+    content: "dns_cloudflare_api_token = {{ mailcow_cloudflare_api_token }}\n"
+    dest: "{{ mailcow_certbot_credentials_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: mailcow_cloudflare_api_token | length > 0
+
+- name: Check whether Mailcow Let's Encrypt certificate exists
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ mailcow_hostname }}/fullchain.pem"
+  register: mailcow_le_cert
+
+- name: Issue Mailcow certificate via certbot-dns-cloudflare
+  ansible.builtin.command:
+    argv:
+      - certbot
+      - certonly
+      - --dns-cloudflare
+      - --dns-cloudflare-credentials
+      - "{{ mailcow_certbot_credentials_file }}"
+      - -d
+      - "{{ mailcow_hostname }}"
+      - --non-interactive
+      - --agree-tos
+      - -m
+      - "{{ mailcow_certbot_email }}"
+      - --deploy-hook
+      - "{{ mailcow_certbot_deploy_hook }}"
+  when:
+    - not mailcow_le_cert.stat.exists
+    - mailcow_cloudflare_api_token | length > 0
+  changed_when: true
