@@ -108,6 +108,14 @@
     group: root
     mode: "0644"
 
+- name: Install nginx custom drop-in for /SOGo OIDC redirect
+  ansible.builtin.copy:
+    src: site.sogo-sso.custom
+    dest: "{{ mailcow_install_dir }}/data/conf/nginx/site.sogo-sso.custom"
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Ensure Mailcow Docker Compose stack is up
   community.docker.docker_compose_v2:
     project_src: "{{ mailcow_install_dir }}"
