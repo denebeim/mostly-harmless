@@ -8,6 +8,17 @@
     update_cache: true
     cache_valid_time: 3600
 
+- name: Check whether classic sudo (/usr/bin/sudo.ws) is available
+  ansible.builtin.stat:
+    path: /usr/bin/sudo.ws
+  register: classic_sudo_bin
+
+- name: Use classic sudo instead of sudo-rs for FreeIPA SSSD sudoers support
+  community.general.alternatives:
+    name: sudo
+    path: /usr/bin/sudo.ws
+  when: classic_sudo_bin.stat.exists
+
 - name: Set the IPA client fully qualified hostname
   ansible.builtin.hostname:
     name: "{{ inventory_hostname }}.local.deepthot.org"
