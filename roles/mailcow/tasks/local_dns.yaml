@@ -9,19 +9,30 @@
     if [ "$CURRENT" = "$TARGET" ]; then
       exit 0
     fi
-    nsupdate -l <<EOF
-    server 127.0.0.1 5353
-    zone $ZONE
-    update delete $NAME CNAME
-    update add $NAME 300 CNAME $TARGET
-    send
-    EOF
+    python3 - "$ZONE" "$NAME" "$TARGET" <<'PYEOF'
+    import re, subprocess, sys
+    zone, name, target = sys.argv[1], sys.argv[2], sys.argv[3]
+    conf = open("/etc/bind/named.conf.local").read()
+    m = re.search(r'key\s+"kea-ddns-key"\s*\{[^}]*secret\s+"([^"]+)"', conf, re.S)
+    if not m:
+        raise RuntimeError("kea-ddns-key not found in /etc/bind/named.conf.local")
+    cmds = (
+        "server 127.0.0.1 5353\n"
+        f"key hmac-sha256:kea-ddns-key {m.group(1)}\n"
+        f"zone {zone}\n"
+        f"update delete {name} CNAME\n"
+        f"update add {name} 300 CNAME {target}\n"
+        "send\n"
+    )
+    subprocess.run(["nsupdate"], input=cmds, text=True, check=True)
+    PYEOF
     echo "CHANGED"
   args:
     executable: /bin/bash
   delegate_to: "{{ mailcow_local_dns_host }}"
   register: mailcow_local_cname_result
   changed_when: "'CHANGED' in mailcow_local_cname_result.stdout"
+  no_log: true
 
 - name: Reconcile LAN A record for {{ mailcow_hostname }} in {{ mailcow_local_lan_zone_file }}
   ansible.builtin.shell: |

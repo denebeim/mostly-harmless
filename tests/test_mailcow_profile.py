@@ -55,6 +55,13 @@ class MailcowProfileTests(unittest.TestCase):
         self.assertIn("587", www_guide)
         self.assertIn("+shopping@", www_guide)
 
+    def test_local_dns_uses_kea_ddns_key(self):
+        local_dns = (
+            REPO_ROOT / "roles" / "mailcow" / "tasks" / "local_dns.yaml"
+        ).read_text()
+        self.assertNotIn("nsupdate -l", local_dns)
+        self.assertIn("kea-ddns-key", local_dns)
+
 
 if __name__ == "__main__":
     unittest.main()
