@@ -98,6 +98,16 @@
     mode: "0644"
   when: mailcow_oidc_extra_hosts | length > 0
 
+- name: Ensure Mailcow SSL dhparams.pem exists for Dovecot
+  ansible.builtin.copy:
+    src: "{{ mailcow_install_dir }}/data/assets/ssl-example/dhparams.pem"
+    dest: "{{ mailcow_install_dir }}/data/assets/ssl/dhparams.pem"
+    remote_src: true
+    force: false
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Ensure Mailcow Docker Compose stack is up
   community.docker.docker_compose_v2:
     project_src: "{{ mailcow_install_dir }}"
