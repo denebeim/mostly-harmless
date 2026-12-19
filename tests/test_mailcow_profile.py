@@ -46,6 +46,13 @@ class MailcowProfileTests(unittest.TestCase):
 
         www_index = (REPO_ROOT / "ai-twiddles" / "www" / "index.html").read_text()
         self.assertIn("https://mail.deepthot.org/SOGo", www_index)
+        self.assertIn("mail-setup.html", www_index)
+
+        www_guide = (REPO_ROOT / "ai-twiddles" / "www" / "mail-setup.html").read_text()
+        self.assertIn("993", www_guide)
+        self.assertIn("465", www_guide)
+        self.assertIn("587", www_guide)
+        self.assertIn("+shopping@", www_guide)
 
 
 if __name__ == "__main__":

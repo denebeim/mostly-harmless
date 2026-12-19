@@ -40,9 +40,33 @@ Configure both incoming and outgoing servers manually if your client's autoconfi
 > [!TIP]
 > In **Thunderbird**, changing an existing entry under **Outgoing Server (SMTP)** does not always update the account's active binding. Check **Account Settings → `<user>@deepthot.org` → Outgoing Server (SMTP)** and verify `mail.deepthot.org` is selected, and that its **User Name** is your full `<user>@deepthot.org` address.
 
-## 4. Sub-Addressing (`+` and `-`)
+## 4. Sub-Addressing (`+` and `-`) and Folder Filtering
 
-Both `+` and `-` delimiters are enabled in Postfix and Dovecot (`recipient_delimiter = +-`). Mail sent to `<user>+tag@deepthot.org` or `<user>-tag@deepthot.org` delivers to your mailbox and can be filtered with Sieve rules (configured in SOGo **Preferences → Mail → Filters**).
+Both `+` and `-` delimiters are enabled in Postfix and Dovecot (`recipient_delimiter = +-`). Anything after `+` or `-` in the local-part is delivered to your normal mailbox without creating an alias:
+
+- `<user>+shopping@deepthot.org` or `<user>-shopping@deepthot.org`
+- `<user>+bank@deepthot.org` or `<user>-bank@deepthot.org`
+
+### What `+` / `-` tags are good for
+- **Unique address per site/vendor:** Sign up with `<user>+vendor@deepthot.org` (or `<user>-vendor@deepthot.org` for sites that reject `+` in email validation).
+- **Leak detection:** If spam arrives addressed to `<user>+acme@deepthot.org`, you know exactly who leaked or sold your address.
+- **One-click kill switch:** Filter a compromised tag straight to **Trash** without changing your real email address anywhere else.
+- **Automatic inbox triage:** Route receipts, newsletters, monitoring alerts, or bills into dedicated folders automatically.
+
+### Filtering a tag into a dedicated folder (SOGo Sieve)
+
+1. Open [https://mail.deepthot.org/SOGo](https://mail.deepthot.org/SOGo) and create the target folder (for example, `Shopping` or `Alerts`).
+2. Go to **Preferences** (gear icon) → **Mail** → **Filters** → **Add Filter**.
+3. Example rules:
+   - **Route receipts/shopping:**
+     - Match **Any** of: `To` or `Cc` **contains** `+shopping@` (add a second condition for `-shopping@` if you use `-`)
+     - Action: **File the message in** → `Shopping` (and optionally **Stop processing filter rules**)
+   - **Route monitoring/server alerts:**
+     - Match **Any** of: `To` **contains** `+alerts@`
+     - Action: **File the message in** → `Alerts`
+   - **Mute a leaked tag:**
+     - Match **Any** of: `To` **contains** `+leakedvendor@`
+     - Action: **Discard the message** (or **File the message in** → `Trash`)
 
 ## 5. Spam Training (Rspamd)
 
