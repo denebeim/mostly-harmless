@@ -49,6 +49,8 @@
     orig = text
 
     def upsert(doc, host, rtype, value):
+        if rtype == "CNAME":
+            doc = re.sub(rf"^{re.escape(host)}\s+\d+\s+IN\s+(?:A|AAAA)\s+\S+.*\n?", "", doc, flags=re.MULTILINE)
         pat = re.compile(rf"^{re.escape(host)}\s+\d+\s+IN\s+{rtype}\s+\S+.*$", re.MULTILINE)
         line = f"{host} 300 IN {rtype} {value}"
         if pat.search(doc):

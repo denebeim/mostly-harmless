@@ -54,6 +54,27 @@
   become: false
   no_log: true
 
+- name: Remove conflicting A or AAAA records before creating service CNAMEs
+  vars:
+    cname_fqdn: "{{ item }}.{{ mailcow_domain }}"
+  ansible.builtin.uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records/{{ rec.id }}"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+  loop: >-
+    {{
+      cf_records_resp.json.result
+      | selectattr('name', 'in', mailcow_service_cnames | default([]) | map('regex_replace', '$', '.' ~ mailcow_domain) | list)
+      | selectattr('type', 'in', ['A', 'AAAA'])
+      | list
+    }}
+  loop_control:
+    loop_var: rec
+  delegate_to: localhost
+  become: false
+  no_log: true
+
 - name: Reconcile service CNAME records pointing to {{ mailcow_hostname }}
   vars:
     cname_fqdn: "{{ item }}.{{ mailcow_domain }}"
