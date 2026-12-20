@@ -2563,3 +2563,10 @@ Author: Codex
 - Next checkpointed operation: remove only PVE storage entry
   `pbs-eddie-recovery`, stop VM 211, delete its now-unmounted `scsi1`
   recovery disk, start VM 211, and verify PVE/PBS health.
+- PVE removal of `pbs-eddie-recovery` completed. `pvesm status` now shows
+  the main `pbs` storage active. The separate inactive `pbs-services` entry
+  still reports missing datastore `services`; it is unrelated and was left
+  untouched.
+- Next action: gracefully stop the PBS VM, physically delete only the
+  unmounted `scsi1` recovery disk, then restart and verify the remaining
+  service.
