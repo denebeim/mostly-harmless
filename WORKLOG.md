@@ -2607,3 +2607,9 @@ Author: Codex
   Project board status could not be updated because the project API was
   unavailable; no project card was created or replaced. Issue #122 is being
   closed with this worklog as the evidence record.
+
+### 2026-12-20 — #127 private configuration
+
+Recorded D016. Controller verified the initial recursive submodule
+checkout and five guard tests on PR #128. Read-only comparison found
+a managed inventory discrepancy. No production writes or rollout.

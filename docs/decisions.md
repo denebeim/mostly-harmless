@@ -497,3 +497,20 @@ must be separated by actual server-side access controls, not just hidden links.
 Consequence: Validate separate themed origins and supported authentication per
 application under #98 and #123. Keep native UI if an isolated adapter is not
 yet supported. This decision is not permission for production cutover.
+
+## D016 — Separate reusable automation from private site configuration
+
+Status: Accepted. Decision owner: Joy. Date: December 20, 2026.
+
+[Migration #127](https://github.com/denebeim/mostly-harmless/issues/127)
+amends D012. The public parent and the private revision pinned at
+`pii/` together describe the intended installation. Keep site-specific
+values and operational evidence private, including non-secret topology.
+Define each value once and derive its consumers. Public examples and
+tests use synthetic data. Credentials remain outside both repositories.
+
+Recovery requires independent access to both Git repositories and the
+secret store. Refuse to apply configuration without the matching clean
+private checkout and valid required inputs. Keep unrelated work on hold
+until Joy accepts the migration. History remediation and production
+rollout require separate approval.
