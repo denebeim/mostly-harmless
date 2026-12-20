@@ -2570,3 +2570,8 @@ Author: Codex
 - Next action: gracefully stop the PBS VM, physically delete only the
   unmounted `scsi1` recovery disk, then restart and verify the remaining
   service.
+- PBS VM 211 stopped cleanly after confirming there were no running PBS tasks.
+  The target datastore and PVE storage entry are already gone, and its
+  filesystem mount was removed. The main PBS datastore remains separate.
+- Next action: physically unlink VM 211's `scsi1` disk only, then restart the
+  PBS VM and verify the remaining store, PVE storage and proxy service.
