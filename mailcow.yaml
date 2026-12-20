@@ -1,10 +1,15 @@
 ---
 - ansible.builtin.import_playbook: vm.yaml
+  vars_files:
+    - "{{ playbook_dir }}/pii/network/domains.json"
+    - "{{ playbook_dir }}/pii/network/subnets.json"
   vars:
     vm:
       name: "{{ mailcow_host | default('mailcow') }}"
       id: "{{ mailcow_vm_id | default(206) | int }}"
-      ip: "{{ mailcow_ip | default('192.168.42.16') }}"
+      ip: >-
+        {{ mailcow_ip | default(lookup('ansible.builtin.csvfile', 'mailcow',
+                 file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1)) }}
       memory: 4096
       cores: 2
       disk: 40G
@@ -15,5 +20,8 @@
   hosts: "{{ mailcow_host | default('mailcow') }}"
   become: true
   gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/pii/network/domains.json"
+    - "{{ playbook_dir }}/pii/network/subnets.json"
   roles:
     - role: mailcow

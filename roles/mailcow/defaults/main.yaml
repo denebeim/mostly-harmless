@@ -1,10 +1,12 @@
 ---
 mailcow_host: mailcow
 mailcow_vm_id: 206
-mailcow_ip: 192.168.42.16
+mailcow_ip: >-
+  {{ lookup('ansible.builtin.csvfile', mailcow_host,
+            file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
 mailcow_public_ip: 174.70.12.249
-mailcow_domain: deepthot.org
-mailcow_hostname: mail.deepthot.org
+mailcow_domain: "{{ site_parent_domain | default('deepthot.org') }}"
+mailcow_hostname: "mail.{{ mailcow_domain }}"
 mailcow_service_cnames:
   - smtp
   - imap
@@ -16,7 +18,7 @@ mailcow_install_dir: /opt/mailcow-dockerized
 mailcow_compose_project_name: mailcowdockerized
 mailcow_recipient_delimiter: "+-"
 mailcow_oidc_extra_hosts:
-  - "auth.deepthot.org:192.168.42.15"
+  - "auth.{{ mailcow_domain }}:{{ lookup('ansible.builtin.csvfile', 'auth', file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}"
 
 mailcow_http_port: 80
 mailcow_https_port: 443
@@ -49,7 +51,9 @@ mailcow_spf_record: "v=spf1 ip4:{{ mailcow_public_ip }} -all"
 mailcow_dmarc_record: "v=DMARC1; p=reject; rua=mailto:postmaster@{{ mailcow_domain }}; ruf=mailto:postmaster@{{ mailcow_domain }}; adkim=s; aspf=s"
 
 mailcow_manage_router_nat: false
-mailcow_router_host: 192.168.42.1
+mailcow_router_host: >-
+  {{ lookup('ansible.builtin.csvfile', site_networks.lan.router_host,
+            file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
 mailcow_router_user: denebeim
 mailcow_router_password_file: "{{ lookup('env', 'HOME') }}/.vault-pass.txt"
 mailcow_nat_ports:
@@ -60,9 +64,11 @@ mailcow_nat_ports:
   - 993
 
 mailcow_manage_local_dns: false
-mailcow_local_dns_host: 192.168.42.2
-mailcow_local_domain: local.deepthot.org
+mailcow_local_dns_host: >-
+  {{ lookup('ansible.builtin.csvfile', 'services',
+            file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+mailcow_local_domain: "{{ (site_local_label ~ '.' ~ site_parent_domain) if site_local_label is defined and site_parent_domain is defined else 'local.deepthot.org' }}"
 mailcow_local_cname_name: mail
 mailcow_local_cname_target: "{{ mailcow_host }}.{{ mailcow_local_domain }}."
-mailcow_local_lan_zone_file: /etc/bind/db.deepthot.org.lan
-mailcow_local_ddns_zone_file: /var/lib/bind/db.local.deepthot.org
+mailcow_local_lan_zone_file: "/var/lib/bind/db.{{ mailcow_local_domain }}"
+mailcow_local_ddns_zone_file: "/var/lib/bind/db.{{ mailcow_local_domain }}"

@@ -18,10 +18,10 @@ class MailcowProfileTests(unittest.TestCase):
         defaults = yaml.safe_load(
             (REPO_ROOT / "roles" / "mailcow" / "defaults" / "main.yaml").read_text()
         )
-        self.assertEqual(defaults["mailcow_hostname"], "mail.deepthot.org")
+        self.assertEqual(defaults["mailcow_hostname"], "mail.{{ mailcow_domain }}")
         self.assertEqual(defaults["mailcow_recipient_delimiter"], "+-")
         self.assertEqual(defaults["mailcow_nat_ports"], [25, 587, 465, 143, 993])
-        self.assertIn("auth.deepthot.org:192.168.42.15", defaults["mailcow_oidc_extra_hosts"])
+        self.assertIn("auth.{{ mailcow_domain }}", defaults["mailcow_oidc_extra_hosts"][0])
 
     def test_install_tasks_include_subaddressing_and_oidc_override(self):
         install_tasks = (

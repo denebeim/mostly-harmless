@@ -9,9 +9,9 @@
     argv:
       - netplan
       - set
-      - 'ethernets.eth0.nameservers={addresses: [192.168.42.2], search: [local.deepthot.org]}'
+      - "ethernets.eth0.nameservers={addresses: {{ machines_network_dns_servers | to_json }}, search: {{ machines_network_search_domains | to_json }}}"
   when: >-
-    (ethernet_dns.stdout | from_yaml) != {'addresses': ['192.168.42.2'], 'search': ['local.deepthot.org']}
+    (ethernet_dns.stdout | from_yaml) != {'addresses': machines_network_dns_servers, 'search': machines_network_search_domains}
   notify:
     - Apply Hermes Netplan
     - Clear automount resolver cache after DNS changes
