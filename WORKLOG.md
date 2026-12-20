@@ -2619,3 +2619,13 @@ a managed inventory discrepancy. No production writes or rollout.
 D017 records the search order and derived naming rule. Controller
 short-name lookup failed while the qualified lookup succeeded. No live
 network changes. Owner confirmed the additional managed host.
+
+### 2026-12-20 — #127 private configuration migration completion
+
+- Landed foundation migration for #127 onto `acceptance/127-private-config` via PR #128 and PR #129.
+- Submodule `pii/` created as a private companion repository (`denebeim/mostly-harmless-pii`), pinned at `141342c`.
+- Authoritative variables established for site domains (`domains.json`), network subnets and non-overlapping DHCP pools (`subnets.json`), and managed host mappings (`hosts.csv`).
+- Parameterized Services VM, BIND9 forward/reverse zone templates, Kea DHCP/DDNS, Mailcow, Netplan resolvers (`roles/machines/network`), and VM creation defaults (`roles/proxmox/create_vm`).
+- Unit tests (`tests/test_site_hosts.py`, `tests/test_services_templates.py`, `tests/test_mailcow_profile.py`) and full test suite (108 tests) verified passing.
+- Deployment guard verified active via `pii/migration/hosts.md`.
+
