@@ -20,6 +20,24 @@ git fetch origin work-log
 git show origin/work-log:docs/decisions.md
 ```
 
+## Disaster-recovery contract (D012)
+
+Mostly Harmless is Joy's authoritative offsite source of truth for rebuilding
+Deepthot from scratch, including the controller. All non-secret configuration,
+automation, prerequisites, and restoration instructions needed for recovery
+belong in version-controlled source. Do not leave necessary configuration
+only in a conversation, a running machine, or an undocumented local file.
+Actual credentials, private keys, tokens, and equivalent secret values stay
+outside Git; document their expected locations, provisioning and independent
+recovery without including their values. Persistent data requires its own
+recoverable backup.
+
+If the repository's visibility prevents safe retention of required
+configuration, surface that conflict to Joy and recommend private access
+rather than silently dropping reconstruction details. Changing visibility
+requires Joy's explicit approval. This contract does not authorize production
+changes or disclosure of sensitive information.
+
 ## Claim, work, hand off
 
 1. Read the current checkpoint and comments. Verify the branch, dependent
@@ -38,9 +56,9 @@ git show origin/work-log:docs/decisions.md
    pausing or handing off. A local edit or conversation summary is not
    persistent. Include the target, scope, recovery boundary, verified state,
    exact revisions, evidence links, outstanding checks and one next action.
-   Label proposals and unverified state as such. Keep evidence useful but
-   redacted. Do not put credentials or private configuration in Git, issues,
-   or comments.
+   Label proposals and unverified state as such. Keep evidence useful and
+   omit credentials and other secret values from Git, issues and comments.
+   Do not treat non-secret configuration as inherently secret: see D012.
 4. On pause, interruption, or handoff, replace the one **Current checkpoint**
    with UTC, claim status, verified state, active work, branch/commit/PR,
    blocker (or none), evidence links and one concrete next action. Preserve
