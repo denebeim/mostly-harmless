@@ -2549,3 +2549,10 @@ Author: Codex
 - Next action: Remove the PBS datastore and its data, remove its fstab/PVE
   storage references, stop PBS VM 211, physically delete only its attached
   recovery disk, restart PBS, then verify the main datastore and services.
+- On 2026-12-20 04:14:02 UTC, `proxmox-backup-manager datastore remove
+  eddie-recovery --destroy-data true` completed with `TASK OK`. PBS removed
+  the `eddie-recovery` datastore registration, deleted its data, and removed
+  the empty datastore directory. The filesystem remains mounted as
+  `/mnt/pbs-eddie-recovery` on the PBS VM. The separate `h2gt2g` datastore
+  has not been changed. Next remove the fstab line and PVE storage entry, then
+  power down VM 211 and delete only its attached recovery disk.
