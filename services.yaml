@@ -17,7 +17,9 @@
     vm:
       name: services
       id: 202
-      ip: &services_ip 192.168.42.2
+      ip: &services_ip >-
+        {{ lookup('ansible.builtin.csvfile', 'services',
+                  file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
       memory: 2048
       cores: 2
       disk: 16G
@@ -30,7 +32,13 @@
   gather_facts: true
   vars_files:
     - pii/network/domains.json
+    - pii/network/subnets.json
   vars:
+    services_address: *services_ip
+    site_lan_prefix: "{{ site_networks.lan.subnet.split('.')[:3] | join('.') }}."
+    site_iot_prefix: "{{ site_networks.iot.subnet.split('.')[:3] | join('.') }}."
+    site_lan_reverse: "{{ site_lan_prefix.rstrip('.').split('.') | reverse | join('.') }}"
+    site_iot_reverse: "{{ site_iot_prefix.rstrip('.').split('.') | reverse | join('.') }}"
     site_local_domain: "{{ site_local_label ~ '.' ~ site_parent_domain }}"
     services_bind_dns_port: 5353
     bind9_dns_port: "{{ services_bind_dns_port }}"

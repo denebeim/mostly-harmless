@@ -42,6 +42,14 @@ from `site_local_label` and `site_parent_domain` in
 cannot guarantee local-only behavior if a local record disappears.
 A routing-only domain does not append a suffix to a short name.
 
+The two IPv4 networks in `pii/network/subnets.json` use /24 prefixes.
+Each entry in `site_networks` supplies a subnet and inclusive pool
+offsets. The LAN gateway references a label in the host inventory.
+The IoT gateway uses a host offset. The Services address comes from
+the same inventory for provisioning, DNS and NTP. The reverse zones
+and file paths are derived from the subnet prefixes. Synthetic test
+inputs are in `tests/test_site_hosts.py`.
+
 The private review note `migration/hosts.md` blocks deployment pending
 network acceptance. Archive it only after reviewing the proposed
 resolver and DHCP changes in a separate private revision.

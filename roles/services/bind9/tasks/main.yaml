@@ -74,9 +74,14 @@
     mode: "0644"
     force: false
   loop:
-    - { src: db.local.deepthot.org.j2, dest: /var/lib/bind/db.local.deepthot.org }
-    - { src: db.192.168.42.j2, dest: /var/lib/bind/db.192.168.42 }
-    - { src: db.192.168.43.j2, dest: /var/lib/bind/db.192.168.43 }
+    - src: forward.j2
+      dest: "/var/lib/bind/db.{{ bind9_domain_name }}"
+    - src: reverse.j2
+      prefix: "{{ site_lan_prefix }}"
+      dest: "/var/lib/bind/db.{{ site_lan_prefix.rstrip('.') }}"
+    - src: reverse.j2
+      prefix: "{{ site_iot_prefix }}"
+      dest: "/var/lib/bind/db.{{ site_iot_prefix.rstrip('.') }}"
   notify: Reload bind9
 
 - name: Validate BIND9 configuration
