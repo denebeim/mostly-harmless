@@ -1,0 +1,15 @@
+{
+  "household": [
+    {
+      "group": "Communication",
+      "name": "Mail",
+      "description": "SOGo webmail",
+      "href": "https://mail.deepthot.org/SOGo",
+      "icon": "mailcow.png",
+      "tabs": [
+        {"label": "Preferences", "href": "https://mail.deepthot.org/user"}
+      ]
+    }
+  ],
+  "admin": []
+}
