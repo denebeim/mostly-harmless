@@ -2472,3 +2472,10 @@ Author: Codex
   environment denied the connection. Next action is to establish the correct
   PBS/PVE TLS identity and a trusted read-only route, then identify whether
   `pbs-eddie-test` is a PVE storage ID, PBS datastore, or token before removal.
+- Quick read-only search in the separate `deepthot-configuration` checkout
+  found the legacy name `deepthot.aa` in `deployments/wg-easy/wgup.sh` and
+  `journal.md`. The local Proxmox inventory references
+  `heartogold.local.deepthot.org`. That checkout already has uncommitted
+  changes, which were left untouched, so it does not independently validate
+  the live TLS identity. This search was limited to those hostnames and the
+  PBS target name.
