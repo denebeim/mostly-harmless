@@ -479,3 +479,21 @@ Consequence: IPA-enrolled Ubuntu 26.04 guests honor centralized FreeIPA sudo
 rules without modifying non-IPA guests, and the trade-off between keeping
 `sudo-rs` on non-IPA hosts versus baking `sudo.ws` into the golden image is
 revisited during the next golden-image pass (#120).
+
+## D015 — Deepthot presentation is opt-in via Homepage entry routes
+
+Status: Accepted. Decision owner: Joy (December 20, 2026).
+
+Context: Joy approved the Deepthot Homepage concept and explicitly clarified
+that ordinary service URLs must continue to display their current interfaces.
+
+Decision: Only an entry route selected through Homepage may apply the current
+Deepthot aesthetic to an application. Direct native service URLs keep their
+existing interfaces and authentication; do not modify global application CSS
+or rely on global theme cookies. Reuse Authentik SSO where the app supports it;
+never bypass native authorization. Public, household and administrator views
+must be separated by actual server-side access controls, not just hidden links.
+
+Consequence: Validate separate themed origins and supported authentication per
+application under #98 and #123. Keep native UI if an isolated adapter is not
+yet supported. This decision is not permission for production cutover.
