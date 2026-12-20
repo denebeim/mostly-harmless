@@ -2536,3 +2536,16 @@ Author: Codex
   backups or snapshots are to be created, and she wants the attached drive
   removed. No backup or snapshot was created. Proceed only with that narrowly
   approved disk/datastore removal and preserve the other PBS datastore and VM.
+- Final pre-removal read-only check on 2026-12-20 04:11:27 UTC: PVE storage
+  `pbs-eddie-recovery` contains one snapshot,
+  `pbs-eddie-recovery:backup/vm/314/2026-11-27T22:57:12Z`, size
+  68,720,019,033 bytes. VM 211 has no backup on that storage. The live PVE
+  config reference is in `/etc/pve/storage.cfg`; the other match is historical
+  metrics under `/etc/pve/.rrd`. The exact `pbs-eddie-test` serial still
+  appears only on VM 211's attached disk.
+- Joy confirmed removal with prejudice and directed no new backup or snapshot.
+  This is the explicit exception to the earlier recovery-point workflow. No
+  destructive action has run yet.
+- Next action: Remove the PBS datastore and its data, remove its fstab/PVE
+  storage references, stop PBS VM 211, physically delete only its attached
+  recovery disk, restart PBS, then verify the main datastore and services.
