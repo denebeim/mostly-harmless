@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from check_site_hosts import validate
+from check_site_hosts import validate, validate_domains
 
 
 class SiteHosts(unittest.TestCase):
@@ -20,3 +20,11 @@ class SiteHosts(unittest.TestCase):
                      self.header + self.row.replace("02:", "XX:")):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 validate(data)
+
+    def test_domain_components(self):
+        data = '{"site_parent_domain":"example.org","site_local_label":"lan"}'
+        validate_domains(data)
+        for invalid in ("{}", "null", data.replace("lan", "lan.example.org"),
+                        data.replace("example.org", "a..b"), data.replace("lan", "~lan")):
+            with self.assertRaises(ValueError):
+                validate_domains(invalid)

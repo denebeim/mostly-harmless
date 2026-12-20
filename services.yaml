@@ -28,7 +28,10 @@
   hosts: services
   become: true
   gather_facts: true
+  vars_files:
+    - pii/network/domains.json
   vars:
+    site_local_domain: "{{ site_local_label ~ '.' ~ site_parent_domain }}"
     services_bind_dns_port: 5353
     bind9_dns_port: "{{ services_bind_dns_port }}"
     bind9_dns_loopback_only: "{{ services_bind_dns_port | int != 53 }}"
@@ -38,9 +41,8 @@
       - 1.1.1.1
       - 8.8.8.8
     services_dns_search:
-      - "{{ bind9_domain_name }}"
-      - deepthot.org
-      - deepthot.aa
+      - "{{ site_local_domain }}"
+      - "{{ site_parent_domain }}"
   pre_tasks:
     - name: Set the static resolver configuration before installing DNS packages
       ansible.builtin.copy:

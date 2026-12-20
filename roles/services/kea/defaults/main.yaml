@@ -1,5 +1,5 @@
 ---
-kea_domain_name: local.deepthot.org
+kea_domain_name: "{{ site_local_domain }}"
 kea_dns_server: 192.168.42.2
 kea_ntp_server: 192.168.42.2
 kea_lan_subnet: 192.168.42.0/24

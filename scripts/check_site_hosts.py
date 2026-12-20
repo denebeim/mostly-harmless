@@ -1,6 +1,7 @@
 """Validate the pinned managed host inventory without displaying site data."""
 
 import ipaddress
+import json
 import re
 from pathlib import Path
 
@@ -31,17 +32,33 @@ def validate(data):
             raise ValueError
 
 
+def validate_domains(data):
+    domains = json.loads(data)
+    if not isinstance(domains, dict) or set(domains) != {"site_local_label", "site_parent_domain"}:
+        raise ValueError
+    local = domains["site_local_label"]
+    parent = domains["site_parent_domain"]
+    if not isinstance(local, str) or not isinstance(parent, str):
+        raise ValueError
+    if "." in local or "." not in parent or len(local + "." + parent) > 253:
+        raise ValueError
+    for label in [local, *parent.split(".")]:
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label):
+            raise ValueError
+
+
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[1]
     try:
         check(root)
-        source = root / "pii/network/hosts.csv"
-        if source.resolve() != source:
-            raise ValueError
-        data = source.read_text()
-        if data.rstrip("\n") != git(root / "pii", "show", "HEAD:network/hosts.csv"):
-            raise ValueError
-        validate(data)
+        for filename, validator in (("hosts.csv", validate), ("domains.json", validate_domains)):
+            source = root / "pii/network" / filename
+            if source.resolve() != source:
+                raise ValueError
+            data = source.read_text()
+            if data.rstrip("\n") != git(root / "pii", "show", f"HEAD:network/{filename}"):
+                raise ValueError
+            validator(data)
     except (CheckoutError, OSError, ValueError):
         raise SystemExit("Invalid private checkout or managed host inventory") from None
     if (root / "pii/migration/hosts.md").exists():

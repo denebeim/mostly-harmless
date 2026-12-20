@@ -35,10 +35,16 @@ The single source for the shared BIND and Kea host list is
 addresses, an optional unique colon-separated MAC, a lowercase boolean
 and a group label. For example, `sample,192.0.2.1,,false,lab`.
 
-The private review note `migration/hosts.md` blocks deployment while
-managed state differs. Resolve ownership and reconcile the row before
-archiving that note under another name in a reviewed private revision.
-Verify the resulting DNS and DHCP changes before any separate rollout.
+Store the short label once. The Services play derives the local domain
+from `site_local_label` and `site_parent_domain` in
+`pii/network/domains.json`. Both resolver configuration and DHCP option
+119 list the local domain first and the parent second. Search lists
+cannot guarantee local-only behavior if a local record disappears.
+A routing-only domain does not append a suffix to a short name.
+
+The private review note `migration/hosts.md` blocks deployment pending
+network acceptance. Archive it only after reviewing the proposed
+resolver and DHCP changes in a separate private revision.
 
 ## Migration rules
 
