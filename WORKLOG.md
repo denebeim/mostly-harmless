@@ -2581,3 +2581,29 @@ Author: Codex
   `h2gt2g-hosts`, and no `pbs-eddie-test` reference under `/etc/pve`.
   The main PVE `pbs` storage is inactive only because PBS VM 211 is still
   stopped. Next start VM 211 and verify the main datastore and proxy service.
+### Completion — 2026-12-20 04:21:15 UTC UTC
+
+- Removed PBS datastore `eddie-recovery` and all its stored backup data with
+  `proxmox-backup-manager datastore remove eddie-recovery --destroy-data true`.
+  Removed the fstab mount entry for UUID
+  `3bb2fae8-b1c2-48d0-8887-421e662b047f` at
+  `/mnt/pbs-eddie-recovery`, unmounted the ext4 filesystem, and removed its
+  empty mountpoint.
+- Removed PVE storage `pbs-eddie-recovery`. Gracefully stopped PBS VM 211 and
+  physically deleted only its `scsi1` disk
+  `h2gt2g-hosts:211/vm-211-disk-0.raw` (serial `pbs-eddie-test`, 80 GB),
+  then restarted the VM.
+- Final verification: PBS VM 211 is running with only its 16 GB system disk.
+  `proxmox-backup-proxy` is active. PBS lists only datastore `h2gt2g`.
+  PVE's main PBS storage `pbs` is active. Searches find no
+  `pbs-eddie-test` reference in PBS `/etc` or PVE `/etc/pve`. The
+  `pbs-eddie-recovery` active storage and mount references are gone.
+- No backup or pre-change snapshot was created, per Joy's instruction. The
+  sole Eddie recovery backup was deleted with the datastore. The separate
+  inactive `pbs-services` entry referring to missing datastore `services`
+  remains untouched.
+- No repository implementation changes. Local scoped branch
+  `codex/122-pbs-eddie-test` remains at `b00a34e` with a clean worktree.
+  Project board status could not be updated because the project API was
+  unavailable; no project card was created or replaced. Issue #122 is being
+  closed with this worklog as the evidence record.
