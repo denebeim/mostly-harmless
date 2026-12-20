@@ -1,9 +1,20 @@
 ---
+- name: Check pinned host inventory before changing DNS or DHCP
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ role_path }}/../../../scripts/check_site_hosts.py"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+
 - name: Read host and reservation inventory from hosts.csv
+  no_log: true
   ansible.builtin.set_fact:
     isc_hosts_list: >-
       {{
-        lookup('ansible.builtin.file', 'hosts.csv').splitlines()[1:]
+        lookup('ansible.builtin.file', role_path ~ '/../../../pii/network/hosts.csv').splitlines()[1:]
         | select('truthy')
         | map('split', ',')
         | map('zip', ['name', 'ip', 'mac', 'in_etc_hosts', 'zone_group'])
@@ -251,7 +262,7 @@
 
 - name: Save current hosts.csv as managed state for future cleanup
   ansible.builtin.copy:
-    src: hosts.csv
+    src: "{{ role_path }}/../../../pii/network/hosts.csv"
     dest: /var/lib/bind/managed-hosts.csv
     owner: bind
     group: bind

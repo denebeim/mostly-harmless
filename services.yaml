@@ -1,4 +1,17 @@
 ---
+- name: Validate site inventory before VM provisioning
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Require a reviewed private host inventory
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/check_site_hosts.py"
+      changed_when: false
+      check_mode: false
+
 - ansible.builtin.import_playbook: vm.yaml
   vars:
     vm:

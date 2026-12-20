@@ -1,6 +1,6 @@
 # Site configuration and recovery (migration #127)
 
-Mostly Harmless remains public reusable implementation. Private environment-specific configuration lives in the `pii/` Git submodule; real credentials are not committed to either repository. This initial submodule contains only scaffolding; migration is incomplete. Do not use it as a production configuration yet.
+Mostly Harmless remains public reusable implementation. Private environment-specific configuration lives in the `pii/` Git submodule; real credentials are not committed to either repository. The managed host inventory is a candidate baseline. Migration is incomplete. Do not use it as a production configuration yet.
 
 ## Authorized checkout
 
@@ -23,7 +23,22 @@ actual=$(git -C pii rev-parse HEAD)
 test "$expected" = "$actual"
 ```
 
-Public contributors need not access the submodule. Public CI should use synthetic fixtures, never real private configuration. Run `python3 scripts/check_private_checkout.py` from a checked-out parent repository to verify the committed gitlink, initialized private checkout, matching revision and clean Git state. The standalone check has offline synthetic Git fixture tests; it is not yet integrated with production entry points and does not validate site model semantics. Before production, integrate fail-closed checks for Git state and the canonical configuration schema.
+Public contributors need not access the submodule. Public CI should use synthetic fixtures, never real private configuration. Run `python3 scripts/check_private_checkout.py` from a checked-out parent repository to verify the committed gitlink, initialized private checkout, matching revision and clean Git state. The Services playbook and BIND role also run `scripts/check_site_hosts.py`.
+Other entry points still need migration. Do not use limits, task selection
+or start-at-task to skip preflight checks.
+
+## Managed host candidate
+
+The single source for the shared BIND and Kea host list is
+`pii/network/hosts.csv`. The header is
+`name,ip,mac,in_etc_hosts,zone_group`. Use unique host labels and IPv4
+addresses, an optional unique colon-separated MAC, a lowercase boolean
+and a group label. For example, `sample,192.0.2.1,,false,lab`.
+
+The private review note `migration/hosts.md` blocks deployment while
+managed state differs. Resolve ownership and reconcile the row before
+archiving that note under another name in a reviewed private revision.
+Verify the resulting DNS and DHCP changes before any separate rollout.
 
 ## Migration rules
 
