@@ -2472,6 +2472,26 @@ Author: Codex
   environment denied the connection. Next action is to establish the correct
   PBS/PVE TLS identity and a trusted read-only route, then identify whether
   `pbs-eddie-test` is a PVE storage ID, PBS datastore, or token before removal.
+
+- Root SSH read-only verification on 2026-12-20 03:59:31 UTC resolved the target:
+  `pbs-eddie-test` is not a PBS datastore or API token. It is the disk serial
+  on Proxmox VM 211 (the PBS VM), attached as its 80 GB `scsi1` disk from
+  `h2gt2g-hosts:211/vm-211-disk-0.raw` with `backup=0`. The PBS-side disk is
+  `/dev/sdb`, mounted at `/mnt/pbs-eddie-recovery`; datastore
+  `eddie-recovery` lives at `/mnt/pbs-eddie-recovery/datastore`. PVE storage
+  `pbs-eddie-recovery` is active. PBS lists only `h2gt2g` and
+  `eddie-recovery`, only `root@pam`, no API tokens, no ACL rows, and no exact
+  `pbs-eddie-test` config-file match under `/etc/proxmox-backup`.
+- The recovery datastore contains one backup snapshot directory for current
+  Eddie VM 314, `2026-11-27T22:57:12Z`, and no snapshot directory for VM 211.
+  All configured PVE backup jobs target storage `pbs`; the active weekly job
+  excludes VM 211. The exact `pbs-eddie-test` string occurs in VM 211's PVE
+  disk serial line only. No storage, disk, datastore, backup, token, or ACL was
+  changed. Keep the disk and Eddie recovery backup intact until Joy clarifies
+  whether she wants only the serial renamed or the active recovery data deleted.
+- The same read-only PVE inventory showed an unrelated inactive
+  `pbs-services` storage entry referring to missing datastore `services`.
+  Left untouched as outside scope.
 - Quick read-only search in the separate `deepthot-configuration` checkout
   found the legacy name `deepthot.aa` in `deployments/wg-easy/wgup.sh` and
   `journal.md`. The local Proxmox inventory references
