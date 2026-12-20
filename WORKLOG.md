@@ -2520,3 +2520,14 @@ Author: Codex
   disclosed PBS/Eddie recovery and deletion state. The previously posted issue
   checkpoint remains stale and the claim remains released. No replacement
   issue or project card was created.
+- Joy has now explicitly authorized the maintenance and ticket closure. The
+  active isolated branch is `codex/122-pbs-eddie-test` at
+  `b00a34edefae98e932869c498d49bacfcc9f0cac`, in
+  `/tmp/mostly-harmless-122`; no implementation changes are present.
+- Before the destructive step, take a snapshot-capable VM backup of PBS VM 211
+  to the independent TrueNAS NFS backup storage and verify it. The current
+  NFS target has 22.7 GB free. PBS VM 211 has no existing snapshots or backups.
+  Its 80 GB datastore disk is `backup=0`, so the PBS VM backup preserves the
+  system disk/configuration while the requested recovery datastore remains
+  scheduled for removal. Confirm snapshot behavior and record the backup ID
+  before continuing.
