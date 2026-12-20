@@ -8,11 +8,8 @@ Mail for `@deepthot.org` is hosted on Mailcow at `mail.deepthot.org` with Single
 | --- | --- | --- | --- |
 | Webmail (SOGo) | `https://mail.deepthot.org/SOGo` | `443` | HTTPS |
 | User Portal (App Passwords, 2FA, Filters) | `https://mail.deepthot.org/user` | `443` | HTTPS |
-| Incoming IMAP | `mail.deepthot.org` | `993` | SSL/TLS (`STARTTLS` on `143`) |
-| Outgoing SMTP | `mail.deepthot.org` | `465` | SSL/TLS (`STARTTLS` on `587`) |
-
-> [!NOTE]
-> Use `mail.deepthot.org` as the server hostname for both IMAP and SMTP (do **not** use `imap.deepthot.org` or `smtp.deepthot.org`).
+| Incoming IMAP | `imap.deepthot.org` (or `mail.deepthot.org`) | `993` | SSL/TLS (`STARTTLS` on `143`) |
+| Outgoing SMTP | `smtp.deepthot.org` (or `mail.deepthot.org`) | `465` | SSL/TLS (`STARTTLS` on `587`) |
 
 ## 1. Webmail (SOGo)
 
@@ -29,16 +26,14 @@ Accounts using Single Sign-On (`auth.deepthot.org`) authenticate IMAP and SMTP c
 
 ## 3. Desktop & Mobile Client Settings (Thunderbird, Apple Mail, etc.)
 
-Configure both incoming and outgoing servers manually if your client's autoconfig guesses `imap.` or `smtp.`:
-
 - **Username:** Full email address (`<user>@deepthot.org` — not the bare local-part)
 - **Authentication method:** `Normal password`
 - **Password:** Your **App Password** (or mailbox password if not using OIDC)
-- **Incoming (IMAP):** `mail.deepthot.org`, port `993`, `SSL/TLS` (alternative: port `143`, `STARTTLS`)
-- **Outgoing (SMTP):** `mail.deepthot.org`, port `465`, `SSL/TLS` (alternative: port `587`, `STARTTLS`)
+- **Incoming (IMAP):** `imap.deepthot.org` (or `mail.deepthot.org`), port `993`, `SSL/TLS` (alternative: port `143`, `STARTTLS`)
+- **Outgoing (SMTP):** `smtp.deepthot.org` (or `mail.deepthot.org`), port `465`, `SSL/TLS` (alternative: port `587`, `STARTTLS`)
 
 > [!TIP]
-> In **Thunderbird**, changing an existing entry under **Outgoing Server (SMTP)** does not always update the account's active binding. Check **Account Settings → `<user>@deepthot.org` → Outgoing Server (SMTP)** and verify `mail.deepthot.org` is selected, and that its **User Name** is your full `<user>@deepthot.org` address.
+> In **Thunderbird**, changing an existing entry under **Outgoing Server (SMTP)** does not always update the account's active binding. Check **Account Settings → `<user>@deepthot.org` → Outgoing Server (SMTP)** and verify `smtp.deepthot.org` (or `mail.deepthot.org`) is selected, and that its **User Name** is your full `<user>@deepthot.org` address.
 
 ## 4. Sub-Addressing (`+` and `-`) and Folder Filtering
 
