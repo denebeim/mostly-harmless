@@ -8,6 +8,6 @@ $TTL 300
 ;
 @   IN  NS  services.{{ bind9_domain_name }}.
 
-{% for h in isc_hosts_list | selectattr('ip', 'match', '^192\\.168\\.42\\.') | list %}
+{% for h in isc_hosts_list | selectattr('ip', 'match', '^' ~ (item.prefix | regex_escape)) | list %}
 {{ h.ip.split('.')[-1] }}    IN  PTR {{ h.name }}.{{ bind9_domain_name }}.
 {% endfor %}

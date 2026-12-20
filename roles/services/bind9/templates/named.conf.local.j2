@@ -5,21 +5,21 @@ key "{{ bind9_ddns_key_name }}" {
 
 zone "{{ bind9_domain_name }}" {
     type primary;
-    file "/var/lib/bind/db.local.deepthot.org";
+    file "/var/lib/bind/db.{{ bind9_domain_name }}";
     allow-update { key "{{ bind9_ddns_key_name }}"; };
     allow-transfer { none; };
 };
 
-zone "42.168.192.in-addr.arpa" {
+zone "{{ site_lan_reverse }}.in-addr.arpa" {
     type primary;
-    file "/var/lib/bind/db.192.168.42";
+    file "/var/lib/bind/db.{{ site_lan_prefix.rstrip('.') }}";
     allow-update { key "{{ bind9_ddns_key_name }}"; };
     allow-transfer { none; };
 };
 
-zone "43.168.192.in-addr.arpa" {
+zone "{{ site_iot_reverse }}.in-addr.arpa" {
     type primary;
-    file "/var/lib/bind/db.192.168.43";
+    file "/var/lib/bind/db.{{ site_iot_prefix.rstrip('.') }}";
     allow-update { key "{{ bind9_ddns_key_name }}"; };
     allow-transfer { none; };
 };
