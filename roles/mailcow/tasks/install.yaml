@@ -1,0 +1,123 @@
+---
+- name: Ensure git is installed
+  ansible.builtin.apt:
+    name: git
+    state: present
+    update_cache: true
+
+- name: Clone or update mailcow-dockerized at pinned commit
+  ansible.builtin.git:
+    repo: "{{ mailcow_repo_url }}"
+    dest: "{{ mailcow_install_dir }}"
+    version: "{{ mailcow_repo_version }}"
+    update: false
+
+- name: Check if mailcow.conf already exists
+  ansible.builtin.stat:
+    path: "{{ mailcow_install_dir }}/mailcow.conf"
+  register: mailcow_conf_stat
+
+- name: Read existing database and Redis credentials from mailcow.conf
+  ansible.builtin.shell: |
+    set -euo pipefail
+    grep -E '^(DBPASS|DBROOT|REDISPASS)=' "{{ mailcow_install_dir }}/mailcow.conf"
+  args:
+    executable: /bin/bash
+  register: mailcow_existing_creds
+  changed_when: false
+  no_log: true
+  when: mailcow_conf_stat.stat.exists
+
+- name: Set Mailcow database and Redis credentials
+  ansible.builtin.set_fact:
+    mailcow_dbpass: >-
+      {{
+        (mailcow_existing_creds.stdout_lines | default([]) | select('match', '^DBPASS=') | list | first | default(''))
+        | regex_replace('^DBPASS=', '')
+        or lookup('password', '/dev/null length=28 chars=ascii_letters,digits')
+      }}
+    mailcow_dbroot: >-
+      {{
+        (mailcow_existing_creds.stdout_lines | default([]) | select('match', '^DBROOT=') | list | first | default(''))
+        | regex_replace('^DBROOT=', '')
+        or lookup('password', '/dev/null length=28 chars=ascii_letters,digits')
+      }}
+    mailcow_redispass: >-
+      {{
+        (mailcow_existing_creds.stdout_lines | default([]) | select('match', '^REDISPASS=') | list | first | default(''))
+        | regex_replace('^REDISPASS=', '')
+        or lookup('password', '/dev/null length=28 chars=ascii_letters,digits')
+      }}
+  no_log: true
+
+- name: Render mailcow.conf
+  ansible.builtin.template:
+    src: mailcow.conf.j2
+    dest: "{{ mailcow_install_dir }}/mailcow.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Ensure Postfix extra.cf sets myhostname
+  ansible.builtin.lineinfile:
+    path: "{{ mailcow_install_dir }}/data/conf/postfix/extra.cf"
+    regexp: '^myhostname\s*='
+    line: "myhostname = {{ mailcow_hostname }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure Postfix extra.cf sets recipient_delimiter
+  ansible.builtin.lineinfile:
+    path: "{{ mailcow_install_dir }}/data/conf/postfix/extra.cf"
+    regexp: '^recipient_delimiter\s*='
+    line: "recipient_delimiter = {{ mailcow_recipient_delimiter }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure Dovecot extra.conf sets recipient_delimiter
+  ansible.builtin.lineinfile:
+    path: "{{ mailcow_install_dir }}/data/conf/dovecot/extra.conf"
+    regexp: '^recipient_delimiter\s*='
+    line: "recipient_delimiter = {{ mailcow_recipient_delimiter }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Render docker-compose.override.yml for OIDC extra_hosts
+  ansible.builtin.template:
+    src: docker-compose.override.yml.j2
+    dest: "{{ mailcow_install_dir }}/docker-compose.override.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  when: mailcow_oidc_extra_hosts | length > 0
+
+- name: Ensure Mailcow SSL dhparams.pem exists for Dovecot
+  ansible.builtin.copy:
+    src: "{{ mailcow_install_dir }}/data/assets/ssl-example/dhparams.pem"
+    dest: "{{ mailcow_install_dir }}/data/assets/ssl/dhparams.pem"
+    remote_src: true
+    force: false
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install nginx custom drop-in for /SOGo OIDC redirect
+  ansible.builtin.copy:
+    src: site.sogo-sso.custom
+    dest: "{{ mailcow_install_dir }}/data/conf/nginx/site.sogo-sso.custom"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Ensure Mailcow Docker Compose stack is up
+  community.docker.docker_compose_v2:
+    project_src: "{{ mailcow_install_dir }}"
+    state: present
+    pull: missing
