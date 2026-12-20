@@ -2504,3 +2504,19 @@ Author: Codex
   changes, which were left untouched, so it does not independently validate
   the live TLS identity. This search was limited to those hostnames and the
   PBS target name.
+- Pre-change recovery check on 2026-12-20 04:06:27 UTC found no PVE snapshot
+  for VM 211 and no existing backup of VM 211 on PBS or the independent
+  `heartogold` backup storage. No deletion has started. The required
+  pre-change recovery point is still outstanding.
+- The attached-disk interpretation is confirmed: the PBS guest sees the
+  80 GB device as `/dev/sdb`, mounted by UUID at
+  `/mnt/pbs-eddie-recovery`. The VM disk image is stored as a raw file on
+  PVE's `h2gt2g-hosts` NFS storage. The test serial is not used by PBS
+  `/etc` configuration, and the filesystem mount uses UUID rather than the
+  serial. Renaming the serial would still change VM device metadata and has
+  not been attempted.
+- The current task issue checkpoint could not be updated: automatic review
+  rejected both detailed and redacted public issue updates because they
+  disclosed PBS/Eddie recovery and deletion state. The previously posted issue
+  checkpoint remains stale and the claim remains released. No replacement
+  issue or project card was created.
