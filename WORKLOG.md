@@ -2405,32 +2405,33 @@ Author: Gemini
 
 Author: Gemini
 
-- Upgraded Mailcow VM 206 () to , removed old Proxmox
-  snapshots (, ), cleared stale 
-  Fail2ban entries, and verified SOGo, OIDC SSO, IMAP (), and SMTP
-  (/).
-- Fixed  PVE notification relay ( via
-  , rewriting  to )
-  and added  /  aliases forwarding
-  to .
-- Executed full bare-ground rebuild of : backed up Mailcow state via
-  , tore down VM 206, router NAT, Cloudflare DNS, local
-  BIND9 records, and IPA host enrollment, then rebuilt from scratch via
-   and restored mailbox/DB state.
-- Fixed issues surfaced by the bare-ground run on 
-  (merged into  via PR #118, ):
-  - Scoped  Play 2  to  instead of .
-  - Switched  from  to  and targeted
-     directly (avoiding  Docker bridge IP
-    collisions), plus clearing stale / records before CNAMEs.
-  - Added  and classic  ()
-    selection to  for Ubuntu 26.04 FreeIPA sudoers (D014).
-  - Seeded  for Dovecot, added  to redirect
-    unauthenticated  browser requests to , and added
-     /  CNAMEs + Let's Encrypt SANs.
-  - Disabled  on the 
-    catch-all alias so outbound / subaddresses pass .
-- Updated , , and
-  . Created backlog issues #117 (Mailman 3), #119
-  ( backup policy/PBS enrollment), and #120 (evaluate  in
+- Upgraded Mailcow VM 206 (`mailcow`) to `0c41e8530`, removed old Proxmox
+  snapshots (`pre-mailcow-update`, `preupdate`), cleared stale `nginx-mailcow`
+  Fail2ban entries, and verified SOGo, OIDC SSO, IMAP (`993`), and SMTP
+  (`465`/`587`).
+- Fixed hypervisor PVE notification relay (`root@deepthot.org` via `mailcow`,
+  rewriting local-domain sender addresses to `root@deepthot.org`) and added
+  `postmaster@deepthot.org` and `root@deepthot.org` aliases forwarding to the
+  owner mailbox.
+- Executed a full bare-ground rebuild of `mailcow`: backed up Mailcow state
+  via `backup_and_restore.sh`, tore down VM 206, router NAT, Cloudflare DNS,
+  local BIND9 records, and IPA host enrollment, then rebuilt from scratch via
+  `mailcow.yaml` and restored mailbox/DB state.
+- Fixed issues surfaced by the bare-ground run on `feat/mailcow-playbook`
+  (merged into `acceptance/mailcow` via PR #118, `9217f77`):
+  - Scoped `mailcow.yaml` Play 2 `hosts` to `mailcow_host` instead of `vm.name`.
+  - Switched `local_dns.yaml` from `nsupdate -l` to `kea-ddns-key` and targeted
+    the DNS host directly (avoiding `inventory/proxmox.py` Docker bridge IP
+    collisions), plus clearing stale `A`/`AAAA` records before CNAMEs.
+  - Added `python3-packaging` and classic `sudo` (`/usr/bin/sudo.ws`)
+    selection to `roles/machines/ipa` for Ubuntu 26.04 FreeIPA sudoers (D014).
+  - Seeded `dhparams.pem` for Dovecot, added `site.sogo-sso.custom` to redirect
+    unauthenticated `/SOGo` browser requests to `/?iam_sso=1`, and added
+    `smtp.deepthot.org` / `imap.deepthot.org` CNAMEs and Let's Encrypt SANs.
+  - Disabled `sender_allowed` on the `@deepthot.org -> null@localhost`
+    catch-all alias so outbound `+`/`-` subaddresses pass
+    `smtpd_sender_login_maps`.
+- Updated `docs/mailcow-user-setup.md`, `ai-twiddles/www/mail-setup.html`, and
+  `roles/mailcow/README.md`. Created backlog issues #117 (Mailman 3), #119
+  (`create_vm` backup policy/PBS enrollment), and #120 (evaluate `sudo.ws` in
   Ubuntu 26.04 golden image).
