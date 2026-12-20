@@ -2613,3 +2613,9 @@ Author: Codex
 Recorded D016. Controller verified the initial recursive submodule
 checkout and five guard tests on PR #128. Read-only comparison found
 a managed inventory discrepancy. No production writes or rollout.
+
+### 2026-12-20 — #127 short host names
+
+D017 records the search order and derived naming rule. Controller
+short-name lookup failed while the qualified lookup succeeded. No live
+network changes. Owner confirmed the additional managed host.

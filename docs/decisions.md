@@ -514,3 +514,17 @@ secret store. Refuse to apply configuration without the matching clean
 private checkout and valid required inputs. Keep unrelated work on hold
 until Joy accepts the migration. History remediation and production
 rollout require separate approval.
+
+## D017 — Use short host names and derive DNS names
+
+Status: Accepted. Decision owner: Joy. Date: December 20, 2026.
+
+For [#127](https://github.com/denebeim/mostly-harmless/issues/127),
+store the short host label once. Use it for human-facing references.
+Construct fully qualified names where required from the label and
+private domain configuration. Search the local subdomain first, then
+the parent domain. Keep local-only hosts in the local namespace.
+Routing domains alone do not implement a resolver search list.
+
+This specifies intent. Changes to running resolvers require separate
+approval and checks on the affected clients.
