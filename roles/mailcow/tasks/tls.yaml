@@ -44,23 +44,48 @@
     path: "/etc/letsencrypt/live/{{ mailcow_hostname }}/fullchain.pem"
   register: mailcow_le_cert
 
-- name: Issue Mailcow certificate via certbot-dns-cloudflare
+- name: Build desired Mailcow certificate domain list
+  ansible.builtin.set_fact:
+    mailcow_cert_domains: >-
+      {{
+        [mailcow_hostname]
+        + (mailcow_service_cnames | default([]) | map('regex_replace', '$', '.' ~ mailcow_domain) | list)
+      }}
+
+- name: Read existing Mailcow certificate SANs
   ansible.builtin.command:
     argv:
-      - certbot
-      - certonly
-      - --dns-cloudflare
-      - --dns-cloudflare-credentials
-      - "{{ mailcow_certbot_credentials_file }}"
-      - -d
-      - "{{ mailcow_hostname }}"
-      - --non-interactive
-      - --agree-tos
-      - -m
-      - "{{ mailcow_certbot_email }}"
-      - --deploy-hook
-      - "{{ mailcow_certbot_deploy_hook }}"
+      - openssl
+      - x509
+      - -in
+      - "/etc/letsencrypt/live/{{ mailcow_hostname }}/fullchain.pem"
+      - -noout
+      - -ext
+      - subjectAltName
+  register: mailcow_le_sans
+  changed_when: false
+  when: mailcow_le_cert.stat.exists
+
+- name: Issue or expand Mailcow certificate via certbot-dns-cloudflare
+  ansible.builtin.command:
+    argv: >-
+      {{
+        [
+          'certbot', 'certonly',
+          '--dns-cloudflare',
+          '--dns-cloudflare-credentials', mailcow_certbot_credentials_file,
+          '--cert-name', mailcow_hostname,
+          '--expand',
+          '--non-interactive',
+          '--agree-tos',
+          '-m', mailcow_certbot_email,
+          '--deploy-hook', mailcow_certbot_deploy_hook
+        ]
+        + (['-d'] | product(mailcow_cert_domains) | list | flatten)
+      }}
   when:
-    - not mailcow_le_cert.stat.exists
     - mailcow_cloudflare_api_token | length > 0
+    - >-
+      (not mailcow_le_cert.stat.exists)
+      or ((mailcow_cert_domains | reject('in', mailcow_le_sans.stdout | default('')) | list | length) > 0)
   changed_when: true

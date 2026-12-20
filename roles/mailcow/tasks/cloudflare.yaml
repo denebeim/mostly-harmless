@@ -54,6 +54,31 @@
   become: false
   no_log: true
 
+- name: Reconcile service CNAME records pointing to {{ mailcow_hostname }}
+  vars:
+    cname_fqdn: "{{ item }}.{{ mailcow_domain }}"
+    existing_cname: >-
+      {{ cf_records_resp.json.result | selectattr('type', 'equalto', 'CNAME') | selectattr('name', 'equalto', cname_fqdn) | list }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records{{ ('/' + existing_cname[0].id) if (existing_cname | length > 0) else '' }}
+    method: "{{ 'PUT' if (existing_cname | length > 0) else 'POST' }}"
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      type: CNAME
+      name: "{{ cname_fqdn }}"
+      content: "{{ mailcow_hostname }}"
+      ttl: 1
+      proxied: false
+  loop: "{{ mailcow_service_cnames | default([]) }}"
+  when: (existing_cname | length == 0) or (existing_cname[0].content != mailcow_hostname) or (existing_cname[0].proxied | bool)
+  delegate_to: localhost
+  become: false
+  no_log: true
+
 - name: Reconcile MX record for {{ mailcow_domain }}
   vars:
     existing_mx: >-

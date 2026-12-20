@@ -5,6 +5,9 @@ mailcow_ip: 192.168.42.16
 mailcow_public_ip: 174.70.12.249
 mailcow_domain: deepthot.org
 mailcow_hostname: mail.deepthot.org
+mailcow_service_cnames:
+  - smtp
+  - imap
 mailcow_tz: America/Phoenix
 
 mailcow_repo_url: https://github.com/mailcow/mailcow-dockerized.git

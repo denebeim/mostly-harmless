@@ -61,6 +61,22 @@ class MailcowProfileTests(unittest.TestCase):
         ).read_text()
         self.assertNotIn("nsupdate -l", local_dns)
         self.assertIn("kea-ddns-key", local_dns)
+        self.assertIn("mailcow_service_cnames", local_dns)
+
+    def test_service_cnames_and_tls_sans(self):
+        defaults = yaml.safe_load(
+            (REPO_ROOT / "roles" / "mailcow" / "defaults" / "main.yaml").read_text()
+        )
+        self.assertEqual(defaults["mailcow_service_cnames"], ["smtp", "imap"])
+        cf_tasks = (
+            REPO_ROOT / "roles" / "mailcow" / "tasks" / "cloudflare.yaml"
+        ).read_text()
+        self.assertIn("mailcow_service_cnames", cf_tasks)
+        tls_tasks = (
+            REPO_ROOT / "roles" / "mailcow" / "tasks" / "tls.yaml"
+        ).read_text()
+        self.assertIn("--expand", tls_tasks)
+        self.assertIn("mailcow_cert_domains", tls_tasks)
 
 
 if __name__ == "__main__":
