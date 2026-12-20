@@ -2575,3 +2575,9 @@ Author: Codex
   filesystem mount was removed. The main PBS datastore remains separate.
 - Next action: physically unlink VM 211's `scsi1` disk only, then restart the
   PBS VM and verify the remaining store, PVE storage and proxy service.
+- The target virtual disk was physically removed with
+  `qm disk unlink 211 --idlist scsi1 --force 1`. Post-delete PVE inspection
+  shows VM 211 has only its system disk, no storage volume for VM 211 on
+  `h2gt2g-hosts`, and no `pbs-eddie-test` reference under `/etc/pve`.
+  The main PVE `pbs` storage is inactive only because PBS VM 211 is still
+  stopped. Next start VM 211 and verify the main datastore and proxy service.
