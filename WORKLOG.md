@@ -2556,3 +2556,10 @@ Author: Codex
   `/mnt/pbs-eddie-recovery` on the PBS VM. The separate `h2gt2g` datastore
   has not been changed. Next remove the fstab line and PVE storage entry, then
   power down VM 211 and delete only its attached recovery disk.
+- Verified after the PBS-side change on 2026-12-20 04:15:11 UTC: the datastore
+  list contains only `h2gt2g`, the recovery mount and fstab entry are gone,
+  `proxmox-backup-proxy` is active, and no PBS `/etc` file references the
+  old serial. The 80 GB virtual disk remains attached to VM 211.
+- Next checkpointed operation: remove only PVE storage entry
+  `pbs-eddie-recovery`, stop VM 211, delete its now-unmounted `scsi1`
+  recovery disk, start VM 211, and verify PVE/PBS health.
