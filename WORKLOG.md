@@ -2455,7 +2455,20 @@ Author: Codex
 - GitHub CLI authentication is present, but project API access failed with a
   network error. No project card was added or replaced. Issue #122 has the
   claim and blocker checkpoint.
-- Next action: Use an authorized controller or PBS UI/API session with working
-  read-only access to list datastore contents and references, confirm whether
-  current Eddie depends on this store, then update #122 and this entry before
-  any deletion.
+
+- Follow-up live UI observation on 2026-12-20 03:43:21 UTC: PBS at
+  `https://pbs.local.deepthot.org:8007` displayed the datastore names
+  `eddie-recovery` and `h2gt2g`, with no `pbs-eddie-test` datastore.
+  `eddie-recovery` displayed one verified backup group, `vm/314`, with
+  comment `eddie recovery validation`, timestamp `2026-11-27 15:57:12`,
+  owned by `root@pam`. The API Token table appeared empty. Joy identified
+  the presented certificate as `deepthot.aa`, from a different Deepthot
+  incarnation. Treat all data from that session as unverified and make no
+  changes until the server identity is independently established. The same
+  certificate warning appeared for
+  `https://heartogold.local.deepthot.org:8006`, so no Proxmox-side storage
+  inspection was performed.
+- The direct SSH target recorded in D009 is `192.168.42.17`; the execution
+  environment denied the connection. Next action is to establish the correct
+  PBS/PVE TLS identity and a trusted read-only route, then identify whether
+  `pbs-eddie-test` is a PVE storage ID, PBS datastore, or token before removal.
