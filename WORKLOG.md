@@ -2435,3 +2435,27 @@ Author: Gemini
   `roles/mailcow/README.md`. Created backlog issues #117 (Mailman 3), #119
   (`create_vm` backup policy/PBS enrollment), and #120 (evaluate `sudo.ws` in
   Ubuntu 26.04 golden image).
+
+## 2026-12-19 — PBS pbs-eddie-test cleanup (#122)
+
+Author: Codex
+
+- Joy requested removal of the PBS datastore `pbs-eddie-test` and its stored
+  backups, then noted it may relate to current Eddie. The datastore contents
+  and current Eddie backup dependency remain unknown. Issue #122 records the
+  approved deletion scope and requires read-only dependency inventory first.
+- A repository search found no literal `pbs-eddie-test` reference. The
+  tracked PBS service workflow is guarded for lab profiles and cannot apply to
+  production.
+- No PBS changes were made. The isolated checkout is detached at `b00a34e`.
+  Creating the scoped branch failed because this checkout's shared Git
+  metadata is read-only. The local SSH configuration could not be used, and a
+  direct read-only connection was denied by the execution network sandbox. No
+  live PBS UI session is open.
+- GitHub CLI authentication is present, but project API access failed with a
+  network error. No project card was added or replaced. Issue #122 has the
+  claim and blocker checkpoint.
+- Next action: Use an authorized controller or PBS UI/API session with working
+  read-only access to list datastore contents and references, confirm whether
+  current Eddie depends on this store, then update #122 and this entry before
+  any deletion.
