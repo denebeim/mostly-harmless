@@ -2531,3 +2531,8 @@ Author: Codex
   system disk/configuration while the requested recovery datastore remains
   scheduled for removal. Confirm snapshot behavior and record the backup ID
   before continuing.
+
+- Joy explicitly changed the safety choice on 2026-12-20 04:09:11 UTC: no new
+  backups or snapshots are to be created, and she wants the attached drive
+  removed. No backup or snapshot was created. Proceed only with that narrowly
+  approved disk/datastore removal and preserve the other PBS datastore and VM.
