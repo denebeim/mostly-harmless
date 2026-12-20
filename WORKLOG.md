@@ -2492,6 +2492,11 @@ Author: Codex
 - The same read-only PVE inventory showed an unrelated inactive
   `pbs-services` storage entry referring to missing datastore `services`.
   Left untouched as outside scope.
+- A second read-only PBS search found no configuration file under `/etc`
+  containing the disk serial. The fstab entry for `/mnt/pbs-eddie-recovery`
+  uses filesystem UUID `3bb2fae8-b1c2-48d0-8887-421e662b047f`, not the disk
+  serial. This removes one concern about renaming the label, but a VM/device
+  restart requirement has not been tested. No change was made.
 - Quick read-only search in the separate `deepthot-configuration` checkout
   found the legacy name `deepthot.aa` in `deployments/wg-easy/wgup.sh` and
   `journal.md`. The local Proxmox inventory references
