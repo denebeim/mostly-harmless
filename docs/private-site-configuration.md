@@ -23,7 +23,7 @@ actual=$(git -C pii rev-parse HEAD)
 test "$expected" = "$actual"
 ```
 
-Public contributors need not access the submodule. Public CI should use synthetic fixtures, never real private configuration. Production preflight must reject a missing, stale, dirty, or invalid private checkout before taking action; this gate is part of the migration, not yet implemented in this initial commit.
+Public contributors need not access the submodule. Public CI should use synthetic fixtures, never real private configuration. Run `python3 scripts/check_private_checkout.py` from a checked-out parent repository to verify the committed gitlink, initialized private checkout, matching revision and clean Git state. The standalone check has offline synthetic Git fixture tests; it is not yet integrated with production entry points and does not validate site model semantics. Before production, integrate fail-closed checks for Git state and the canonical configuration schema.
 
 ## Migration rules
 
