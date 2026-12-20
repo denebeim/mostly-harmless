@@ -2399,3 +2399,38 @@ Author: Gemini
 - Pulled `origin/work-log` (`423c39f`, containing D012) and recorded D013
   (Mailcow local `certbot-dns-cloudflare` TLS + cleanup of stale
   `/media/auto/public/certs/`).
+
+
+## 2026-12-18..19 — Mailcow bare-ground rebuild, OIDC/subaddressing fixes, and PR #118
+
+Author: Gemini
+
+- Upgraded Mailcow VM 206 () to , removed old Proxmox
+  snapshots (, ), cleared stale 
+  Fail2ban entries, and verified SOGo, OIDC SSO, IMAP (), and SMTP
+  (/).
+- Fixed  PVE notification relay ( via
+  , rewriting  to )
+  and added  /  aliases forwarding
+  to .
+- Executed full bare-ground rebuild of : backed up Mailcow state via
+  , tore down VM 206, router NAT, Cloudflare DNS, local
+  BIND9 records, and IPA host enrollment, then rebuilt from scratch via
+   and restored mailbox/DB state.
+- Fixed issues surfaced by the bare-ground run on 
+  (merged into  via PR #118, ):
+  - Scoped  Play 2  to  instead of .
+  - Switched  from  to  and targeted
+     directly (avoiding  Docker bridge IP
+    collisions), plus clearing stale / records before CNAMEs.
+  - Added  and classic  ()
+    selection to  for Ubuntu 26.04 FreeIPA sudoers (D014).
+  - Seeded  for Dovecot, added  to redirect
+    unauthenticated  browser requests to , and added
+     /  CNAMEs + Let's Encrypt SANs.
+  - Disabled  on the 
+    catch-all alias so outbound / subaddresses pass .
+- Updated , , and
+  . Created backlog issues #117 (Mailman 3), #119
+  ( backup policy/PBS enrollment), and #120 (evaluate  in
+  Ubuntu 26.04 golden image).
