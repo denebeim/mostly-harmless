@@ -2859,3 +2859,15 @@ rewriting its date. The image workflow is now on main through PR #64; worker
 commissioning remains separate. This edit changes documentation only. Existing
 Git history and other previously published files have not been rewritten or
 claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
+
+## 2026-12-21T07:57Z | Storage cleanup scope and recovery
+
+- Joy requested WORKLOG only. Remove one invalid root snapshot, empty
+  abandoned mount directories and the retired Magrathea lab store. Review
+  detached images only. Preserve the reserved SSD and all backup data.
+- Preflight found no lab volumes or snapshots, only two obsolete snippets.
+  Removal discards those snippets. To rebuild, follow the December 5
+  reservation entry above, enable images and snippets on the node-scoped
+  NFS 4.2 store and regenerate guest metadata. No end-to-end playbook found.
+- The invalid snapshot cannot be restored. Recreate empty mount directories
+  only if the corresponding mounts return. No changes to active VM disks.
