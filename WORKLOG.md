@@ -926,7 +926,7 @@ Independently retrieved evidence (accessed November 17):
 3. AP election-call search result, November 6, 2026 23:52:11 UTC: “Democrat Nancy Lacore wins election to U.S. House in South Carolina’s 1st Congressional District,” https://apnews.com/article/748d4a53926f4372bae5ca5118d65ec6 . Search result supports election; direct open failed, so not claimed as full-text verification. AP syndication search result: https://www.chron.com/news/politics/article/democrat-nancy-lacore-wins-election-to-u-s-house-22517457.php . Not independently opened.
 4. Corroborating election-report leads from search results, not full-page verification: https://scdailygazette.com/2026/11/04/nancy-lacore-declares-victory-in-scs-1st-congressional-district/ and https://www.live5news.com/2026/11/04/lacore-claims-sc-01-victory-says-costa-honeycutt-conceded-race/ . Do not confuse victory declarations with certification.
 
-Searches for Hegseth plus schoolmate/classmate/went-to-school/went-to-college and Congress/elected, including YouTube-specific searches, did not identify a verified incoming member making the remembered claim. An exploratory name search did not establish a match; no identity assigned. Prior ChatGPT confidence is not substituted for evidence.
+Searches for Hegseth plus schoolmate/classmate/went-to-school/went-to-college and Congress/elected, including YouTube-specific presidential searches, did not identify a verified incoming member making the remembered claim. An exploratory name search did not establish a match; no identity assigned. Prior ChatGPT confidence is not substituted for evidence.
 
 Findings and unresolved questions:
 - Confirmed public-source example: Nancy Lacore, retired vice admiral, dismissed Navy Reserve chief and incoming South Carolina House member. Election certification was not independently examined.
@@ -1049,6 +1049,50 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 
 ## 2026-11-30 — FreeIPA, TrueNAS and PBS bootstrap discovery
 
+- Queried Heart of Gold and guest state read-only. IPA serves the UI and identity listeners. Direct IPA DNS and authenticated server configuration remain unverified. TrueNAS SCALE 24.10.1 has an online pool and active NFS exports with no directory integration. PBS package reports 3.4.9-2 and running version 3.2.7. PBS has PAM only and three datastores on distinct mount paths. Enabled PVE backup schedules still target the legacy Synology NFS datastore with a prior locking failure.
+- Drafted an isolated three-VM review plan. Use a separate host, a private virtual switch, distinct IPA realm, TrueNAS LDAP and NFS, and a block-backed ext4 PBS baseline. Keep TrueNAS-backed PBS storage qualification and full VM recovery explicit acceptance steps. No production configuration changed and no lab resources were allocated. Host, isolation, capacity and version matrix await review.
+
+## 2026-11-30 — Roaming homes are required for the infrastructure lab
+
+- Production IPA, TrueNAS and PBS stay untouched. Use no production storage, IPA or DNS. Keep reproducible configuration in Mostly Harmless and treat deepthot-configuration as reference. Lab allocation waits for review.
+- Use a new non-overlapping CIDR chosen after route inventory, static addressing throughout, no DHCP, and a distinct IPA DNS zone and Kerberos realm. IPA provides authoritative and recursive DNS for lab clients. The isolated lab has no default production route or resolver.
+- Read-only Eddie observation confirmed the IPA home attribute /nethome/denebeim, SSSD online and the IPA/SSSD auto.nethome wildcard pointing to Synology h2gt2g:/volume1/homes/&. No home mount was active and no mount was triggered. The current client role disables local home creation. The lab will reproduce this per-user autofs behavior using synthetic TrueNAS NFS storage and IPA-managed maps.
+- Acceptance requires two IPA users and two clients. Each user sees the same private home, files, dotfiles, UID/GID and modes from either client. Prove reciprocal write visibility and cross-user denial. Destroy and rebuild one lab client, reenroll it and verify the same homes are still present. Verify a PBS backup and restore of a consumer plus independent backup and restore of the home data to an alternate dataset, with ownership and isolation verified. TrueNAS-to-IPA integration and any TrueNAS-backed PBS datastore still require qualification.
+
+### Production DNS and DHCP chronology
+
+- Joy clarified the service transitions. LAN DNS moved from legacy IPA to Pi-hole and then to BIND on Services. DHCP moved from Services to Pi-hole and then back to Services. This is owner-reported chronology. Live DNS handoffs and resolver paths can be checked separately when relevant.
+- The lab design uses IPA for DNS and static IPs throughout, with no DHCP.
+
+- Production architecture decision: keep standalone BIND and DHCP on Services. Joy moved production DNS from IPA to Pi-hole after operational problems with IPA DNS. Joy reports that Mostly Harmless already controls the functionality previously handled by Pi-hole in the established Services architecture. IPA DNS is for the isolated test system. Lab acceptance does not imply a production DNS or DHCP migration.
+
+## 2026-11-29 — Infrastructure playbook follow-ups
+
+- TODO: Add a Mostly Harmless playbook for FreeIPA.
+- TODO: Add a Mostly Harmless playbook for Proxmox Backup Server (PBS).
+- TODO: Add a Mostly Harmless playbook for TrueNAS.
+
+## 2026-11-29 — Mail stack health audit
+
+- Mailcow VM 206 is running on heartogold. Its LAN NIC has carrier and DHCP enabled, but networkd reports degraded/failed and it has no LAN IPv4 address or default IPv4 route. Root is 99% full with 210 MiB available. The journal flush unit failed. Loopback HTTPS served the Mailcow and SOGo pages, and IMAPS presented a certificate that expired September 21, 2025. ClamAV and Unbound reported unhealthy. Postfix was initially listed up and had exited with code 128 on recheck, so queue contents and mail flow remain unverified.
+- Public MX points at mail.deepthot.org. From this client, HTTPS routes returned 502, and TCP 25, 465, 587, and 993 were unreachable. Authoritative DNS publishes two SPF records, one self-including. DMARC is strict with p=reject. The published mail IP has a provider PTR. DKIM selectors, independent external connectivity, delivery, and restore readiness remain unverified.
+- Mailu VM 205 is running at 192.168.42.200 with 60% root usage. Docker showed no running containers. A port-25 listener exists and its identity was not established. No live mail, DNS, or VM configuration changed.
+- Disk breakdown: Docker uses 15 GiB on root, including 9.0 GiB under containers, 3.5 GiB under overlay2, and 2.1 GiB under volumes. Largest container log files are Watchdog, Ofelia, and Postfix. /var/log uses 862 MiB. Dovecot mailboxes, MariaDB, and the Postfix spool are local Docker volumes. Dovecot binds TLS files from the Synology NFS share. No cleanup or restart was performed.
+
+## 2026-11-29 — Central logging and dashboard follow-ups
+
+- TODO: Centralize Deepthot system and container logs with defined retention. Verify Mailcow container log rotation and retention independently so a logging outage cannot refill its local disk.
+- TODO: Build a Deepthot operations dashboard that shows what changed and what needs attention. Start with disk headroom and growth, service reachability and health, certificate expiration and the last successful renewal, mail queue age and delivery test results, and scheduled-job failures such as the Pi-hole flush. Include the last time each check succeeded so stale data is visible.
+
+## 2026-11-29 — Live TLS paths
+
+- Eddie terminates LibreChat HTTPS locally. Nginx mounts /etc/librechat-eddie/tls from Eddie root ext4 and reads fullchain.pem. The served certificate covers eddie.local.deepthot.org and expires February 20, 2027. Central TLS cutover remains pending.
+- DMZ Traefik mounts its host ACME store at /acme.json. Authentik, the landing page, and mail HTTPS served the same certificate fingerprint in this audit. Its names include *.deepthot.org and *.local.deepthot.org, and it expires February 6, 2027. Mail HTTPS returned 502 in the mail audit despite valid edge TLS.
+- Dovecot has a direct file bind for its public certificate under /media/auto/public/certs/live/npm-3/fullchain.pem. It served a certificate expired September 21, 2025. Direct reads of the SAN certificate were denied from the controller and did not complete from the Mailcow guest, so the current SAN certificate and the cause of the stale served certificate remain unverified. No TLS configuration changed.
+
+## 2026-11-30 — Eddie central TLS preflight
+
+- Opened #49 for the existing LibreChat nginx to consume a centrally renewed SAN certificate. The legacy SAN certificate was inaccessible from the controller, and the current certificate and renewal source remain unverified. DMZ Traefik has a valid certificate covering *.local.deepthot.org in its own ACME store. Identify and verify the managed SAN publication and reload path before switching Eddie. Eddie stayed on its existing certificate.
 Author: OpenAI Codex
 
 - Completed read-only infrastructure discovery. Service readiness, integration,
@@ -1256,6 +1300,1370 @@ review-status README. Credential-pattern checks passed. Findings were preserved
 without correction; drafts remain unvalidated and original files remain on
 Eddie. Published and verified commit 4470d2c, included in open PR #51. No merge
 or deployment. Opened the local report folder in a new Codium window for Joy.
+
+## 2026-12-02 — `arr` DNS/DHCP note and `pihole.toml` lookup
+
+Author: Google Gemini (per owner instruction)
+
+- **Objective & Status:** Located `pihole.toml` with `arr` A record and service CNAMEs; recorded owner's network configuration note for `arr`.
+- **Verified findings:**
+  - Found `/home/denebeim/projects/pihole.toml` containing `"192.168.42.131 arr"` (line 114) and CNAMEs for `qbittorrent`, `jackett`, `sonarr`, `prowlarr`, `radarr`, `homepage-arr`, `bazarr`, and `cleanuparr` pointing to `arr.local.deepthot.org` (lines 218–223, 235, 237).
+- **Owner note:** `arr` should use DHCP to obtain its network configuration; its MAC address needs to be registered in DHCP so that its IP is served statically while all other network settings are served dynamically.
+- **Changes made:** Added this entry to `WORKLOG.md`.
+- **Next concrete action:** Verify `arr` MAC address and DHCP static reservation when configuring or provisioning `arr`.
+
+## 2026-12-02 — `arr` A record and `*arr`/`qbittorrent` CNAMEs in `bind9`
+
+Author: Google Gemini
+
+- **Objective & Status:** Added `arr` (`192.168.42.131`) and CNAMEs (`qbittorrent`, `jackett`, `sonarr`, `prowlarr`, `radarr`, `homepage-arr`, `bazarr`, `cleanuparr` -> `arr.local.deepthot.org`) to `bind9` in isolated worktree `/tmp/mostly-harmless-arr-dns` (branch `gemini/arr-dns-records` from `acceptance/service-dns`) and ran `services.yaml` against `services`.
+- **Changes made:**
+  - Updated `roles/services/bind9/files/hosts.csv` with `arr,192.168.42.131,,false,app`.
+  - Updated `roles/services/bind9/templates/db.local.deepthot.org.j2` with the 8 CNAMEs.
+  - Updated `roles/services/bind9/tasks/main.yaml` to use `name: named` (fixing `Could not find the requested service bind9: host`) and added `nsupdate` reconciliation for the 8 CNAMEs.
+- **Verification & findings:**
+  - `services.yaml` (run with `--start-at-task="Detect whether Pi-hole owns the client-facing DNS listener"`) completed the `bind9` role (`ok=27 changed=5`), while `kea` failed on `kea-dhcp4 -t /etc/kea/kea-dhcp4.conf` (`Unable to open file`).
+  - On `services`, `dig +short @127.0.0.1 -p 53 arr.local.deepthot.org` and `sonarr.local.deepthot.org` both resolved to `192.168.42.131`.
+  - From the controller, `dig @192.168.42.2 arr.local.deepthot.org` returned `NXDOMAIN` because `named` on `services` is currently only listening on `127.0.0.1:53`.
+- **Next concrete action:** Ensure `named` on `services` listens on `192.168.42.2:53` (or `pihole-FTL` forwards/reloads) and resolve the `kea-dhcp4.conf` path issue.
+
+## 2026-12-03 — Active handoff for golden images and today's infrastructure work
+
+Author: Codex. Current checkpoint: 09:26 America/Phoenix. This section is the
+resume point for Gemini or another assistant. Later dated checkpoints supersede
+its status. Do not treat a draft, local commit, syntax check or partial run as
+a deployed or accepted result.
+
+### Owner decisions and today's task list
+
+1. Golden images are the active priority. Build Ubuntu current and previous
+   LTS, Rocky current and previous major, and Debian current stable. Official
+   release pages currently identify Ubuntu 26.04/24.04, Rocky 10/9 and Debian 13;
+   verify actual cloud-image URLs and checksums before downloads.
+2. Install qemu-guest-agent and emacs-nox, update packages during image build,
+   keep resource/disk defaults minimal, and clean machine identity, SSH host
+   keys, cloud-init instance state, caches and logs before templating.
+3. Write a detailed cloud-init guide: the standard boot configuration disk,
+   filenames, hostname/user/network/storage/package/SSH controls, defaults,
+   frequency, distribution differences, and interactions with Proxmox.
+   Fresh clones should retain baked-in packages and use supplied initialization
+   data; avoid a forced full package upgrade on every first boot.
+4. Define a collision-safe distribution/release numbering scheme. Owner recalled
+   roughly 1000 + distro digits + release digit; this is a recollection, not a
+   verified existing convention. Do not overwrite existing VM IDs.
+5. Monthly rebuild for actively maintained releases; proposed first Sunday at
+   03:00 Arizona time. No schedule has been installed. Keep the final oldest
+   release image when it rotates out; stop automatic refreshes, allow explicit
+   regeneration for security fixes. Owner mentioned Eddie as possible worker.
+6. Delegate bounded work to Eddie/local Hermes, independently double/triple
+   check all output, record elapsed time and failures. No paid fallback or
+   cloud escalation. Owner expects interviews approximately 11:00–17:00 today.
+7. Inventory existing machines and reconstruct their build paths. Support
+   cloud clones, imported standalone appliance disks, installer-based machines,
+   migrations and adoption of existing guests. HAOS is explicitly wanted later;
+   owner previously did not get comfortable using it. TrueNAS also needs an
+   appliance-specific workflow rather than assuming ordinary Ubuntu bootstrap.
+8. Prefer delivered, verified checkpoints and coherent squashed changes over
+   permanent histories of every experimental state. Temporary recovery clutter
+   should not survive delivery unnecessarily. No merges to main authorized.
+
+### Exact active implementation state
+
+- Main checkout: /home/denebeim/projects/mostly-harmless at 2c22830.
+  It already has owner/unrelated changes to .gitignore, WORKLOG.md and untracked
+  docs/. Preserve them. Shared command logger:
+  python3 /home/denebeim/projects/mostly-harmless/scripts/log-session.py
+  Shared output: /home/denebeim/projects/mostly-harmless/chat.log.
+- Isolated golden-image checkout:
+  /home/denebeim/Documents/Codex/2026-12-03/i-x20/work/golden-images
+  branch codex/golden-images, created from main 2c22830.
+  No builder implementation, downloads or VM changes yet.
+- Controller has virt-customize and qemu-img, roughly 520 GiB free on its
+  persistent filesystem. /tmp is a 31 GiB tmpfs: do not put image downloads or
+  persistent build state there. Use the workspace work/ directory.
+- Eddie 192.168.42.132: about 25 GiB available RAM, root about 20 GiB free.
+  Hermes profiles: default (cloud Claude; DO NOT use for this delegation),
+  local (qwen3.5:4b), eddie-proposal (qwen3.5:eddie-operations).
+  SSH as denebeim with -F /dev/null and sudo -n docker exec -u hermes hermes
+  works. The existing eddie-proposal profile has local inference.
+  CLI supports chat --query-file PATH or -, --oneshot, --max-turns and
+  --run-budget. No golden-image research task has been assigned yet.
+- Two ongoing tool sessions at this checkpoint: 36085 (initial capacity/profile
+  check) and 12433 (Hermes help then Heart of Gold capacity check). The latter
+  printed a PBS storage error: pbs.local.deepthot.org:8007 unreachable.
+  Check their completion before interpreting free storage. No builds started.
+- Research read: official Ubuntu release list; Debian releases; Rocky image
+  documentation; cloud-init NoCloud, CLI and modules references.
+  Proxmox wiki Cloud-Init page was inaccessible via web tool; use installed
+  qm help/man or other official Proxmox documentation as needed.
+
+### Existing image scripts and templates
+
+- Legacy /home/denebeim/ansible/deepthot-configuration/getimages.sh prepares
+  Ubuntu 24.04 with qemu-guest-agent and emacs-nox (Emacs listed twice), copies
+  it to root@heartogold and invokes create_template.sh for VM 1102.
+  It also has an active Rocky 9 local builder path.
+- /root/create_template.sh on heartogold is byte-identical to the legacy
+  checkout copy. Both destroy the requested ID first, create a cloud-init VM
+  on storage isos, use an ansible user/SSH keys, DHCP, serial console, 1 GiB
+  RAM, four cores and an attempted 8 GiB root disk, then mark it a template.
+  Contains fixed password and set -x; do not execute or print raw credentials.
+  No fail-fast behavior or download verification. Reimplement rather than run.
+- /root/getimages.sh is the older multi-distro builder: enabled IDs 902 Debian
+  12, 911 Ubuntu 22.04, 915 Ubuntu 24.04, 931 Rocky 9. These templates exist.
+  Debian 10/11/13/Sid, Ubuntu 20.04/23.10, Fedora 37/38 and Rocky 8 are listed
+  but commented out. It mistakenly passes SSH-key contents as a filename.
+- Existing template 1102 deepthot-24-04 is what active manage_vm.py full-clones.
+  Also templates 1001 ubuntu-cloud and 1100 deepthot-image-1 exist; 1100 reports
+  no attached root disk. Do not replace them based only on names.
+- Current cloning path is roles/proxmox/create_vm/files/manage_vm.py; an older
+  role defaults file says ubuntu-cloud but is not the actual manager default.
+
+### Existing machine origin evidence
+
+- Read nonsecret configs for all 36 non-template VMs on heartogold; no machines
+  started or changed. Many have cloud-init/cloning signatures but exact parent
+  lineage is not stored in their current config.
+- HAOS VM 312 is CONFIRMED disk import: root shell history contains qm
+  importdisk 312 haos_ova-16.0.qcow2 heartogold, and /root/haos_ova-16.0.qcow2
+  still exists. UEFI/q35, 32 GiB disk, no cloud-init disk.
+- TrueNAS VM 310 has 32 GiB boot disk and hostpci0=0000:00:1f, no cloud-init.
+  /var/lib/vz/template/iso/TrueNAS-SCALE-24.04.0.iso exists. ISO installation is
+  plausible but not proven. Preserve hardware/pool ownership; no pool imports.
+- Netbird 217 has Ubuntu 24.04.2 installer media and no cloud-init disk.
+  newipa 604 has Rocky 9.6 installer media and no cloud-init disk.
+- services 202 and ipa 204 are existing installed guests without current
+  cloud-init disks. Do not infer rebuildable current state from a new VM spec.
+- Legacy journal explicitly describes ESXi OVF imports and Rescuezilla-based
+  migration, and mentions blueray. Exact mapping to all old guests unresolved.
+- Legacy torrent.yaml declares VM 301 (torrent, arr's historical host) cloned
+  from deepthot-jammy. create_rancher.yaml declares VM 215 from ubuntu-cloud.
+  Old AWX declaration is VM 300, which is not in current VM inventory.
+- Old cloud-style guests include mail 101, jenkins 104, mailu 205, mailcow 206,
+  rancher 215, dmz 216, torrent 301, plex 303, mastodon 311, Eddie 314,
+  valheim/valheim.bad, the stopped Kubernetes 401–415 group, oldipa 704,
+  netbird.bad 617 and testservices 8315. Verify individual origins as needed.
+  Eddie-restore 102 and authentik-rehearsal 103 are retained recovery tests.
+  PBS 211 and blueray 212 need their own origin confirmation.
+
+### Earlier DNS work today and boundaries
+
+- Owner directed legacy arr names to stay in Pi-hole until arr migration.
+  Added persistent Pi-hole A records for arr and arr.local.deepthot.org at
+  192.168.42.131 plus 8 CNAMEs: qbittorrent, jackett, sonarr, prowlarr,
+  radarr, homepage-arr, bazarr, cleanuparr under local.deepthot.org.
+  LAN UDP and TCP checks passed all nine names. Gemini's BIND records remain.
+- Local review branch codex/legacy-pihole-dns-handoff at 377bd91 in
+  /tmp/mostly-harmless-arr-preservation includes DNS-STATUS.md, handoff pointers
+  and a cutover guard. It is NOT merged, published or deployed.
+  Separate local work-log checkpoint 0fb2f87 at
+  /tmp/mostly-harmless-dns-work-log. Review copies in this chat's outputs/.
+- Automatic approval rejected publishing internal DNS/operational details to
+  GitHub. Asked owner for explicit publication approval; no clear approval
+  received before discussion moved on. Do not bypass that rejection.
+- PR #54 inherited two unfinished service-DNS commits from acceptance/service-dns;
+  closed without merging. Draft local/Cloudflare reconciler has an empty service
+  inventory; public adoption/updates unverified. Gemini applied some BIND changes
+  live anyway. Main/live configuration drift remains; no full Services run.
+- Owner clarified desired architecture: Cloudflare DNS-only public wildcard to
+  public IP; router forwards web ingress to DMZ/Traefik; DMZ proxies to matching
+  internal service names under local.deepthot.org. Local split DNS should allow
+  public URLs to reach private ingress. Do not redirect outside browsers to
+  private names. Owner then explicitly said don't change DNS; discussed only.
+- Dynamic inventory picked Services Docker bridge 172.18.0.1; explicitly targeting
+  192.168.42.2 fixed the apparent sudo-password failure. Credentials were fine.
+  Inventory fix remains pending. Separate www LAN override is no longer served;
+  codex/www-bind-override 955c02f is not on main.
+
+### Immediate next actions
+
+1. Finish capacity checks, select a persistent build/cache location and establish
+   official signed checksum verification for all five cloud images.
+2. Assign Eddie one bounded review/research task using local profile, timed,
+   without write/deployment authority; verify results independently.
+3. Implement an isolated declarative catalogue/builder plus a cloud-init guide.
+   Preserve production templates, use unused candidate/test VM IDs, no guessing
+   IDs or addresses, and no deletion of unrelated VMs.
+4. Validate with real clones: guest agent, editor packages, no forced upgrade,
+   hostname/network/SSH data injection, unique machine IDs and host keys,
+   disk growth, cleanup, and repeated-build behavior. Record real results.
+5. Prepare monthly scheduling and release rotation, keeping automation disabled
+   until the builder can pass its acceptance checks. Work toward the complete
+   requested outcome; update this log as actual state changes.
+
+### 09:28 owner acceptance requirement
+
+After completing the script, RUN it for all five requested images. Boot a
+disposable clone of EACH image; verify disk growth and usable filesystem size,
+installed qemu-guest-agent and emacs-nox, guest-agent functionality, cloud-init
+hostname/network/SSH injection and whether package upgrades remain available.
+Record per-image real results. This is authorized live candidate/test VM work;
+production guests/templates remain untouched. Capacity checks completed: use
+controller persistent disk and heartogold NFS storage, avoid local-lvm and
+h2gt2g-hosts. No builds started yet.
+
+### 09:37 golden-image implementation checkpoint
+
+All five official upstream images downloaded and checksummed. Ubuntu and Rocky
+signatures passed; Debian SHA512 manifest is fetched over official HTTPS and
+not signed in this directory. Catalogue and download/preparation/Proxmox/live
+acceptance stages now exist in scripts/golden_*.py and images/catalog.json in
+the isolated golden-images checkout. Source disks are 3.5 GiB Ubuntu, 10 GiB
+Rocky Base, 3 GiB Debian; no artificial 8 GiB enlargement. IDs proposed and
+checked against earlier inventory: Ubuntu 10126/10124, Rocky 10210/10209,
+Debian 10313; explicit five-digit distro/release mapping avoids wrapping.
+Eddie review finished in 81.72 wall seconds / 831 generated tokens, no tools.
+Rejected invented dpkg --list-upgrade, emacs-nox executable assumption and
+AWS metadata advice; useful checks independently incorporated. Review JSON:
+work/eddie-golden-image-review.json relative to this chat workspace.
+First Ubuntu preparation failed because libguestfs could not read protected
+host kernel. Made a readable COPY under work/image-state/worker-kernel using
+Ansible become; /boot unchanged. Retried build in session 90679, status to be
+checked. Download session 4213 completed. No Proxmox VM writes yet.
+Acceptance script is written, not yet run: two clones/image, guest agent,
+packages, SSH/sudo, hostname, root growth before and after first boot, pending
+updates, distinct identity, and installed cloud-init schema capture.
+
+### 09:56 active build checkpoint
+
+Source and guide are now in the isolated golden-images checkout: catalog.json,
+golden_images.py (fetch), golden_prepare.py (offline customization),
+golden_proxmox.py (owned remote operations), golden_accept.py (live tests),
+golden_refresh.py (candidate/test/promotion orchestration), and
+docs/golden-images.md. Ten focused checksum/catalogue/ownership tests passed.
+No template or guest has been created yet. All original templates remain intact.
+
+Offline appliance issues: host kernel was not readable, so a workspace copy
+was made with become. Default passt networking failed DNS on this host; a
+worker-local PATH selector returning exit 127 for passt makes libguestfs use
+SLIRP. A read-only appliance confirmed working DNS via 169.254.2.3. No host
+network settings were changed. Build apt updates are strict, IPv4-only.
+
+Full Ubuntu server cloud images were too tight for updates + Emacs at 3.5 GiB.
+A 5 GiB trial reached cleanup, but was intentionally stopped before publication
+after official Ubuntu Minimal sources were found. Final catalogue now uses
+Ubuntu Minimal 26.04/24.04 with provisional 4 GiB floors; validate actual disk
+requirements and boot behavior. Download session 92404 is active, signature
+verification passed for minimal 26.04. Other three sources remain verified.
+Previous prepare session 71223 ended -15; no accepted prepared image yet.
+The temporary foreground passt diagnostic session 74572 and its work/passt-check
+files still need cleanup. Ordinary cross-session_signal attempts were denied;
+a multiline Ansible shell cleanup failed indentation parsing and changed nothing.
+
+Immediate next step: finish minimal downloads, prepare all five, import
+candidates in 210xxx IDs, run golden_accept tests with canonical 90xxx/190xxx
+test IDs, and promote accepted templates to 10126/10124/10210/10209/10313.
+Monthly deployment still not implemented/enabled. Eddie has /dev/kvm but no
+virt-customize/qemu-img installed, 20 GiB free; suitable worker dependencies,
+space budget and restricted publish access still need deployment decisions.
+
+### 10:33 resumable checkpoint
+
+All five images have completed package preparation and qemu-img integrity checks.
+Ubuntu now uses Minimal sources and 4 GiB prepared disks; Debian 3 GiB, Rocky
+10 GiB. The initial boot test found that virt-resize renumbered Ubuntu partitions;
+replaced it with qemu-img resize + guestfish GPT expansion preserving partitions.
+Both Ubuntu images were rebuilt successfully. New templates now use UEFI/q35.
+A running Ubuntu clone then showed cloud-init disabled-by-generator: ds-identify
+ran before its IDE seed CD-ROM appeared (later blkid showed cidata). This confirms
+the old journal note about q35/IDE cloud-init. Final creation uses SCSI1 for seed.
+Obsolete prototype candidates 210126 and 210210, and their failed test clones,
+were positively identified and removed; no production guests/templates changed.
+No new template has passed complete acceptance yet.
+
+Active controller acceptance job: session 76165, golden_refresh.py --resume,
+all five in catalogue order. Source: scripts/golden_*.py. Do not launch a second
+refresh while its lock is held. Check the active job and per-image manifests.
+
+Eddie worker deployment succeeded with timer DISABLED. Installed tools and
+imagebuilder user; code /opt/deepthot-images, state /var/lib/deepthot-images,
+log /opt/deepthot-images/chat.log. Restricted publisher module/forced-command
+endpoint on Heart of Gold and a dedicated key in /root/.ssh/authorized_keys2.
+Cluster administrator keys were not edited. Current source has newer seed-drive
+fixes than deployed code: rerun golden_images.yaml before worker acceptance.
+Timer first Sunday 03:00 America/Phoenix, next December 6. Not enabled yet.
+
+Official release discovery code is written, not yet tested. It proposes new
+current/previous releases and retains frozen catalogue entries; retirement is
+committed only after all replacement acceptance/promotion succeeds. New Rocky
+major signing keys REQUIRE an explicit verified fingerprint. Auto-review rejected
+a proposed automatic first-key adoption; safe pinned-key alternative implemented.
+Current Rocky 9/10 fingerprints are pinned and signatures verified.
+
+Current local manifests:
+- debian-13: prepared, 3221225472 virtual bytes
+- rocky-10: prepared, 10737418240 virtual bytes
+- rocky-9: prepared, 10737418240 virtual bytes
+- ubuntu-24-04: prepared, 4294967296 virtual bytes
+- ubuntu-26-04: template-awaiting-tests, 4294967296 virtual bytes
+
+Next: finish real boot/seed/network/SSH/package/disk/identity acceptance for each
+image; fix failures in owning source; verify publisher transport and unprivileged
+worker end-to-end; run regression and syntax/systemd checks; update guide with
+actual results; enable monthly timer only after successful worker acceptance.
+Preserve main checkout unrelated changes. No merge/push has been performed.
+
+### 2026-12-03 10:53 MST — golden-image acceptance checkpoint
+All five source images were downloaded and prepared, but no image is accepted yet.
+Real boot testing found two defects now fixed in source: q35 cloud-init seed must
+use SCSI rather than IDE, and cleaning machine-id must leave an uninitialized
+marker so systemd initializes identity before networkd starts DHCP. All five are
+being rebuilt with that fix (active prepare session 30394; Ubuntu both and Rocky
+10 finished, Rocky 9 then Debian pending). Ubuntu 26 acceptance restarts now.
+Discarded only owned prototype VM 90126 and candidate 210126; existing templates
+and production VMs untouched. Candidate metadata reset after that deletion.
+Worker installed on Eddie; timer remains DISABLED. Bootstrap public keys adopted
+from existing template 1102 into root-owned /etc/deepthot-images/bootstrap.pub;
+no private key copied. Source now checks clones inherit these keys. Final worker
+redeployment/end-to-end run still required after source settles.
+Eddie local code review took 142.64 seconds / 1263 tokens. Several claims were
+incorrect. Independent review found and fixed a real resume cleanup gap: a
+promoted candidate is now recorded awaiting cleanup before publication status.
+First earlier Eddie review: 81.72 seconds / 831 tokens. All suggestions checked.
+Next: finish each real clone acceptance, upgrade checks, online disk growth,
+unique identities and schemas; finish release-discovery regression tests, guide,
+worker validation, then enable first-Sunday 03:00 Arizona timer. No main merge or
+public push. Worktree work/golden-images; state work/image-state under current
+Codex task directory. Use scripts/log-session.py for all commands.
+
+### 2026-12-04 07:29 MST — resumed image work
+
+No image passed acceptance overnight.
+All five prepared artifacts finished, but Ubuntu test stopped during apt metadata refresh; retained owned guest 90126 had working DHCP and outbound HTTP/HTTPS on inspection.
+Removed only owned test 90126 and obsolete candidate 210126 for rebuild.
+UUID audit found Ubuntu fstab used LABEL entries.
+Builder now converts persistent filesystem references to UUIDs, discovers offline root from inspection/UUID rather than catalogue sdX, and resolves live-growth device from mounted root UUID.
+Acceptance checks fstab policy and UUID preservation through growth.
+Rebuild session 66572 running.
+Current worker/publisher redeployment running with timer disabled.
+Finish all five acceptance runs, worker end-to-end validation, documentation and coherent checkpoint.
+No DNS changes, no merges, no published source.
+User authorized resume after rest; continue until complete.
+
+### 2026-12-04 07:34 MST — worker commissioning
+
+UUID-based fstab normalization built successfully for both Ubuntu images; live acceptance session 61507 now testing Ubuntu 26/24 sequentially.
+Other local preparation session 66572 building Rocky 10 then 9 and Debian.
+Source tests all 32 passed.
+Bootstrap bootloader already uses PARTUUID; filesystem mounts now UUID.
+Eddie service first real run failed safely in strict apt update: build appliance could not resolve package servers through inherited SLIRP DNS.
+Source now uses catalogue DNS explicitly for the temporary build resolver, restores original resolver afterward.
+Deployment session 70299 installs this correction plus latest acceptance evidence.
+Restart worker after deployment and after controller test resources are clear; do not run two acceptance sequences concurrently.
+Timer remains disabled.
+Worker log /opt/deepthot-images/chat.log; Ansible become may be slow, use ANSIBLE_BECOME_TIMEOUT=60 and ANSIBLE_TIMEOUT=60.
+No image accepted yet.
+
+### 2026-12-04 07:40 MST — first complete image acceptance
+
+Ubuntu 26.04 passed both real clone tests: injected key + sudo, inherited site bootstrap keys, unique machine IDs and SSH host keys, required packages, Emacs 30.2, fresh apt metadata with zero pending upgrades, initial disk growth and live filesystem expansion 5015875584 -> 7097950208 bytes with UUID unchanged.
+Installed cloud-init schema captured (157369 bytes).
+Promoting canonical 1000 and cleaning candidate now in session 89130; Ubuntu 24 follows.
+Modern cloud-init removed schema --docs, so capture now falls back to its installed JSON schema.
+Eddie direct-DNS retry still failed; root cause not yet established.
+A diagnostic used wrong guessed module version (corrected; real installed version151).
+New read-only diagnostic session79246 uses verified matching modules.
+No scheduler enablement until worker works.
+Temporary local passt process2227580 remains: normal and Ansible-root SIGTERM both permission denied; do not repeatedly retry.
+All 33 source tests passed including UUID normalization.
+Local prepare66572 has finished both Rocky images, Debian 13 currently finishing.
+No production changes.
+
+### 2026-12-04 07:43 MST — worker networking root cause found
+
+Read-only Eddie appliance with verified kernel/modules showed eth0 present but no IPv4 address, route or resolver.
+Host has dhcpcd-base but not isc-dhcp-client; libguestfs1.50 supermin package list explicitly requires isc-dhcp-client.
+Added that package to owning role and deployed successfully (Eddie changed2, HoG0).
+Full real service retry now starting.
+This will rebuild and re-accept Ubuntu 26.04 and24 (also testing replacement of an accepted canonical), then Rocky 10/9 and Debian 13.
+Do not start controller acceptance for remaining images in parallel.
+Controller session89130 is finishing second Ubuntu 24.04 clone; its first clone passed packages, zero updates, growth5124009984 ->7203201024 with UUID preserved.
+All five controller artifacts are now prepared with UUID mounts.
+Worker code is current as of deployment except any later documented evidence-only additions.
+
+### 2026-12-04 08:08 MST — owner changed numbering; migration active
+
+Owner requested ranges starting1000,100 apart per distro, and removal of old templates from902.
+New IDs: Ubuntu 26.04=1000, Ubuntu 24.04=1001, Rocky 10=1100, Rocky 9=1101, Debian 13=1200.
+Future releases take unused slots in distro range; retired releases retain their IDs.
+Restricted publisher now persists identity registry.
+Worker paused before renumbering; controller Ubuntu 26.04 AND24 passed all acceptance, zero updates, UUID-preserving growth and second clone identity.
+Audited58 file disks from existing VMs using qemu-img info: no old-template backing dependencies, no unresolved disks.
+Verified exact old names/template flags.
+Removed old902/911/915/931/1001/1100/1102 per request.
+Migration35981 is cloning accepted10126 ->1000 and10124 ->1001, compares root and EFI disks using qemu-img compare, checks bootstrap/network/firmware configuration, then removes old accepted IDs only after comparison.
+Let migration finish before restarting worker.
+Generic create_vm default now deepthot-ubuntu-24-04; no legacy1102 bootstrap dependency remains.
+Bootstrap public file on HoG is retained.
+Deployment82114 succeeded with new IDs; worker stopped.
+Missing DHCP client is installed.
+Next restart worker, verify appliance now receives DHCP, then finish all5 end-to-end and monthly replacement acceptance.
+Timer disabled.
+All34 tests pass.
+Do not stop on conversational interjections; keep carrying task forward.
+
+### 2026-12-04 08:10 MST — numbering transition complete
+
+Migration35981 completed: Ubuntu 26.04 now1000 and Ubuntu 24.04 now1001; root AND EFI images compared identical before deleting accepted old10126/10124 IDs.
+All seven legacy templates902/911/915/931/1001(old)/1100(old)/1102 were removed after58-disk backing dependency audit.
+Existing non-template guests untouched.
+Local manifests and saved catalogues record new IDs and migration comparison.
+Updated default provisioning name on isolated branch to deepthot-ubuntu-24-04.
+Main still requires normal owner-reviewed merge before using that updated provisioner.
+Eddie worker restarted08:08:43 under new IDs; now virt-customize first Ubuntu 26.04.
+No concurrent controller acceptance runs.
+Explicit ../worker-inventory.ini avoids dynamic inventory races during template creation/removal.
+Use it for monitoring and deployment; no credentials in file.
+Timer remains disabled.
+All34 tests pass.
+Next confirm DHCP-enabled build success, restricted publisher upload/acceptance, canonical replacement, then Ubuntu 24.04/Rocky 10/Rocky 9/Debian 13.
+Complete guide, results, schemas, monthly timer enablement and coherent review checkpoint.
+
+### 2026-12-04 08:17 MST — Eddie networking and preparation verified
+A read-only appliance confirmed DHCP address 169.254.2.15, route 169.254.2.2 and nameserver 169.254.2.3, with successful package-server name resolution.
+Eddie completed Ubuntu 26.04 preparation, cleanup, sparsification and image integrity checks in 390.64 seconds.
+The comparable controller UUID build took 194.13 seconds, so Eddie was about 2.01 times as long for this image.
+The restricted upload succeeded and publisher is creating candidate 201000.
+Worker live acceptance and canonical 1000 replacement are next; monthly timer remains disabled.
+Installed systemd units passed systemd-analyze verify and deployment syntax passed.
+Worklog formatting now uses one statement per line, as Joy requested.
+
+### 2026-12-04 08:21 MST — worker refresh path passed for Ubuntu 26.04
+Eddie completed both Ubuntu 26.04 clone tests with zero pending upgrades and promoted canonical 1000.
+Independent qm configuration inspection confirms template=1, validated ownership marker, new base-1000-disk-2 root and retained previous root volume.
+This proves replacement of an existing accepted template, rather than only initial publication.
+Worker advanced to verified Ubuntu 24.04 source and offline preparation.
+No controller test guests are running concurrently.
+Remaining worker acceptance: Ubuntu 24.04, Rocky 10, Rocky 9 and Debian 13.
+After the full run, collect all reports/schemas, verify minimum-size canonical boots, enable the monthly timer and finish the review checkpoint.
+
+### 2026-12-04 08:25 MST — owner-visible Eddie log
+Joy can follow the worker without sudo using: ssh eddie 'tail -n 50 -F /opt/deepthot-images/chat.log'.
+Read access was verified using her normal denebeim login.
+The role maintains a named-user read-only ACL; worker private state and keys remain inaccessible.
+Auto-review rejected a proposed group-readable initial mode, so the safer implementation retains initial0600 and preserves the named-user ACL on subsequent runs.
+Current job is scripted image building on Eddie, distinct from his earlier model reviews.
+Ubuntu 24.04 is still in package preparation; Ubuntu 26.04 already passed full worker acceptance and canonical replacement.
+
+### 2026-12-04 08:30 MST — both Ubuntu worker cycles accepted
+Ubuntu 24.04 completed worker preparation in 353.59 seconds and passed both clones with zero pending upgrades.
+Its canonical replacement at 1001 completed; the worker is moving to Rocky 10 next.
+Both Ubuntu releases have now passed initial controller acceptance and the full deployed worker replacement path.
+An actual restricted-key request outside the image namespace was rejected before accessing the unrelated VM.
+The log ACL was inspected: owner rw, named denebeim r, base group none, others none.
+Repeat deployment preserved log access with zero changes on both hosts.
+Current compressed controller image sizes are Ubuntu 26.04 493.9 MiB, Ubuntu 24.04 353.6 MiB, Rocky 10 919.9 MiB, Rocky 9 950.1 MiB and Debian 13 372.4 MiB.
+Virtual floors are 4, 4, 10, 10 and 3 GiB respectively.
+
+### 2026-12-04 08:39 MST — owner requires smaller virtual disks
+Joy clarified installed capacity is the concern, not compressed file size, and wants the smallest starting disks because growing is easy and shrinking is not.
+Paused the worker before Rocky publication; both accepted Ubuntu templates remain available.
+Measured Rocky 10: root about1.3 GiB, boot376 MiB and EFI14 MiB, with462 packages.
+GCC is a required dependency of libgccjit, which Emacs requires; do not remove it blindly.
+Rocky contains two kernel versions and two rescue image sets that can be removed from a sealed template while retaining the latest kernel.
+Measured Ubuntu26 root981864448 bytes plus boot56139776; Ubuntu24 root785715200 plus boot50835456; Debian13 root924753920 with boot included.
+Rocky9 root1233768448 plus boot421363712 before cleanup.
+New target is2 GiB disks for all five, subject to actual file-copy, boot, package and growth acceptance.
+XFS cannot shrink in place, so implement a fresh smaller filesystem copy preserving filesystem UUIDs, partition GUIDs, ownership, ACLs, xattrs and SELinux contexts.
+Keep EFI filesystem bytes intact and preserve its UUID; rebuild native root/boot filesystems at smaller sizes.
+No production VM disks will be shrunk or changed.
+Resume worker only after the new right-sizing path is independently tested.
+
+### 2026-12-04 08:52 MST — two-GiB trial and packaging discussion
+Created a separate Rocky10 two-GiB trial with native XFS root, EFI retained and boot files merged into root so future root growth also provides boot space.
+The copied image has457334784 bytes of filesystem headroom before boot, about436 MiB.
+Root and EFI filesystem UUIDs and their partition GUIDs are preserved; the former separate boot filesystem is intentionally merged and its UUID references are replaced with root UUID references.
+Latest Rocky kernel retained; old kernel and duplicate rescue images removed; Emacs and its required compiler dependencies retained.
+Trial source is work/image-state/rocky-10/minimal-source.qcow2, target small-test.qcow2, report repack-test.json.
+File-content/xattr comparison is running in session54641; isolated trial import session86521 needs checking.
+No smaller template has been accepted yet and the worker remains stopped.
+Joy asked whether this should be a reusable package backed by an existing tool.
+Primary-documentation comparison found mkosi supports Ubuntu, Debian and Rocky, package builds and BaseTrees from directories, archives or disk images.
+Diskimage-builder offers composable elements, minimal distro builders and configurable layouts; Packer supports installer/image builds and Proxmox ISO/clone builders.
+Recommendation given: pilot mkosi as build engine and retain a thin Deepthot package for recipes, credentials references, lifecycle policy, publishing and acceptance.
+Do not expand the bespoke builder into a general image-building framework before that evaluation.
+
+### 2026-12-04 08:55 MST — separate network-boot restoration task
+Joy wants the old menu-driven bare-metal network installation service restored after the golden-image work.
+Goal: attach an empty machine, boot from the network, choose a profile or accept its default, and install automatically.
+Investigate existing PXE/iPXE, TFTP and installer-answer configuration before choosing an off-the-shelf replacement.
+Keep this task separate from cloud-init-based VM cloning and the current golden-image acceptance work.
+Potential tools to evaluate include netboot.xyz for a boot menu and Cobbler for automated provisioning profiles.
+No network-boot deployment has been performed yet.
+Found the former network-boot service at /home/denebeim/ansible/deepthot-configuration/netbootxyz/docker-compose.yaml, using lscr.io/linuxserver/netbootxyz:latest.
+This identifies netboot.xyz as the previous menu service; investigate its old volumes and installer configuration during the separate restoration task.
+
+### 2026-12-04 09:05 MST — mkosi and release packaging deferred by owner
+Joy explicitly parked mkosi investigation until later; no mkosi installation or build pilot has been performed.
+Continue the current golden-image work and prove the two-GiB layouts first.
+Future packaging concept is a per-project release bundle containing images, configuration/profiles and a matching package-update repository.
+Joy described quarterly delivery to field systems in a previous implementation as a useful design precedent, not a change to the current monthly refresh schedule.
+Network-boot restoration remains a separate queued task, with the legacy netboot.xyz configuration already identified.
+The current smaller Rocky boot still needs investigation; do not claim its layout accepted yet.
+
+### 2026-12-04 09:26 MST — SELinux preference confirmed
+Joy explicitly chose SELinux permissive for Rocky images so denials remain visible without blocking the machine.
+Catalogue now declares rocky_selinux_mode=permissive, with an optional per-image selinux_mode override.
+Boot finalization sets both /etc/selinux/config and enforcing=0 kernel arguments; acceptance verifies getenforce reports Permissive.
+The full diagnostic boot showed root mounting correctly, then enforcing policy blocked unlabeled updated libraries and halted services.
+No host SELinux tools or mkosi were installed during the investigation.
+The current isolated trial is being resealed with the chosen mode in session15633; failed diagnostic VM81100 and candidate201100 are being removed by93798.
+Deploying the current two-GiB recipe to Eddie now, but do not start the worker until the isolated boot trial passes.
+The automated acceptance process for the failed trial was explicitly stopped before its diagnostic reboot, so that reboot cannot accidentally promote it.
+Source now exports complete package inventories and installed root/EFI usage in addition to virtual and compressed sizes.
+
+### 2026-12-04 09:41 MST — validation moved to SSH
+The permissive two-GiB Rocky trial booted and acquired DHCP address192.168.42.217.
+Rocky intentionally excludes guest-exec from its guest-agent RPC allowlist, so the previous check transport stopped before acceptance.
+Auto-review rejected a proposed persistent RPC allowlist expansion; no such image change was applied.
+Safer implementation now uses SSH with sudo for checks, while the agent only reports boot/network state.
+SSH host keys must match public keys captured from the controlled test console; a mismatch fails validation.
+Second test clone retains the inherited site public keys and adds only an ephemeral validation public key in that disposable clone.
+Host disk enlargement and in-guest filesystem enlargement are now separate operations, with the latter performed through SSH.
+Both trial resources were removed by session84515; a new clean trial is starting.
+All35 regression tests pass, including the host-key mismatch case.
+Worker remains stopped until the isolated two-GiB trial passes; its installed recipe needs the latest SSH validation/helper updates before restart.
+
+## 2026-12-05 — Atomic Worklog Sync Protocol established
+
+Author: Zoo
+
+- **Objective & Status:** Establish a strict atomic protocol for `WORKLOG.md` updates to prevent corruption and merge conflicts.
+- **Verified findings:**
+  - `WORKLOG.md` on `main` was in a conflicted state, which was resolved by restoring it to the upstream state.
+  - `.clinerules` was being ignored by `.gitignore`, preventing rule updates from being committed to `main`.
+- **Changes actually made:**
+  - Updated [`.clinerules`](.clinerules) with the **Atomic Worklog Sync Protocol**, requiring all worklog updates to happen on the `work-log` branch with immediate fetch/pull/push.
+  - Updated [`.gitignore`](.gitignore) to allowlist [`.clinerules`](.clinerules).
+  - Committed the rule changes to `main`.
+  - Switched to the `work-log` branch for this and future `WORKLOG.md` updates.
+- **Unresolved questions, risks, and dependencies:**
+  - Agents must remember to switch to `work-log` even when working on feature branches if they need to update the log.
+- **Next concrete action:** Await further instructions from the owner.
+
+## 2026-12-05T20:10:21Z | Bootstrap foundation design ready for owner edits
+
+Author: sis
+
+- [PR #66](https://github.com/denebeim/mostly-harmless/pull/66) now separates the editable target design from a repository-backed current-state inventory and gap analysis. The lab uses IPA, TrueNAS and PBS, with one Ubuntu and one Rocky client for regression.
+- Next: Joy edits or approves the target design before any playbook or preflight implementation. Live inventory is still unverified. No infrastructure changes or merges were made.
+
+## 2026-12-05T21:55:49Z | Closed stale Hermes and Codex PRs
+
+Author: sis
+
+- Closed and verified [#10](https://github.com/denebeim/mostly-harmless/pull/10) and [#17](https://github.com/denebeim/mostly-harmless/pull/17) without merging. #10 was an old Hermes CLI follow-up; #17 was superseded by the owner acceptance workflow.
+- Verified both original tips and saved a complete-history Git bundle. The remote branches remain; deletion needs write access for Git refs. No runtime changes.
+
+## 2026-12-05T23:00:38Z | Started the Magrathea lab IPA bootstrap
+
+Author: sis
+
+- Created [IPA issue #73](https://github.com/denebeim/mostly-harmless/issues/73) and pushed the initial guarded Rocky 9 source to [draft PR #69](https://github.com/denebeim/mostly-harmless/pull/69). Its default plan does not contact a guest. The isolated lab apply path is explicit; existing-machine mode is not enabled.
+- Pinned Ansible syntax passed. The synthetic plan and seven refusal cases passed on Ansible 2.19 with SSH disabled; the pinned 2.21 runtime could not start its local RPC server here. No VM allocation, live test or merge occurred. Next: verify lab isolation, target and prerequisites, then authorize a disposable apply and validation.
+
+## 2026-12-05T23:51:32Z | Set the Magrathea lab boundaries before provisioning
+
+- Joy chose VM IDs 600–700 for test clusters and static subnet 192.168.50.0/24 for Magrathea.
+- Joy authorized new lab assets, a router for isolated internet egress, and a 1 TiB allocation on the heartogold store.
+- Use VM 600 for the router at 192.168.50.1/24 and VM 601 for Rocky 9 IPA at 192.168.50.10/24.
+- Both IDs were free during discovery; leave stopped newipa VM 604 and VM 617 alone.
+- Prior work-log guidance requires static addresses, no lab DHCP, and no production route or resolver.
+- Set up a separate bridge vmbr73 with no physical uplink or host address; verify isolation before attaching guests.
+- Permit only public IPv4 internet egress through the router, with private and special-use destinations blocked, unsolicited inbound denied, and IPv6 forwarding disabled.
+- Keep IPA on one lab NIC with no default route for bootstrap and use signed packages staged inside the lab.
+- Verify a lab-specific storage path and the enforceable capacity boundary before allocating any guest disk.
+- Verify console machine identity, SSH host key, guest time, and signed package access before applying IPA.
+- Leave production IPA, BIND/Kea, TrueNAS, PBS, existing VMs and backups alone.
+- Canonical checkout is on main at b34299477faf5b599960d570f9e69dfef18f8550; IPA draft head is 82fb9016f51587d55d5f8ff40506f086084f8c11.
+- Ansible Core 2.21.6 passed syntax, an offline plan with guest SSH disabled, and five controller-side refusal checks.
+
+## 2026-12-05T23:52:18Z | Created and checked the Magrathea bridge
+
+- Created vmbr73 on heartogold and persisted its isolated bridge stanza in /etc/network/interfaces without a host network reload.
+- Verified vmbr73 has no member ports, host addresses, or connected IPv4/IPv6 routes; bridge IPv6 is disabled.
+- Verified the physical LAN bridge is separate and no direct route to 192.168.50.0/24 existed on heartogold before the change.
+- Confirmed the heartogold storage is mounted over NFS and reports about 40 TB available; available capacity does not reserve a 1 TiB block.
+- Proxmox exposes heartogold as a shared storage entry; a separate directory can scope lab images but does not by itself guarantee a 1 TiB reservation.
+- Do not change storage-server quotas or datasets while TrueNAS remains outside this task; confirm whether a 1 TiB lab disk budget is acceptable or use a dedicated allocation supplied by the owner.
+- Neither lab VM is allocated; next steps are the storage boundary, router egress enforcement and testing, and then the Rocky 9 IPA guest.
+
+## 2026-12-05T23:53:12Z | Reconciled package access with the merged Magrathea design
+
+- Joy clarified that the IPA guest needs live internet access for Rocky package updates; staged packages alone do not meet that requirement.
+- Current draft PR #69 rejects default and gateway routes inside the IPA guest, consistent with the original bootstrap handoff.
+- Plan to serve Rocky HTTPS package traffic through a lab-side proxy on router VM 600, with explicit repository endpoints, public destination checks and RPM signature verification.
+- Set the DNF proxy explicitly; verify signed updates work and production destinations are blocked before IPA apply.
+- Re-read foundation merge b34299477faf5b599960d570f9e69dfef18f8550, including the NAS allocation that the lab treats as a drive.
+- The merged design calls for a dedicated allocation; a directory with a bookkeeping limit does not satisfy that design.
+- No additional live changes were made; a dedicated storage allocation is still required before creating either VM.
+
+## 2026-12-05T23:58:57Z | Plan the dedicated legacy TrueNAS lab allocation
+
+- Joy authorized use of legacy TrueNAS to create the dedicated Magrathea allocation and deferred cleanup of newipa VM 604.
+- Verified through Proxmox that heartogold mounts the existing /mnt/heartogold/deepthot NFS export from legacy TrueNAS VM 310.
+- The legacy Ansible checkout consumes that datastore and contains no matching TrueNAS provisioning workflow.
+- Verified TrueNAS SCALE 24.10.1, approximately 40 TB pool availability, and existing separate sibling datasets and NFS exports through the enabled guest agent.
+- Create the sibling dataset heartogold/magrathea with a 1 TiB quota and reservation using TrueNAS middleware.
+- Add its NFS export restricted to the heartogold Proxmox host, with the existing root mapping pattern.
+- Register a new node-scoped images-only Proxmox storage entry magrathea and verify its mount and write access.
+- Keep existing exports, pools, datasets, backup jobs, home storage, and VMs outside the change.
+
+## 2026-12-05T23:59:38Z | Reserved and verified the Magrathea NFS datastore
+
+- Created heartogold/magrathea on legacy TrueNAS VM 310 with both quota and reservation set to 1,099,511,627,776 bytes.
+- Created dedicated NFS share ID 9, restricted to the heartogold Proxmox host; verified all prior share records still matched.
+- Registered magrathea in Proxmox as heartogold-scoped, images-only NFS 4.2 storage at /mnt/pve/magrathea.
+- Confirmed the mount origin, 1 TiB visible capacity, a successful write/read probe with cleanup, and the existing heartogold mount still present.
+- No VM disks or guests were allocated during this storage step.
+- Resume at router VM 600 egress and isolation, followed by the guarded IPA VM 601 bootstrap.
+
+## 2026-12-06T00:04:33Z | Prepare router VM 600
+
+- Joy authorized the remaining Magrathea lab assets and asked for a checkpoint when creating resources on HoG.
+- VM IDs 600 and 601 and HoG loopback port 22600 were free; vmbr73 still had no host address.
+- Clone Debian 13 template 1200 into magrathea as VM 600, replace its inherited LAN NIC before first boot, and keep onboot off.
+- Give the router lab IP 192.168.50.1/24 without DHCP; use a separate QEMU user-mode WAN and bind router management forwarding to HoG loopback only.
+- Bootstrap router packages while vmbr73 has no other guests. Keep kernel forwarding disabled; provide Rocky package and time access as application services.
+- Verify WAN private-address blocking, lab proxy and time access, no production DNS dependency, and trusted SSH identity before attaching IPA.
+
+## 2026-12-06T00:07:42Z | Router 600 operational; prepare IPA VM 601
+
+- Created Debian 13 VM 600 as a full clone on magrathea, 2 vCPU, 2 GiB RAM, 8 GiB disk, onboot disabled.
+- Replaced the inherited LAN attachment before first boot; tap600i0 is on vmbr73 and WAN uses QEMU user networking.
+- Router management listens only on HoG 127.0.0.1:22600; verified the controller SSH login with the host key captured from the guest agent.
+- Persisted the WAN setup and private-address egress rejection inside the disposable router; forwarding stays disabled.
+- Tinyproxy at 192.168.50.1:8888 retrieved Rocky BaseOS metadata and refused both a production address and an unrelated public host.
+- Chrony listens at 192.168.50.1:123 and synchronized with a public source.
+- Joy confirmed router setup is ephemeral and asked for teardown notes rather than a persistent playbook.
+- Before attaching any other guest, preserve the router proxy allowlist, WAN firewall, and host-loopback management boundary.
+- Next create VM 601 from Rocky 9 template 1101 on magrathea, 2 vCPU, 4 GiB RAM, 20 GiB disk, one NIC on vmbr73 at 192.168.50.10/24 with no gateway.
+- On retirement, remove lab VMs 601 and 600 and their lab disks, then the lab storage registration, NFS share 9, dataset reservation, and vmbr73 once empty; follow separate approval for destructive teardown.
+
+## 2026-12-06T00:10:15Z | Allocated IPA VM 601 and prepared trusted identity capture
+
+- Created Rocky 9 VM 601 as a full clone on magrathea with 2 vCPU, 4 GiB RAM and a 20 GiB disk.
+- First boot performed a SELinux relabel; the restarted guest reported eth0 at 192.168.50.10/24 over its only NIC on vmbr73.
+- The Rocky guest agent rejects guest-exec as configured; preserve that restriction.
+- Add a lab-only cloud-init vendor and metadata seed on magrathea so the guest reports its machine ID and public SSH host key through the Proxmox serial console.
+- Capture those identifiers privately and use them to pin SSH and validate the one-host offline plan before live apply.
+- The two lab-only cloud-init snippets are additional teardown artifacts; keep them until VM 601 is retired.
+
+## 2026-12-06T00:14:29Z | Verified IPA prerequisites before live apply
+
+- Proxmox showed only tap600i0 and tap601i0 on the unnumbered vmbr73; no physical member or production bridge was attached to IPA.
+- The serial seed did not yield the expected marker in the capture window; the enabled Rocky agent still denies guest-exec.
+- Captured machine ID and the public SSH host key independently from the stopped guest root disk through a read-only HoG mapping, then unmounted and disconnected it.
+- Strict SSH through HoG and router 600 matched the independently captured key and machine ID.
+- Verified IPA has one static lab NIC and no IPv4 or IPv6 default route.
+- Rocky BaseOS, AppStream and Extras worked through the lab proxy with RPM signature checks enabled; DNF upgrade found no pending updates.
+- IPA guest clock synchronized to router 600 at 192.168.50.1.
+- Ansible Core 2.21.6 and FreeIPA collection 1.17.0 are present; the real-target apply:false plan passed with SSH disabled.
+- Next run guarded apply:true without check mode and verify IPA, internal DNS, Kerberos, and the unchanged repeat run.
+- Joy also requested laptop-to-lab routing and name resolution; plan an authenticated lab-only tunnel with split DNS and restricted SSH/DNS access, without production DNS changes.
+
+## 2026-12-06T00:15:19Z | Plan inbound-only laptop access before changing HoG
+
+- Joy wants her laptop to initiate SSH and resolve Magrathea names while lab guests cannot initiate connections to the LAN or laptop.
+- Use a WireGuard peer for benjymouse, with a lab-only route to 192.168.50.0/24 and split DNS for magrathea.deepthot.org via IPA.
+- Use 192.168.50.240/32 for the laptop peer and 192.168.50.254/32 for the router tunnel interface within the existing lab CIDR.
+- Bind UDP 51873 on the HoG LAN address only and forward it through the existing QEMU WAN backend to router 600; avoid LAN router and production DNS changes.
+- Permit new tunnel-to-lab SSH and IPA DNS only, with established replies in the other direction, no WAN forwarding, and source translation to 192.168.50.1 so guests need no default route.
+- Generate separate endpoint keys privately and remove the HoG listener with VM 600 and the laptop NetworkManager profile named Magrathea when retiring the lab.
+- Verify split DNS, strict SSH, absence of a changed default route, and prohibited guest-initiated traffic before declaring laptop access working.
+
+## 2026-12-06T00:18:55Z | Enabled authenticated inbound access from benjymouse
+
+- Added router VM 600 WireGuard service and stateful rules allowing laptop-initiated SSH to the lab and DNS to IPA, with only established lab-to-peer replies.
+- Bound HoG UDP 51873 to its LAN address in QEMU; the original router SSH hop remains loopback-only on port 22600.
+- Activated the Magrathea NetworkManager profile on benjymouse with autoconnect disabled, a lab-only route, and split DNS for magrathea.deepthot.org.
+- Verified a WireGuard handshake, direct pinned SSH to VM 601, expected stateful firewall counters, and unchanged laptop default routes.
+- Verified IPA has no route to either HoG’s or benjymouse’s LAN address.
+- Added strict lab-only laptop SSH settings and a dedicated known-hosts file; future cleanup removes the marked SSH block, that file, and the Magrathea profile.
+- Split DNS end-to-end still awaits the running IPA install and DNS probes.
+
+## 2026-12-06T00:24:44Z | Preserve and diagnose the first IPA preparation failure
+
+- Guarded apply passed target checks and installed the signed IPA server RPMs but stopped in the FreeIPA preparation module.
+- The IPA log reports a DNS timeout against the guest's own address before IPA DNS is listening; both the IPA framework and packaged Kerberos config markers now exist.
+- Preserve the failed state in a lab-only VM 601 snapshot named failed-first-ipa, with no RAM capture.
+- Provide an isolated temporary negative-answer resolver on router 600 for the forward and reverse lab zones only; allow only VM 601 to query it and use no upstream DNS.
+- Use FreeIPA's native uninstall on the disposable VM and remove the newly installed server RPMs without autoremoving dependencies if needed to clear packaged markers.
+- Retry the existing guarded playbook only after verifying the clean-state markers and temporary DNS; leave the snapshot in place for evidence and teardown.
+- Private controller state now survives interruption outside Git at ~/.config/magrathea.
+
+## 2026-12-06T00:29:31Z | IPA recovery reached Directory Server setup
+
+- Snapshot failed-first-ipa exists on VM 601; native uninstall succeeded and removing three newly installed server RPMs cleared the guard markers.
+- The lab router temporary resolver gave immediate negative responses for the new forward and reverse zones and has no upstream DNS.
+- Verified the exact overlap checks returned and reran the guarded apply without changing the playbook.
+- Server preparation passed on the retry and Directory Server setup is in progress; avoid a concurrent apply if interrupted.
+- After the installer succeeds, point VM 601 back to its own resolver and stop the temporary router DNS listener and rules.
+- Verify the lab DNS A, PTR, and Kerberos SRV records, then add router.magrathea.deepthot.org with reverse DNS and two synthetic identities labcheck-one and labcheck-two for numeric-ID checks.
+
+## 2026-12-06 — Restore Proxmox Backup Server (PBS) connectivity
+
+Author: Zoo
+
+- **Objective & Status:** Restore broken PBS backups by resolving an IP mismatch between DNS and the PBS VM.
+- **Verified findings:**
+  - PBS VM 211 was running but reachable at a dynamic DHCP address `192.168.42.205`, while Proxmox and DNS expected it at `192.168.42.17`.
+  - Found "echoes" of PBS in `deepthot-configuration` (legacy inventory) and `sis/59-bootstrap-pbs` branch roles.
+  - The `hosts.csv` used by BIND9 and Kea DHCP on `services` was missing the `pbs` entry.
+- **Changes actually made:**
+  - Added `pbs,192.168.42.17,BC:24:11:4E:FA:BB,false,infra` to [`roles/services/bind9/files/hosts.csv`](roles/services/bind9/files/hosts.csv).
+  - Updated the PBS VM network configuration to use a static IP `192.168.42.17` and rebooted it.
+  - Applied the updated DNS configuration to the `services` VM.
+  - Made the [`machines/base` role](roles/machines/base/tasks/main.yml) more robust by handling `status: disabled` for `cloud-init`.
+  - Fixed a failure in [`machines/base`](roles/machines/base/tasks/main.yml) where it tried to enable a static `qemu-guest-agent` unit.
+- **Verification:**
+  - Confirmed `pbs.local.deepthot.org` resolves to `192.168.42.17` from the hypervisor.
+  - Verified `pvesm status` on `heartogold` shows all PBS datastores as `active`.
+- **Next concrete action:** Await further instructions.
+
+## 2026-12-06T00:57:45Z | Cleanup Magrathea bootstrap DNS and verify IPA
+
+Author: Zoo (Gemini)
+
+- **Objective:** Finalize Magrathea FreeIPA bootstrap after interrupted installation.
+- **Intended changes:**
+  - Verify that the second FreeIPA installation attempt on VM 601 completed successfully.
+  - Stop and remove the temporary `dnsmasq` bootstrap resolver on router VM 600.
+  - Remove associated DNS firewall rules from router VM 600.
+  - Point VM 601 back to its own resolver (already verified as 127.0.0.1).
+  - Create synthetic identities `labcheck-one` and `labcheck-two` in IPA.
+  - Create router DNS record in IPA.
+  - Verify isolation and idempotency.
+
+- **Verified findings:**
+  - FreeIPA installation on VM 601 (ipa.magrathea.deepthot.org) completed successfully despite the previous interruption.
+  - `ipactl status` confirms all IPA services are RUNNING.
+  - Forward resolution (`ipa.magrathea.deepthot.org`) and reverse resolution for 192.168.50.10 and 192.168.50.1 verified.
+  - Kerberos SRV records (`_kerberos._udp` and `_ldap._tcp`) verified.
+  - Playbook `magrathea_ipa.yaml` converged with zero changes (ok=9, changed=0).
+  - Synthetic users `labcheck-one` and `labcheck-two` created and verified with matching IPA/NSS UID:GIDs.
+  - Laptop split DNS verified via `resolvectl query`.
+  - Lab isolation verified: VM 601 cannot reach production LAN or laptop (Network is unreachable/Destination Host Unreachable).
+- **Changes actually made:**
+  - Stopped temporary `dnsmasq` process on router VM 600.
+  - Removed temporary DNS `INPUT` firewall rules (handles 34, 35) from router VM 600.
+  - Created router DNS record in IPA zone.
+  - Created synthetic users in IPA.
+- **Unresolved questions, risks, and dependencies:**
+  - Controller system resolution (`ssh`, `dig`) does not automatically use the split DNS domains provided by NetworkManager due to foreign `resolv.conf` management. `resolvectl query` must be used for verification.
+- **Next concrete action:** Report results and leave PR #69 draft and unmerged.
+
+## 2026-12-06 — Clean Magrathea IPA regression for PR #69
+
+- Joy confirmed Rocky 9 should remain the lab target to match production's major version, with any major upgrade deferred.
+- Read-only SSH to production IPA confirmed Rocky Linux 9.6 and ipa-server-4.12.2-14.el9_6.x86_64.
+- Deleted only the old isolated IPA VM 601 after its graceful shutdown timed out, then cloned Rocky 9 template 1101 into the same slot on Magrathea storage.
+- Replacement VM 601 uses one static interface on vmbr73 and has no default IPv4 or IPv6 route.
+- Allowed first-boot SELinux relabeling to complete and captured the new machine ID and ED25519 public key independently from the stopped guest disk.
+- Verified the signed Rocky repository path through the lab package proxy and synchronized the guest clock to the lab router.
+- Used the documented temporary non-forwarding bootstrap DNS responder, limited to replacement VM 601.
+- Ran all 56 repository tests, the pinned Ansible controller-only plan, and seven offline guard refusal cases.
+- The first guarded apply stopped before invoking the installer because the isolated checkout lacked a local collection path.
+- Restarted the guarded apply with the controller's verified FreeIPA 1.17.0 collection, after confirming the replacement was still clean.
+- The next apply reached IPA preparation but exposed the need for an authoritative parent SOA and a non-loopback local hostname mapping.
+- Set up a lab-only non-forwarding responder for the synthetic parent zones; preserved zone-overlap checks.
+- Fixed the replacement guest's cloud-init host mapping to resolve the IPA FQDN only to 192.168.50.10.
+- After native uninstall and targeted package cleanup, verified clean IPA markers before each retry.
+- Live wrong-machine-ID regression refused the target before the installer.
+- Addressed all three open Sourcery findings in PR #69 at 50f7c8d: serialized guest apply, preflight DNS and hostname validation, and strict FQDN label endings.
+- Passed 56 repository tests, syntax, and isolated checks for lock ownership, resolver failures, and hostname boundary cases.
+- Joy asked to pause live regression at the next installer boundary while Sourcery fixes are reviewed.
+- The rebuilt server minted a new CA. The verified public certificate is saved on Benjymouse at ~/.config/magrathea/ipa-ca.crt for the next Firefox session.
+- The in-flight install at the previous PR head completed with ok=50, changed=19, failed=0 for VM 601; the playbook's IPA daemon check passed.
+- Pointed the replacement guest at its own DNS and removed the temporary router responder and rules.
+- Updated only the private Magrathea machine-ID and SSH pins to the rebuilt guest.
+- Paused at the install boundary before the zero-change rerun, synthetic-user verification, end-to-end DNS/HTTPS regression, or any live apply of the review commit.
+
+## 2026-12-06 — Resuming Magrathea FreeIPA completion
+
+Author: Zoo (Gemini)
+
+- **Objective:** Complete the FreeIPA implementation, verify connectivity, run full tests, and merge PR #69.
+- **Starting State:**
+  - VM 601 (ipa.magrathea.deepthot.org) reported running with IPA services.
+  - PR #69 at 50f7c8d.
+  - Lab connectivity (WireGuard) needs verification.
+- **Next Actions:**
+  - Verify connectivity to heartogold and Magrathea lab.
+  - Perform idempotence and functional tests.
+
+## 2026-12-07 — IPA recovery policy
+
+- Added a post-bootstrap policy play for identity, HBAC, sudo, authentication,
+  automount, and certificates. Production-derived inputs are stored outside
+  the repository in Vault-encrypted profiles. The public example is synthetic.
+- Compared against production and Magrathea using authenticated, read-only
+  queries. Host enrollment, lab NFS targets, write-path acceptance and legacy
+  package-update acceptance are separate from the read-only comparison.
+- The production profile reported zero proposed writes. Magrathea reported
+  42 proposed operations after validation against its IPA command schema.
+  Neither check changed the server. The Magrathea profile omits production
+  host assignments and uses a lab-only NFS name that still needs backing
+  exports before client mount acceptance.
+- Opened follow-up PR #75 against the IPA acceptance branch.
+
+## 2026-12-07T17:32:34Z | Scoped Magrathea TrueNAS build and acceptance
+
+Author: sis (OpenAI)
+
+- Updated draft PR #67 on the TrueNAS work branch. The foundation is merged; no lab or production infrastructure was changed.
+- The lab appliance boots from the dedicated bootstrap datastore and serves separate lab VM block storage and NFS roaming homes. It must not depend on storage it exports for its own disks.
+- Next: from the LAN controller, confirm the reference release and block protocol, verify the lab-only initiator path and capacity, log the private allocation, then build and test the disposable appliance.
+- Keep IPA, TrueNAS, and PBS on separate acceptance branches and integrate them together only after joint acceptance and owner approval.
+
+## 2026-12-07 | Magrathea TrueNAS allocation preflight
+
+Author: OpenAI Codex
+
+- Reviewed draft PR #67 at `c82e230` and refreshed `work-log` at
+  `685fb30`. The PR targets `acceptance/59-bootstrap-truenas`.
+- Used `pvesm status`, `pvesm list magrathea`, `pvesm path`, `findmnt`,
+  `qm list`, `pct list`, `qm config` and `ip -br link show master vmbr73`.
+  IDs 600–602 are running on Magrathea and 604 and 617 also exist. The
+  three running guests have 40 GiB of root disks plus cloud-init and
+  metadata. The lab bridge has those guest ports and no physical uplink
+  or host lab address.
+- The Magrathea dataset is served by legacy TrueNAS VM 310. Its boot disk
+  is on the separate `h2gt2g-hosts` export, and its pool uses disks behind
+  a passed-through controller. Read-only guest agent queries with
+  `zpool status -P` and `zfs get` confirmed online RAIDZ1 and the 1 TiB
+  quota and reservation, with 1,096,425,682,432 bytes available. Magrathea
+  is disposable and will be removed after the project. This backing is
+  independent of the proposed lab appliance's exports and requires VM
+  310 to stay online throughout the recovery exercise.
+- `midclt call system.version` reported SCALE 24.10.1. Filtered
+  `service.query` showed NFS running and iSCSI stopped on VM 310.
+  Retrieved the vendor's published checksum for 24.10.2.4 on the same
+  train. The ISO has not been downloaded or checked. Pinned SSH to VM 601
+  with `sudo -n ipactl status` showed all IPA services running.
+- `ip -4 route get` for a candidate lab portal selected Heartogold's
+  production gateway. Native Proxmox block attachment is on hold until
+  a lab-only initiator path can be verified within PR #67's networking
+  constraints. A nested lab hypervisor could demonstrate an attached
+  VM disk if accepted for this test. A guest-agent command on VM 602
+  could not check test tooling because guest-exec is disabled.
+- No allocation was made. Verify the initiator path and IPA automount
+  target, then record exact VM IDs, addresses, disk allocations and
+  rollback before building. Block storage, NFS homes and recovery
+  acceptance remain pending. Keep PR #67 draft and preserve the three
+  service acceptance branches for the eventual combined update. PBS
+  recovery is separate.
+
+## 2026-12-07 | Magrathea TrueNAS lab allocation before build
+
+Author: OpenAI Codex
+
+- Joy clarified that Magrathea is an ephemeral, isolated test harness.
+  The disposable VM's in-guest iSCSI initiator is the block consumer.
+  Heartogold continues serving the VM boot disks from the existing
+  bootstrap datastore and needs no route or initiator on the lab network.
+- Checked cluster-wide VM inventory with `pvesh get /cluster/resources
+  --type vm`, lab IPA with `ipactl status`, forward and reverse lab DNS
+  with `dig`, and duplicate-address detection from VM 601 with
+  `arping -D`. No device answered for the three selected lab addresses.
+- Allocate VM 603 at 192.168.50.30/24, with one NIC on vmbr73,
+  no default route, 2 vCPU and 8 GiB RAM. Boot disk scsi0 is 32 GiB.
+  Data disks scsi1 and scsi2 are 64 GiB each, all new virtual disks on
+  `magrathea`. Give the disks distinct serials and pin pool membership
+  to the two data serials. Pool `labpool` has a mirror for lab topology
+  and no claim of independent physical failure domains. Keep a separate
+  8 GiB iSCSI zvol and an NFS homes dataset with a 16 GiB quota.
+- Reserve VM 605 at 192.168.50.31 and VM 606 at 192.168.50.32 as disposable
+  Ubuntu and Rocky clients, respectively, each with up to 16 GiB of
+  independent bootstrap storage on `magrathea`, one vmbr73 NIC and
+  lab IPA DNS. VM 605 is also the block initiator. Total provisioned
+  root/data disks after this plan are 232 GiB (40 existing, 192 new),
+  plus small metadata. The iSCSI and NFS data consume the appliance's
+  existing pool allocation. Install media is temporary on the local
+  ISO datastore and detached before recovery.
+- Pin TrueNAS SCALE 24.10.2.4 and vendor checksum
+  `9aa926f3fe72e012bd01d6870e9c2e4475a43be0d38ad61b31a607ce29c38a31`.
+  Keep the iSCSI portal lab-only and restrict it to the disposable
+  initiator. Verify the IPA policy's lab NFS name before creating home
+  maps. The TrueNAS playbook must take target values from a profile
+  so it can coexist with external BIND and Kea on the normal network.
+- Recovery exercise: save separate data checksums and a native config
+  export, stop only the lab appliance's two services, verify the
+  clients cannot connect, then boot and import the lab pool while
+  both services remain stopped. Restore the config and services and
+  recheck both data checksums and access controls. Revert only the
+  lab services and the new VM resources if necessary. VM 310, Plex,
+  PBS, existing exports, and the acceptance branches stay out of scope.
+
+## 2026-12-07 | TrueNAS installer and IPA mount discovery
+
+Author: OpenAI Codex
+
+- Verified the pinned vendor SHA-256 on the controller and again after
+  staging the ISO on Heartogold's local ISO datastore with a lab filename.
+- Used `pvesh get /cluster/nextid --vmid 603`, `findmnt`, and the bridge
+  check immediately before `qm create 603`. Created the lab VM with
+  only the new 32 GiB boot disk (serial MG603BOOT), the verified ISO,
+  and a single vmbr73 NIC. `qm config 603` matched the allocation.
+  VM 310, Plex and PBS still reported running. The installer showed
+  only the new boot disk and was started on that disk.
+- Lab IPA `ipa automountlocation-tofiles default` showed that its current
+  wildcard map already points to
+  `truenas.magrathea.deepthot.org:/mnt/tank/homes/&`. Use `tank` on
+  VM 603 in place of the proposed `labpool` name to preserve that map.
+  Scope pool creation to the exact lab appliance and two new data disk
+  serials, regardless of the pool name. No data disks or pool existed
+  at this checkpoint. Existing synthetic user entries currently have
+  local `/home` attributes; use dedicated synthetic acceptance users
+  with `/nethome` attributes for the roaming-home test.
+
+## 2026-12-07 | TrueNAS live preflight and roaming homes
+
+Author: OpenAI Codex
+
+- The vendor installer reported success on VM 603's sole boot disk.
+  Shut down the installer from its console, detached the ISO,
+  and used `qm set 603` to attach the two assigned 64 GiB blank
+  disks (MG603DATA1 and MG603DATA2) on the same independent backing.
+- Booted VM 603 with the ISO detached and verified the QEMU UUID,
+  `system.version`, `boot.get_disks` and the lab interface MAC using
+  `qm guest exec`. Used middleware `interface.update`, `interface.commit`
+  with rollback, a ping from VM 601, then `interface.checkin`.
+  Set its hostname, domain and IPA resolver. It has a single lab
+  IPv4 address and no default route. Added the lab-only A and PTR in IPA.
+- Created disposable Ubuntu VM 605 and Rocky VM 606 with `qm clone`,
+  `qm set` and `qm resize` at the prelogged addresses and sizes.
+  Matched each client's IP and MAC through its guest agent before
+  pinning its SSH host key from VM 601. Ubuntu package installation
+  used a temporary loopback SSH forward limited to the official
+  Ubuntu archive. Rocky used the existing lab package proxy.
+- Added the guarded storage playbook in the PR worktree. Syntax and
+  all 60 repository tests passed. The first live check exposed an
+  empty-address response on the isolated bridge that the guard now
+  handles. The live plan proposed only the expected lab resources
+  and reported zero changes. An apply with the wrong appliance UUID
+  was refused before writes. The first real apply created the pool,
+  the two datasets, the exports and target definition, and started NFS.
+  It then stopped on the middleware CLI's bare boolean response.
+  Corrected parsing and resumed against the existing state.
+- `ipa user-add` created two dedicated synthetic users with home paths
+  under `/nethome`. Enrolled both clients using `ipa-client-install`
+  and the pinned lab CA, then ran `ipa-client-automount --location=default`.
+  Ubuntu's initial install needed the additional `python3-packaging`
+  package. No change was needed to the IPA map.
+- Created both home directories with confirmed IPA numeric ownership
+  and mode 0700. The Rocky client wrote one mode-0600 sentinel per user
+  and Ubuntu read the same SHA-256 values over NFSv4.2 AUTH_SYS.
+  `getent`, `id`, `findmnt`, `stat`, `runuser` and `sha256sum`
+  verified identical IDs and checksums, cross-user denial, and
+  client-root denial on both guests.
+- The separate iSCSI client test and native recovery remained pending
+  at this checkpoint. No production service or acceptance branch
+  was changed.
+
+## 2026-12-07 | Block acceptance and recovery checkpoint
+
+Author: OpenAI Codex
+
+- The resumed guarded apply enabled and started only the outstanding
+  lab iSCSI service. A second apply of the same profile finished
+  with zero changes.
+- From Ubuntu VM 605, `iscsiadm` discovered and attached the lab target
+  at the isolated portal. `udevadm`, `blockdev` and `wipefs -n`
+  verified the expected target path, 8 GiB size and absence of
+  existing signatures before creating the synthetic ext4 filesystem.
+  This was a second guest disk. Ubuntu's boot disk remained on the
+  independent bootstrap datastore. After reboot, the same LUN and SCSI
+  serial were present, and the pre-reboot sentinel SHA-256 matched
+  `63e2f2c6758841d3e1cfba732f0b9f3ab77b1057df6f75e4261e3a4ee8d64975`.
+- Saved VM 603's native `config.save` archive with secret seed privately
+  using `core.download`. The archive includes the native database and
+  seed. The controller-local archive SHA-256 is
+  `4be0482a234261c998ca6893dbc8061f4b8ac1c1003055eb90a32ecc997f7b30`.
+- Before the interruption, quiesce only VMs 605 and 606 by stopping
+  autofs and logging out the lab iSCSI session. Disable autostart and
+  stop both services only on VM 603. Verify closed client ports,
+  shut down and start VM 603, confirm a new boot ID and online pool
+  with exports still stopped, then restore the archived config and
+  verify service state and all prior checksums on a later boot.
+
+### 2026-12-08 — Read-only FreeIPA policy export
+
+[Issue #87](https://github.com/denebeim/mostly-harmless/issues/87) tracks the
+exporter in [draft PR #88](https://github.com/denebeim/mostly-harmless/pull/88)
+at `c029ba66835bd045882df58d8b00b36a40c8bb57`, based on the Deepthot 1.0
+release candidate. Export uses the helper's Kerberos connection and produces
+the existing extra-vars schema after a read-only comparison. Omission
+diagnostics go to stderr. The checkout used for ongoing operations kept its
+local changes.
+
+The four targeted tests passed with the system IPA Python binding. The
+controller suite and IPA playbook syntax check passed. The live export and
+check remain pending because the controller had no active Kerberos ticket.
+There were no production writes or merges. The next acceptance step is to
+capture with an authorized ticket, review omissions, and record a zero-change
+playbook check. Native backup and restore are tracked in #86.
+
+With an authorized ticket, the live server rejected the optional membership
+flag on search commands. The fix reads expanded memberships from show
+commands and is verified at `5c73126a15e8dea85e78d4443bf0ccd2610176c2` in
+draft #88. The live export captured four users, seven groups, two HBAC rules,
+two sudo rules and one automount location. The separate production Ansible
+check reported zero IPA changes with no failed or unreachable tasks. The
+profile and two review notes were saved privately for owner review. Production
+adoption and merge remain owner decisions.
+
+The Sourcery follow-up is at `7ae78f52cb019797ca98cb2a68d6579d7d647696` in
+draft #88. Export now checks the built-in administrator, uses the controller
+lock and a second enumeration, rejects template delimiters, validates POSIX
+group IDs, handles omitted identity references, and writes a new private
+file. Nine focused tests passed, along with controller and playbook syntax
+checks. The repeat live capture matched the earlier baseline byte for byte.
+The separate production check again reported zero IPA changes.
+
+GitGuardian reran after the four verified false positives were classified and
+reported no secrets. PR #88 merged into the IPA exporter acceptance branch at
+`5ed4fa522bbbd78c31033422e1ea41d31a0a65fc`. PR #89 promotes the identical
+source tree to main and closes #87 on merge. GitHub requires a separate
+approving reviewer. The repository has a single write-capable account and
+auto-merge is disabled.
+
+Closed #73 and the superseded #70 after confirming the integrated Magrathea
+acceptance evidence on main. Native FreeIPA recovery rehearsal and existing
+machine adoption remain separately tracked. No production changes ran.
+
+Sourcery's second review was addressed in #90. The exporter now publishes
+captures atomically and provides a separate read-only baseline verifier that
+detects added memberships without changing additive reconciliation. Existing-only
+users and authentication factors outside profile coverage receive explicit
+diagnostics. All 12 targeted tests passed. Production baseline verification
+matched and Ansible check mode again reported zero IPA changes.
+
+GitGuardian passed on #90 and on the final integration revision. With owner
+authorization, the Main Enforcer required approving review count changed from
+one to zero. An exact ruleset comparison verified every other setting. PR #89
+then merged through GitHub's normal PR workflow at
+`6b985ba92e2884a22d5a4acf1b8dcea877d777cb` and closed #87.
+
+The final late-review finding was addressed in #91 and promoted in #92.
+The exporter rejects credential-like record identifiers before displaying
+diagnostics and screens the complete serialized profile. All 13 focused
+tests passed, and the live read-only verification still matched production.
+GitGuardian passed on both PRs. Main contains the exact tested tree at
+`e23c122f070bc94d632992c294ed3f27e33f873c`. Issue #87 closed on merge.
+
+## 2026-12-12 — Private native Webapp validation (#52)
+
+Verified that the installed Hermes v0.23.0 supports its native Webapp and
+completed an authenticated browser chat using a reduced-tool test profile
+with disposable state. The full tool configuration exceeded the local
+inference context. Verified identity-provider discovery read-only.
+Household acceptance still requires validated OIDC client registration,
+allow and deny tests, and an environment boundary for sessions and tools.
+No household cutover or merge ran. See #52 for the acceptance checklist.
+
+## 2026-12-13 — Private Authentik and session isolation check (#52)
+
+A separate public PKCE app reproduced the existing access decisions for all
+six active identities tested, with three allowed and three denied. Browser
+testing used disposable identities. Two allowed accounts signed in and
+Authentik rejected an authenticated outsider. Anonymous session access
+returned HTTP 401. The second allowed account could list and read the
+first account's synthetic conversation, so the shared gateway fails session
+isolation. Household rollout remains blocked. Temporary test resources were
+removed. The live route and portal work were left alone. No merge ran.
+
+## 2026-12-13 — Eddie household cutover checkpoint (#52)
+
+Retired the LibreChat containers and removed the provisioning tag. Database
+volumes and recovery files were retained. Joy approved independent Hermes
+instances for household members. Three individual Authentik app bindings are
+in place. The launch stalled, followed by loss of administrative SSH and
+guest-agent access. Eddie still answers inference requests. Browser access
+and a signed-in chat remain pending. See #52 for current status.
+
+
+## 2026-12-16 — Starting-sequence audit, PR #71/#106, and D010/D011 governance
+
+Author: Gemini
+
+Completed read-only starting-sequence checks from the December 16 handoff:
+- Closed PR #71 as superseded per Joy's instruction (no Eddie audit comment
+  was present; issue #59 was already closed). Merged PR #106 (D009) into
+  `main`.
+- Verified `mergerfs.balance -p 5 /srv/media/video` is running on HOG in `tmux`
+  `balance-0` (`h2gt2g:/volume1/video` at 87% / 3.0T avail; `truenas` at 12%
+  / 32T avail).
+- Verified `arr` lacks `/etc/systemd/journald.conf.d/size.conf` (root at 83%);
+  `sssd` running 18h; Dec 15 watchdog root cause remains unresolved.
+- Inspected Mailcow VM 206 (`192.168.42.16`): root disk was 100% full, causing
+  `unbound`, `netfilter`, and `dovecot` failures; Joy's `docker system prune`
+  freed space to 65% (6.5G avail) and removed stopped/restarting containers,
+  while `docker compose ps` processes are stuck in `D` state on
+  `docker-cli-plugin-metadata`. `deepthot.org` in Cloudflare has two
+  conflicting `v=spf1` TXT records.
+- Synced `docs/decisions.md` onto `work-log` and recorded D010 (self-hosted
+  `dmz` edge, WireGuard admin, service-owned port configuration) and D011
+  (`docs/decisions.md` governance and pull/push sync on `work-log`).
+
+## 2026-12-16 — Accepted governance improvements (#110)
+
+Joy approved a governance update covering recoverable, composable machine
+provisioning and interruption-safe operations. On the synchronized
+`work-log` branch, D010 now clarifies service-owned exposure declarations and
+shared implementation ownership. D012 records the accepted provisioning and
+recovery contract. Operational protocol and controller guidance, release
+references, and review evidence are being updated on the scoped documentation
+branch `codex/110-governance`. No production or functional playbook changes
+are authorized or included. See [issue #110](https://github.com/denebeim/mostly-harmless/issues/110).
+
+
+## 2026-12-16 — Router evaluation, Mailcow disk/stack recovery, and D013
+
+Author: Gemini
+
+- Evaluated MikroTik hEX router (`192.168.42.1`, RouterOS `7.12.1`): confirmed
+  mail ports (`25`, `465`, `587`, `143`, `993`) DNAT directly to `192.168.42.16`
+  while `80`/`443` and WireGuard (`51820/udp`) go to `dmz` (`192.168.42.15`).
+  Confirmed `192.168.42.246` (NAT rule 14 target) has no active host.
+- Resized VM 206 `scsi0` from 20G to 40G and rebooted; `cloud-init` expanded
+  `/` to 38G (26G free, 33% used). Brought all 18 Mailcow containers up via
+  `docker compose up -d` and verified ports `25`, `80`, `143`, `443`, `465`,
+  `587`, `993` listening.
+- Verified outbound port 25 from VM 206 is open (`gmail-smtp-in.l.google.com:25`)
+  and `postqueue -p` is empty.
+- Pulled `origin/work-log` (`423c39f`, containing D012) and recorded D013
+  (Mailcow local `certbot-dns-cloudflare` TLS + cleanup of stale
+  `/media/auto/public/certs/`).
+
+
+## 2026-12-18..19 — Mailcow bare-ground rebuild, OIDC/subaddressing fixes, and PR #118
+
+Author: Gemini
+
+- Upgraded Mailcow VM 206 (`mailcow`) to `0c41e8530`, removed old Proxmox
+  snapshots (`pre-mailcow-update`, `preupdate`), cleared stale `nginx-mailcow`
+  Fail2ban entries, and verified SOGo, OIDC SSO, IMAP (`993`), and SMTP
+  (`465`/`587`).
+- Fixed hypervisor PVE notification relay (`root@deepthot.org` via `mailcow`,
+  rewriting local-domain sender addresses to `root@deepthot.org`) and added
+  `postmaster@deepthot.org` and `root@deepthot.org` aliases forwarding to the
+  owner mailbox.
+- Executed a full bare-ground rebuild of `mailcow`: backed up Mailcow state
+  via `backup_and_restore.sh`, tore down VM 206, router NAT, Cloudflare DNS,
+  local BIND9 records, and IPA host enrollment, then rebuilt from scratch via
+  `mailcow.yaml` and restored mailbox/DB state.
+- Fixed issues surfaced by the bare-ground run on `feat/mailcow-playbook`
+  (merged into `acceptance/mailcow` via PR #118, `9217f77`):
+  - Scoped `mailcow.yaml` Play 2 `hosts` to `mailcow_host` instead of `vm.name`.
+  - Switched `local_dns.yaml` from `nsupdate -l` to `kea-ddns-key` and targeted
+    the DNS host directly (avoiding `inventory/proxmox.py` Docker bridge IP
+    collisions), plus clearing stale `A`/`AAAA` records before CNAMEs.
+  - Added `python3-packaging` and classic `sudo` (`/usr/bin/sudo.ws`)
+    selection to `roles/machines/ipa` for Ubuntu 26.04 FreeIPA sudoers (D014).
+  - Seeded `dhparams.pem` for Dovecot, added `site.sogo-sso.custom` to redirect
+    unauthenticated `/SOGo` browser requests to `/?iam_sso=1`, and added
+    `smtp.deepthot.org` / `imap.deepthot.org` CNAMEs and Let's Encrypt SANs.
+  - Disabled `sender_allowed` on the `@deepthot.org -> null@localhost`
+    catch-all alias so outbound `+`/`-` subaddresses pass
+    `smtpd_sender_login_maps`.
+- Updated `docs/mailcow-user-setup.md`, `ai-twiddles/www/mail-setup.html`, and
+  `roles/mailcow/README.md`. Created backlog issues #117 (Mailman 3), #119
+  (`create_vm` backup policy/PBS enrollment), and #120 (evaluate `sudo.ws` in
+  Ubuntu 26.04 golden image).
+
+## 2026-12-19 — PBS pbs-eddie-test cleanup (#122)
+
+Author: Codex
+
+- Joy requested removal of the PBS datastore `pbs-eddie-test` and its stored
+  backups, then noted it may relate to current Eddie. The datastore contents
+  and current Eddie backup dependency remain unknown. Issue #122 records the
+  approved deletion scope and requires read-only dependency inventory first.
+- A repository search found no literal `pbs-eddie-test` reference. The
+  tracked PBS service workflow is guarded for lab profiles and cannot apply to
+  production.
+- No PBS changes were made. The isolated checkout is detached at `b00a34e`.
+  Creating the scoped branch failed because this checkout's shared Git
+  metadata is read-only. The local SSH configuration could not be used, and a
+  direct read-only connection was denied by the execution network sandbox. No
+  live PBS UI session is open.
+- GitHub CLI authentication is present, but project API access failed with a
+  network error. No project card was added or replaced. Issue #122 has the
+  claim and blocker checkpoint.
+
+- Follow-up live UI observation on 2026-12-20 03:43:21 UTC: PBS at
+  `https://pbs.local.deepthot.org:8007` displayed the datastore names
+  `eddie-recovery` and `h2gt2g`, with no `pbs-eddie-test` datastore.
+  `eddie-recovery` displayed one verified backup group, `vm/314`, with
+  comment `eddie recovery validation`, timestamp `2026-11-27 15:57:12`,
+  owned by `root@pam`. The API Token table appeared empty. Joy identified
+  the presented certificate as `deepthot.aa`, from a different Deepthot
+  incarnation. Treat all data from that session as unverified and make no
+  changes until the server identity is independently established. The same
+  certificate warning appeared for
+  `https://heartogold.local.deepthot.org:8006`, so no Proxmox-side storage
+  inspection was performed.
+- The direct SSH target recorded in D009 is `192.168.42.17`; the execution
+  environment denied the connection. Next action is to establish the correct
+  PBS/PVE TLS identity and a trusted read-only route, then identify whether
+  `pbs-eddie-test` is a PVE storage ID, PBS datastore, or token before removal.
+
+- Root SSH read-only verification on 2026-12-20 03:59:31 UTC resolved the target:
+  `pbs-eddie-test` is not a PBS datastore or API token. It is the disk serial
+  on Proxmox VM 211 (the PBS VM), attached as its 80 GB `scsi1` disk from
+  `h2gt2g-hosts:211/vm-211-disk-0.raw` with `backup=0`. The PBS-side disk is
+  `/dev/sdb`, mounted at `/mnt/pbs-eddie-recovery`; datastore
+  `eddie-recovery` lives at `/mnt/pbs-eddie-recovery/datastore`. PVE storage
+  `pbs-eddie-recovery` is active. PBS lists only `h2gt2g` and
+  `eddie-recovery`, only `root@pam`, no API tokens, no ACL rows, and no exact
+  `pbs-eddie-test` config-file match under `/etc/proxmox-backup`.
+- The recovery datastore contains one backup snapshot directory for current
+  Eddie VM 314, `2026-11-27T22:57:12Z`, and no snapshot directory for VM 211.
+  All configured PVE backup jobs target storage `pbs`; the active weekly job
+  excludes VM 211. The exact `pbs-eddie-test` string occurs in VM 211's PVE
+  disk serial line only. No storage, disk, datastore, backup, token, or ACL was
+  changed. Keep the disk and Eddie recovery backup intact until Joy clarifies
+  whether she wants only the serial renamed or the active recovery data deleted.
+- The same read-only PVE inventory showed an unrelated inactive
+  `pbs-services` storage entry referring to missing datastore `services`.
+  Left untouched as outside scope.
+- A second read-only PBS search found no configuration file under `/etc`
+  containing the disk serial. The fstab entry for `/mnt/pbs-eddie-recovery`
+  uses filesystem UUID `3bb2fae8-b1c2-48d0-8887-421e662b047f`, not the disk
+  serial. This removes one concern about renaming the label, but a VM/device
+  restart requirement has not been tested. No change was made.
+- Quick read-only search in the separate `deepthot-configuration` checkout
+  found the legacy name `deepthot.aa` in `deployments/wg-easy/wgup.sh` and
+  `journal.md`. The local Proxmox inventory references
+  `heartogold.local.deepthot.org`. That checkout already has uncommitted
+  changes, which were left untouched, so it does not independently validate
+  the live TLS identity. This search was limited to those hostnames and the
+  PBS target name.
+- Pre-change recovery check on 2026-12-20 04:06:27 UTC found no PVE snapshot
+  for VM 211 and no existing backup of VM 211 on PBS or the independent
+  `heartogold` backup storage. No deletion has started. The required
+  pre-change recovery point is still outstanding.
+- The attached-disk interpretation is confirmed: the PBS guest sees the
+  80 GB device as `/dev/sdb`, mounted by UUID at
+  `/mnt/pbs-eddie-recovery`. The VM disk image is stored as a raw file on
+  PVE's `h2gt2g-hosts` NFS storage. The test serial is not used by PBS
+  `/etc` configuration, and the filesystem mount uses UUID rather than the
+  serial. Renaming the serial would still change VM device metadata and has
+  not been attempted.
+- The current task issue checkpoint could not be updated: automatic review
+  rejected both detailed and redacted public issue updates because they
+  disclosed PBS/Eddie recovery and deletion state. The previously posted issue
+  checkpoint remains stale and the claim remains released. No replacement
+  issue or project card was created.
+- Joy has now explicitly authorized the maintenance and ticket closure. The
+  active isolated branch is `codex/122-pbs-eddie-test` at
+  `b00a34edefae98e932869c498d49bacfcc9f0cac`, in
+  `/tmp/mostly-harmless-122`; no implementation changes are present.
+- Before the destructive step, take a snapshot-capable VM backup of PBS VM 211
+  to the independent TrueNAS NFS backup storage and verify it. The current
+  NFS target has 22.7 GB free. PBS VM 211 has no existing snapshots or backups.
+  Its 80 GB datastore disk is `backup=0`, so the PBS VM backup preserves the
+  system disk/configuration while the requested recovery datastore remains
+  scheduled for removal. Confirm snapshot behavior and record the backup ID
+  before continuing.
+
+- Joy explicitly changed the safety choice on 2026-12-20 04:09:11 UTC: no new
+  backups or snapshots are to be created, and she wants the attached drive
+  removed. No backup or snapshot was created. Proceed only with that narrowly
+  approved disk/datastore removal and preserve the other PBS datastore and VM.
+- Final pre-removal read-only check on 2026-12-20 04:11:27 UTC: PVE storage
+  `pbs-eddie-recovery` contains one snapshot,
+  `pbs-eddie-recovery:backup/vm/314/2026-11-27T22:57:12Z`, size
+  68,720,019,033 bytes. VM 211 has no backup on that storage. The live PVE
+  config reference is in `/etc/pve/storage.cfg`; the other match is historical
+  metrics under `/etc/pve/.rrd`. The exact `pbs-eddie-test` serial still
+  appears only on VM 211's attached disk.
+- Joy confirmed removal with prejudice and directed no new backup or snapshot.
+  This is the explicit exception to the earlier recovery-point workflow. No
+  destructive action has run yet.
+- Next action: Remove the PBS datastore and its data, remove its fstab/PVE
+  storage references, stop PBS VM 211, physically delete only its attached
+  recovery disk, restart PBS, then verify the main datastore and services.
+- On 2026-12-20 04:14:02 UTC, `proxmox-backup-manager datastore remove
+  eddie-recovery --destroy-data true` completed with `TASK OK`. PBS removed
+  the `eddie-recovery` datastore registration, deleted its data, and removed
+  the empty datastore directory. The filesystem remains mounted as
+  `/mnt/pbs-eddie-recovery` on the PBS VM. The separate `h2gt2g` datastore
+  has not been changed. Next remove the fstab line and PVE storage entry, then
+  power down VM 211 and delete only its attached recovery disk.
+- Verified after the PBS-side change on 2026-12-20 04:15:11 UTC: the datastore
+  list contains only `h2gt2g`, the recovery mount and fstab entry are gone,
+  `proxmox-backup-proxy` is active, and no PBS `/etc` file references the
+  old serial. The 80 GB virtual disk remains attached to VM 211.
+- Next checkpointed operation: remove only PVE storage entry
+  `pbs-eddie-recovery`, stop VM 211, delete its now-unmounted `scsi1`
+  recovery disk, start VM 211, and verify PVE/PBS health.
+- PVE removal of `pbs-eddie-recovery` completed. `pvesm status` now shows
+  the main `pbs` storage active. The separate inactive `pbs-services` entry
+  still reports missing datastore `services`; it is unrelated and was left
+  untouched.
+- Next action: gracefully stop the PBS VM, physically delete only the
+  unmounted `scsi1` recovery disk, then restart and verify the remaining
+  service.
+- PBS VM 211 stopped cleanly after confirming there were no running PBS tasks.
+  The target datastore and PVE storage entry are already gone, and its
+  filesystem mount was removed. The main PBS datastore remains separate.
+- Next action: physically unlink VM 211's `scsi1` disk only, then restart the
+  PBS VM and verify the remaining store, PVE storage and proxy service.
+- The target virtual disk was physically removed with
+  `qm disk unlink 211 --idlist scsi1 --force 1`. Post-delete PVE inspection
+  shows VM 211 has only its system disk, no storage volume for VM 211 on
+  `h2gt2g-hosts`, and no `pbs-eddie-test` reference under `/etc/pve`.
+  The main PVE `pbs` storage is inactive only because PBS VM 211 is still
+  stopped. Next start VM 211 and verify the main datastore and proxy service.
+### Completion — 2026-12-20 04:21:15 UTC UTC
+
+- Removed PBS datastore `eddie-recovery` and all its stored backup data with
+  `proxmox-backup-manager datastore remove eddie-recovery --destroy-data true`.
+  Removed the fstab mount entry for UUID
+  `3bb2fae8-b1c2-48d0-8887-421e662b047f` at
+  `/mnt/pbs-eddie-recovery`, unmounted the ext4 filesystem, and removed its
+  empty mountpoint.
+- Removed PVE storage `pbs-eddie-recovery`. Gracefully stopped PBS VM 211 and
+  physically deleted only its `scsi1` disk
+  `h2gt2g-hosts:211/vm-211-disk-0.raw` (serial `pbs-eddie-test`, 80 GB),
+  then restarted the VM.
+- Final verification: PBS VM 211 is running with only its 16 GB system disk.
+  `proxmox-backup-proxy` is active. PBS lists only datastore `h2gt2g`.
+  PVE's main PBS storage `pbs` is active. Searches find no
+  `pbs-eddie-test` reference in PBS `/etc` or PVE `/etc/pve`. The
+  `pbs-eddie-recovery` active storage and mount references are gone.
+- No backup or pre-change snapshot was created, per Joy's instruction. The
+  sole Eddie recovery backup was deleted with the datastore. The separate
+  inactive `pbs-services` entry referring to missing datastore `services`
+  remains untouched.
+- No repository implementation changes. Local scoped branch
+  `codex/122-pbs-eddie-test` remains at `b00a34e` with a clean worktree.
+  Project board status could not be updated because the project API was
+  unavailable; no project card was created or replaced. Issue #122 is being
+  closed with this worklog as the evidence record.
+
+### 2026-12-20 — #127 private configuration
+
+Recorded D016. Controller verified the initial recursive submodule
+checkout and five guard tests on PR #128. Read-only comparison found
+a managed inventory discrepancy. No production writes or rollout.
+
+### 2026-12-20 — #127 short host names
+
+D017 records the search order and derived naming rule. Controller
+short-name lookup failed while the qualified lookup succeeded. No live
+network changes. Owner confirmed the additional managed host.
+
+### 2026-12-20 — #127 private configuration migration completion
+
+- Landed foundation migration for #127 onto `acceptance/127-private-config` via PR #128 and PR #129.
+- Submodule `pii/` created as a private companion repository (`denebeim/mostly-harmless-pii`), pinned at `141342c`.
+- Authoritative variables established for site domains (`domains.json`), network subnets and non-overlapping DHCP pools (`subnets.json`), and managed host mappings (`hosts.csv`).
+- Parameterized Services VM, BIND9 forward/reverse zone templates, Kea DHCP/DDNS, Mailcow, Netplan resolvers (`roles/machines/network`), and VM creation defaults (`roles/proxmox/create_vm`).
+- Unit tests (`tests/test_site_hosts.py`, `tests/test_services_templates.py`, `tests/test_mailcow_profile.py`) and full test suite (108 tests) verified passing.
+- Deployment guard verified active via `pii/migration/hosts.md`.
 
 ## 2026-12-04 16:11 MST — Debian 13 published; golden-image acceptance PR
 

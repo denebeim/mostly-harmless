@@ -273,3 +273,258 @@ capacity before narrowing the pool. This decision authorizes no live changes.
 
 The [original handoff](https://github.com/denebeim/mostly-harmless/blob/88ed7290da8fdb0e3988da3afc49977349214668/ai-twiddles/gemini/isc-services/HANDOFF.md#L20-L31)
 and `6732541:WORKLOG.md` (lines 976–978) preserve the history.
+
+
+## D010 — Self-hosted DMZ edge, WireGuard admin access, and service-owned ports
+
+Status: Accepted. Decision owner: Joy (recorded December 16, 2026).
+
+Context: External connectivity and mail routing were discussed during Mailcow
+recovery. Public DNS is served by Cloudflare while private DNS is served by
+local BIND. Remote administrative access previously routed SSH through `dmz`,
+but now uses WireGuard VPN.
+
+Decision: Deepthot remains self-hosted with `dmz` (VM 216, aka `www`) as the
+internet-facing edge for external traffic and well-known internet service
+ports (such as SMTP port `25`), while WireGuard VPN handles remote
+administrative access. Cloudflare Tunnels may be evaluated later, but are not
+part of the current architecture. Do not expose administrative SSH through
+`dmz`.
+
+Each service playbook declares its required ports and exposure policy. Shared
+infrastructure provides reusable mechanisms that implement those declarations.
+Reconciliation must preserve entries owned by unrelated services. Independent
+service playbooks must not replace a complete shared firewall, forwarding, or
+reverse-proxy configuration with only their own entries. Mailcow, for example,
+owns its SMTP exposure requirements while `dmz` provides the forwarding
+mechanism. The architecture should support deriving an exposure inventory
+with ports, destinations, exposure scope, and owning services.
+
+Consequence: Service port requirements live with the owning service, while
+shared infrastructure applies them without removing unrelated services.
+Changes to forwarding mechanisms remain separately scoped implementation work.
+Cloudflare Tunnels are not current policy.
+
+## D011 — Maintain `docs/decisions.md` on `work-log` with pull-before-edit sync
+
+Status: Accepted. Decision owner: Joy (recorded December 16, 2026).
+
+Context: Agents can lose local access if they run out of credits or resources.
+Uncoordinated updates to `docs/decisions.md` and `WORKLOG.md` risk divergence
+across checkouts and branches.
+
+Decision: All decisions must reference existing records in `docs/decisions.md`,
+and any inconsistency found by an agent must be surfaced and reconciled against
+`docs/decisions.md` before proceeding. `docs/decisions.md` follows the same
+governance as `WORKLOG.md` and is maintained on the `work-log` branch. Both
+files must be kept synchronized by whichever agent is currently active:
+pull/merge from GitHub (`origin/work-log`) before editing either file, and
+push to `origin/work-log` immediately after updating.
+
+Consequence: Cooperating agents always read and update `docs/decisions.md` and
+`WORKLOG.md` on the synchronized `work-log` branch rather than leaving
+unpushed local decision edits behind.
+
+## D012 — Recoverability and composable machine provisioning
+
+Status: Accepted. Decision owner: Joy. Date: December 16, 2026.
+
+### Context
+
+Mostly Harmless exists primarily to make Deepthot reconstructable and
+maintainable. Joy frequently establishes working production configurations
+manually and subsequently captures them in Ansible. Multiple agents contribute
+to the infrastructure, and both agents and Joy need a predictable operational
+interface that does not depend on remembering historical conversations,
+installation sequences, or machine-specific procedures.
+
+### Decision
+
+Mostly Harmless is the authoritative, executable representation of Deepthot's
+intended infrastructure configuration.
+
+#### Controller execution environment
+
+Entering the Mostly Harmless repository directory on a configured controller
+shall establish the environment necessary to execute its playbooks. The
+intended normal operator experience is:
+
+```bash
+cd ~/projects/mostly-harmless
+ansible-playbook eddie.yaml
+```
+
+The operator should not need to remember separate environment activation,
+inventory selection, or credential-loading commands for each machine. Use the
+existing environment-loading mechanisms, such as `.envrc` and direnv, where
+appropriate. Credentials requiring interactive authentication, including
+expired Kerberos tickets, must produce clear prerequisite errors. The
+controller itself must have a documented reconstruction procedure. Recovery
+must not depend on the continued existence of the original controller.
+
+#### Machine entry points
+
+Every managed machine shall have a named playbook in the repository root.
+Running that playbook shall idempotently converge the machine from an absent
+or partially configured state toward its intended production configuration,
+subject to documented external dependencies and recovery requirements.
+
+Examples include `services.yaml`, `ipa.yaml`, `truenas.yaml`, `pbs.yaml`,
+`eddie.yaml`, `dmz.yaml`, `mailcow.yaml`, `arr.yaml`, and `plex.yaml`.
+These names illustrate the intended interface. They do not authorize creating
+or restructuring these playbooks as part of this decision.
+
+The machine playbook is the composition layer. It declares the machine's
+identity, resources, capabilities, services, and their required execution
+order.
+
+#### Composable provisioning and services
+
+Machine playbooks compose independently executable provisioning and service
+playbooks maintained in appropriate subdirectories. Reusable roles provide
+the underlying implementation.
+
+Machine-level capabilities include, where appropriate, VM provisioning and
+operating-system configuration, network configuration, FreeIPA enrollment in
+`LOCAL.DEEPTHOT.ORG`, Docker installation, storage access, and machine-specific
+users and privileges. Not every machine requires every capability.
+
+Service playbooks declare and verify their prerequisites, assume the target
+machine has been prepared to receive the service, and own the service
+installation, configuration, and port requirements. They are independently
+executable against an appropriately prepared target, converge idempotently,
+and avoid silently introducing unrelated machine-wide configuration.
+
+A service requiring Docker verifies Docker availability rather than
+independently redesigning machine provisioning. A service requiring IPA
+verifies the necessary identity prerequisites rather than silently enrolling
+an otherwise independent machine. The root machine playbook establishes
+capabilities in the appropriate order.
+
+Preserve existing reusable provisioning mechanisms where they satisfy this
+contract. The precise directory layout is an implementation detail to be
+established through subsequent scoped work.
+
+#### Recovery and configuration completeness
+
+All non-secret configuration required for reconstruction shall be maintained
+in version control. This includes internal hostnames, IP addresses, topology,
+machine declarations, service configuration, storage paths, exports, automount
+maps, and identity policy. Private network configuration is not inherently
+secret.
+
+Actual credentials, private keys, tokens, and other sensitive material shall
+remain outside the public repository and have independent, documented recovery
+mechanisms. Persistent application data shall have appropriate backup and
+restoration procedures.
+
+Authorized manual production changes must subsequently be reconciled into the
+owning automation. Destructive operations, replacement of existing storage,
+and restoration of persistent data require explicit recovery procedures and
+authorization. Idempotent convergence does not authorize destruction or
+replacement of existing data.
+
+### Consequence
+
+An operator should be able to reconstruct an entire machine using its named
+root playbook, or reconcile an individual component using its independently
+executable service playbook. A successful installation is insufficient if the
+resulting configuration cannot reproduce the intended production environment.
+
+Existing automation must be progressively reconciled against this contract.
+This decision does not itself authorize restructuring or deployment.
+
+
+## D013 — Mailcow TLS via local Cloudflare DNS-01 and cleanup of stale cert traps
+
+Status: Accepted. Decision owner: Joy (recorded December 16, 2026).
+
+Context: `dmz` (VM 216) terminates HTTPS (`:443`) for `mail.deepthot.org` using
+Traefik and Cloudflare DNS-01, while mail ports (`25`, `465`, `587`, `143`,
+`993`) are forwarded by the router directly to `mailcow` (VM 206,
+`192.168.42.16`). Mailcow's `/opt/mailcow-dockerized/data/assets/ssl/cert.pem`
+was an expired self-signed cert, and `/media/auto/public/certs/` contained an
+inactive June 2025 Nginx Proxy Manager (`npm-3`) Certbot tree.
+
+Decision: Mailcow manages its own TLS certificate locally on VM 206 using
+`certbot-dns-cloudflare` (DNS-01) with a deploy hook that writes
+`/opt/mailcow-dockerized/data/assets/ssl/{cert.pem,key.pem}` and reloads
+`postfix`, `dovecot`, and `nginx`, keeping `SKIP_LETS_ENCRYPT=y` in
+`mailcow.conf`. Retire and remove inactive/stale certificate artifacts such as
+`/media/auto/public/certs/` so future operators and agents do not mistake them
+for active infrastructure.
+
+Consequence: Mailcow TLS renewal is self-contained in the Mailcow VM/playbook
+with no cross-VM cert sync from `dmz` and no `:80` conflict with `dmz`.
+
+
+## D014 — Classic sudo (/usr/bin/sudo.ws) on Ubuntu 26.04 FreeIPA clients
+
+Status: Accepted. Decision owner: Joy (recorded December 19, 2026).
+
+Context: Ubuntu 26.04 (`deepthot-ubuntu-26-04`) defaults `/etc/alternatives/sudo`
+to `sudo-rs` (priority 50), which does not implement `libsss-sudo` /
+`sudoers: sss`. As a result, FreeIPA `admins` and `docker-admin-access`
+sudo rules fail on Ubuntu 26.04 IPA clients even when `sssd` and
+`libsss-sudo` are installed and configured. Classic `sudo`
+(`/usr/bin/sudo.ws`, priority 40) is already installed on the image.
+
+Decision: Configure `roles/machines/ipa` to switch the `sudo` alternative to
+`/usr/bin/sudo.ws` whenever `/usr/bin/sudo.ws` is present so FreeIPA
+SSSD sudoers rules work immediately on Ubuntu 26.04 hosts. Track whether to
+also bake this alternative into the `deepthot-ubuntu-26-04` golden image
+separately in issue #120.
+
+Consequence: IPA-enrolled Ubuntu 26.04 guests honor centralized FreeIPA sudo
+rules without modifying non-IPA guests, and the trade-off between keeping
+`sudo-rs` on non-IPA hosts versus baking `sudo.ws` into the golden image is
+revisited during the next golden-image pass (#120).
+
+## D015 — Deepthot presentation is opt-in via Homepage entry routes
+
+Status: Accepted. Decision owner: Joy (December 20, 2026).
+
+Context: Joy approved the Deepthot Homepage concept and explicitly clarified
+that ordinary service URLs must continue to display their current interfaces.
+
+Decision: Only an entry route selected through Homepage may apply the current
+Deepthot aesthetic to an application. Direct native service URLs keep their
+existing interfaces and authentication; do not modify global application CSS
+or rely on global theme cookies. Reuse Authentik SSO where the app supports it;
+never bypass native authorization. Public, household and administrator views
+must be separated by actual server-side access controls, not just hidden links.
+
+Consequence: Validate separate themed origins and supported authentication per
+application under #98 and #123. Keep native UI if an isolated adapter is not
+yet supported. This decision is not permission for production cutover.
+
+## D016 — Separate reusable automation from private site configuration
+
+Status: Accepted. Decision owner: Joy. Date: December 20, 2026.
+
+[Migration #127](https://github.com/denebeim/mostly-harmless/issues/127)
+amends D012. The public parent and the private revision pinned at
+`pii/` together describe the intended installation. Keep site-specific
+values and operational evidence private, including non-secret topology.
+Define each value once and derive its consumers. Public examples and
+tests use synthetic data. Credentials remain outside both repositories.
+
+Recovery requires independent access to both Git repositories and the
+secret store. Refuse to apply configuration without the matching clean
+private checkout and valid required inputs. Keep unrelated work on hold
+until Joy accepts the migration. History remediation and production
+rollout require separate approval.
+
+## D017 — Use short host names and derive DNS names
+
+Status: Accepted. Decision owner: Joy. Date: December 20, 2026.
+
+For [#127](https://github.com/denebeim/mostly-harmless/issues/127),
+store the short host label once. Use it for human-facing references.
+Construct fully qualified names where required from the label and
+private domain configuration. Search the local subdomain first, then
+the parent domain. Keep local-only hosts in the local namespace.
+Routing domains alone do not implement a resolver search list.
+
+This specifies intent. Changes to running resolvers require separate
+approval and checks on the affected clients.
