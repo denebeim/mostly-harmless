@@ -2900,3 +2900,20 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   current guests, not exact historical disk copies. Removal is irreversible.
 - Older unregistered images require a final reference and recovery check.
   The scheduled worker remains disabled pending deployment and acceptance.
+
+## 2026-12-21T08:08Z | Detached disk retirement results
+
+- Removed two explicitly superseded template roots and cleared their
+  previous-volume fields on the templates. NFS flag warnings did not
+  prevent removal. Confirmed both current templates and their attached
+  disks remain present. The publisher normally retains one prior root.
+- Removed three detached migration sources after checking successful
+  move logs. Both guests remain running with their local disks present.
+- Joy explicitly confirmed deleting the five former appliance files,
+  including saved state, after reviewing backup gaps. Verified all five
+  absent. Older backups predate some images and one ID had no matching
+  backup. No backups deleted. The separate older unregistered image was
+  excluded after approval review and verified present. Defer further
+  cleanup until recovery. No guest restore or boot tests performed.
+- The monthly worker is disabled and older than repository code. Inspect
+  interrupted customization and proposed catalogue before commissioning.
