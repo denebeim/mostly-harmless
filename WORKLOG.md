@@ -2871,3 +2871,20 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   NFS 4.2 store and regenerate guest metadata. No end-to-end playbook found.
 - The invalid snapshot cannot be restored. Recreate empty mount directories
   only if the corresponding mounts return. No changes to active VM disks.
+
+## 2026-12-21T07:59Z | Storage cleanup verified
+
+- Removed the invalid root snapshot. Root remained active and free VG
+  space increased by 2 GiB. Removed four empty host directories and three
+  empty backup-server directories with rmdir.
+- Removed the retired lab storage registration, mount, NFS share and
+  dedicated dataset, releasing its 1 TiB reservation. The response parser
+  failed after deletion. Independent inventory confirmed the dataset and
+  export absent, four expected exports remaining, both pools online and
+  both backup chunk directories accessible. The earlier inactive backup
+  storage reference remains unresolved.
+- Reviewed ten detached images and one saved-state file. No virtual disks,
+  backup archives or reserved hardware were changed. Current templates
+  differ from their detached roots. Older appliance backups predate the
+  orphan images. Preserve the network boot image for the queued recovery
+  review and keep the upgrade snapshot set together. No restore test.
