@@ -2888,3 +2888,15 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   differ from their detached roots. Older appliance backups predate the
   orphan images. Preserve the network boot image for the queued recovery
   review and keep the upgrade snapshot set together. No restore test.
+
+## 2026-12-21T08:06Z | Detached disk retirement preflight
+
+- Joy approved removing superseded template roots and unused virtual disks.
+  Scope excludes the reserved physical SSD, active disks and PBS data.
+  Confirmed three successful migration tasks, attached local replacements,
+  current backup inventory and no QCOW2 backing dependencies. Template
+  metadata identifies the two detached roots as prior generations. Clear
+  those references on the templates only. Recovery would use backups of
+  current guests, not exact historical disk copies. Removal is irreversible.
+- Older unregistered images require a final reference and recovery check.
+  The scheduled worker remains disabled pending deployment and acceptance.
