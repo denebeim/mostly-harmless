@@ -1,0 +1,32 @@
+---
+- name: Plan or configure the isolated TrueNAS storage services
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    truenas_apply: false
+  tasks:
+    - name: Require a target profile and an explicit boolean apply flag
+      ansible.builtin.assert:
+        that:
+          - truenas_profile is mapping
+          - truenas_apply is boolean
+
+    - name: Verify the appliance and reconcile isolated storage
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/truenas_storage.py"
+        stdin: >-
+          {{ {'profile': truenas_profile,
+              'apply': (truenas_apply and not ansible_check_mode)} | to_json }}
+      check_mode: false
+      register: truenas_run
+      changed_when: >-
+        truenas_run.rc == 0 and
+        (truenas_run.stdout | from_json).applied and
+        ((truenas_run.stdout | from_json).changes | length > 0)
+
+    - name: Report storage operations
+      ansible.builtin.debug:
+        msg: "{{ truenas_run.stdout | from_json }}"

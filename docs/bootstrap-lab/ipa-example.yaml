@@ -1,0 +1,11 @@
+---
+# Offline fixture only. These are synthetic values, not a connected inventory.
+magrathea_ipa:
+  profile: lab
+  domain: magrathea.deepthot.org
+  realm: MAGRATHEA.DEEPTHOT.ORG
+  fqdn: ipa.magrathea.deepthot.org
+  interface: ens18
+  address: 10.253.42.10/24
+  machine_id: '0123456789abcdef0123456789abcdef'
+  apply: false

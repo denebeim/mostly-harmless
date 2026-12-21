@@ -1,0 +1,188 @@
+---
+- name: Assert Cloudflare API token is present when managing DNS
+  ansible.builtin.assert:
+    that:
+      - mailcow_cloudflare_api_token | length > 0
+    fail_msg: "Set CLOUDFLARE_API_TOKEN or mailcow_cloudflare_api_token before enabling mailcow_manage_cloudflare."
+
+- name: Look up Cloudflare zone ID for {{ mailcow_domain }}
+  ansible.builtin.uri:
+    url: "https://api.cloudflare.com/client/v4/zones?name={{ mailcow_domain }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+  register: cf_zone_resp
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Set Cloudflare zone ID fact
+  ansible.builtin.set_fact:
+    mailcow_cf_zone_id: "{{ (cf_zone_resp.json.result | first).id }}"
+
+- name: Fetch existing Cloudflare DNS records for {{ mailcow_domain }}
+  ansible.builtin.uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records?per_page=100"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+  register: cf_records_resp
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Reconcile A record for {{ mailcow_hostname }} (DNS-only)
+  vars:
+    existing_a: >-
+      {{ cf_records_resp.json.result | selectattr('type', 'equalto', 'A') | selectattr('name', 'equalto', mailcow_hostname) | list }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records{{ ('/' + existing_a[0].id) if (existing_a | length > 0) else '' }}
+    method: "{{ 'PUT' if (existing_a | length > 0) else 'POST' }}"
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      type: A
+      name: "{{ mailcow_hostname }}"
+      content: "{{ mailcow_public_ip }}"
+      ttl: 1
+      proxied: false
+  when: (existing_a | length == 0) or (existing_a[0].content != mailcow_public_ip) or (existing_a[0].proxied | bool)
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Remove conflicting A or AAAA records before creating service CNAMEs
+  vars:
+    cname_fqdn: "{{ item }}.{{ mailcow_domain }}"
+  ansible.builtin.uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records/{{ rec.id }}"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+  loop: >-
+    {{
+      cf_records_resp.json.result
+      | selectattr('name', 'in', mailcow_service_cnames | default([]) | map('regex_replace', '$', '.' ~ mailcow_domain) | list)
+      | selectattr('type', 'in', ['A', 'AAAA'])
+      | list
+    }}
+  loop_control:
+    loop_var: rec
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Reconcile service CNAME records pointing to {{ mailcow_hostname }}
+  vars:
+    cname_fqdn: "{{ item }}.{{ mailcow_domain }}"
+    existing_cname: >-
+      {{ cf_records_resp.json.result | selectattr('type', 'equalto', 'CNAME') | selectattr('name', 'equalto', cname_fqdn) | list }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records{{ ('/' + existing_cname[0].id) if (existing_cname | length > 0) else '' }}
+    method: "{{ 'PUT' if (existing_cname | length > 0) else 'POST' }}"
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      type: CNAME
+      name: "{{ cname_fqdn }}"
+      content: "{{ mailcow_hostname }}"
+      ttl: 1
+      proxied: false
+  loop: "{{ mailcow_service_cnames | default([]) }}"
+  when: (existing_cname | length == 0) or (existing_cname[0].content != mailcow_hostname) or (existing_cname[0].proxied | bool)
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Reconcile MX record for {{ mailcow_domain }}
+  vars:
+    existing_mx: >-
+      {{ cf_records_resp.json.result | selectattr('type', 'equalto', 'MX') | selectattr('name', 'equalto', mailcow_domain) | list }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records{{ ('/' + existing_mx[0].id) if (existing_mx | length > 0) else '' }}
+    method: "{{ 'PUT' if (existing_mx | length > 0) else 'POST' }}"
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      type: MX
+      name: "{{ mailcow_domain }}"
+      content: "{{ mailcow_hostname }}"
+      priority: 10
+      ttl: 1
+  when: (existing_mx | length == 0) or (existing_mx[0].content != mailcow_hostname) or (existing_mx[0].priority | int != 10)
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Identify existing SPF TXT records on {{ mailcow_domain }}
+  ansible.builtin.set_fact:
+    mailcow_existing_spf: >-
+      {{
+        cf_records_resp.json.result
+        | selectattr('type', 'equalto', 'TXT')
+        | selectattr('name', 'equalto', mailcow_domain)
+        | selectattr('content', 'search', 'v=spf1')
+        | list
+      }}
+
+- name: Remove conflicting or duplicate SPF TXT records on {{ mailcow_domain }}
+  ansible.builtin.uri:
+    url: "https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records/{{ item.id }}"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+  loop: "{{ mailcow_existing_spf[1:] if (mailcow_existing_spf | length > 1) else [] }}"
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Ensure single valid SPF TXT record on {{ mailcow_domain }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records{{ ('/' + mailcow_existing_spf[0].id) if (mailcow_existing_spf | length > 0) else '' }}
+    method: "{{ 'PUT' if (mailcow_existing_spf | length > 0) else 'POST' }}"
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      type: TXT
+      name: "{{ mailcow_domain }}"
+      content: "{{ mailcow_spf_record }}"
+      ttl: 1
+  when: (mailcow_existing_spf | length == 0) or (mailcow_existing_spf[0].content != mailcow_spf_record)
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Reconcile DMARC TXT record on _dmarc.{{ mailcow_domain }}
+  vars:
+    dmarc_name: "_dmarc.{{ mailcow_domain }}"
+    existing_dmarc: >-
+      {{ cf_records_resp.json.result | selectattr('type', 'equalto', 'TXT') | selectattr('name', 'equalto', dmarc_name) | list }}
+  ansible.builtin.uri:
+    url: >-
+      https://api.cloudflare.com/client/v4/zones/{{ mailcow_cf_zone_id }}/dns_records{{ ('/' + existing_dmarc[0].id) if (existing_dmarc | length > 0) else '' }}
+    method: "{{ 'PUT' if (existing_dmarc | length > 0) else 'POST' }}"
+    headers:
+      Authorization: "Bearer {{ mailcow_cloudflare_api_token }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      type: TXT
+      name: "{{ dmarc_name }}"
+      content: "{{ mailcow_dmarc_record }}"
+      ttl: 1
+  when: (existing_dmarc | length == 0) or (existing_dmarc[0].content != mailcow_dmarc_record)
+  delegate_to: localhost
+  become: false
+  no_log: true

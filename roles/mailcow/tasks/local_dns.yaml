@@ -1,0 +1,94 @@
+---
+- name: Reconcile local CNAME for {{ mailcow_local_cname_name }}.{{ mailcow_local_domain }} on {{ mailcow_local_dns_host }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ZONE="{{ mailcow_local_domain }}"
+    NAME="{{ mailcow_local_cname_name }}.{{ mailcow_local_domain }}."
+    TARGET="{{ mailcow_local_cname_target }}"
+    CURRENT=$(dig @127.0.0.1 -p 5353 +short "$NAME" CNAME | head -n 1 || true)
+    if [ "$CURRENT" = "$TARGET" ]; then
+      exit 0
+    fi
+    python3 - "$ZONE" "$NAME" "$TARGET" <<'PYEOF'
+    import re, subprocess, sys
+    zone, name, target = sys.argv[1], sys.argv[2], sys.argv[3]
+    conf = open("/etc/bind/named.conf.local").read()
+    m = re.search(r'key\s+"kea-ddns-key"\s*\{[^}]*secret\s+"([^"]+)"', conf, re.S)
+    if not m:
+        raise RuntimeError("kea-ddns-key not found in /etc/bind/named.conf.local")
+    cmds = (
+        "server 127.0.0.1 5353\n"
+        f"key hmac-sha256:kea-ddns-key {m.group(1)}\n"
+        f"zone {zone}\n"
+        f"update delete {name} CNAME\n"
+        f"update add {name} 300 CNAME {target}\n"
+        "send\n"
+    )
+    subprocess.run(["nsupdate"], input=cmds, text=True, check=True)
+    PYEOF
+    echo "CHANGED"
+  args:
+    executable: /bin/bash
+  delegate_to: "{{ mailcow_local_dns_host }}"
+  register: mailcow_local_cname_result
+  changed_when: "'CHANGED' in mailcow_local_cname_result.stdout"
+  no_log: true
+
+- name: Reconcile LAN A and service CNAME records in {{ mailcow_local_lan_zone_file }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ZONE_FILE="{{ mailcow_local_lan_zone_file }}"
+    FQDN="{{ mailcow_hostname }}."
+    IP="{{ mailcow_ip }}"
+    CNAMES="{{ mailcow_service_cnames | default([]) | map('regex_replace', '$', '.' ~ mailcow_domain ~ '.') | join(',') }}"
+    python3 - "$ZONE_FILE" "$FQDN" "$IP" "$CNAMES" <<'PYEOF'
+    import datetime, re, sys
+    path, fqdn, ip, cnames_csv = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+    cnames = [c for c in cnames_csv.split(",") if c]
+    text = open(path).read()
+    orig = text
+
+    def upsert(doc, host, rtype, value):
+        if rtype == "CNAME":
+            doc = re.sub(rf"^{re.escape(host)}\s+\d+\s+IN\s+(?:A|AAAA)\s+\S+.*\n?", "", doc, flags=re.MULTILINE)
+        pat = re.compile(rf"^{re.escape(host)}\s+\d+\s+IN\s+{rtype}\s+\S+.*$", re.MULTILINE)
+        line = f"{host} 300 IN {rtype} {value}"
+        if pat.search(doc):
+            return pat.sub(line, doc)
+        return doc.rstrip() + "\n" + line + "\n"
+
+    text = upsert(text, fqdn, "A", ip)
+    for cname in cnames:
+        text = upsert(text, cname, "CNAME", fqdn)
+
+    if text == orig:
+        sys.exit(0)
+
+    today = datetime.date.today().strftime("%Y%m%d")
+    m = re.search(r"(\d{10})(\s*;\s*Serial)", text)
+    if m:
+        old = m.group(1)
+        new_serial = str(int(old) + 1) if old.startswith(today) else f"{today}01"
+        text = text[:m.start(1)] + new_serial + text[m.end(1):]
+    open(path, "w").write(text)
+    print("CHANGED")
+    PYEOF
+    if grep -q "${FQDN} 300 IN A ${IP}" "$ZONE_FILE"; then
+      :
+    fi
+  args:
+    executable: /bin/bash
+  delegate_to: "{{ mailcow_local_dns_host }}"
+  register: mailcow_local_a_result
+  changed_when: "'CHANGED' in mailcow_local_a_result.stdout"
+
+- name: Reload BIND9 and Pi-hole after LAN zone update
+  ansible.builtin.shell: |
+    set -euo pipefail
+    named-checkzone "{{ mailcow_domain }}" "{{ mailcow_local_lan_zone_file }}"
+    rndc reload "{{ mailcow_domain }}"
+    pihole reloaddns || true
+  args:
+    executable: /bin/bash
+  delegate_to: "{{ mailcow_local_dns_host }}"
+  when: mailcow_local_a_result.changed

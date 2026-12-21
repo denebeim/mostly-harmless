@@ -1,16 +1,24 @@
 ---
-kea_domain_name: local.deepthot.org
-kea_dns_server: 192.168.42.2
-kea_ntp_server: 192.168.42.2
-kea_lan_subnet: 192.168.42.0/24
-kea_lan_prefix: "192.168.42."
-kea_lan_router: 192.168.42.1
-kea_user_pool: "192.168.42.70 - 192.168.42.199"
-kea_vm_pool: "192.168.42.200 - 192.168.42.239"
-kea_iot_subnet: 192.168.43.0/24
-kea_iot_prefix: "192.168.43."
-kea_iot_router: 192.168.43.1
-kea_iot_pool: "192.168.43.100 - 192.168.43.250"
+kea_domain_name: "{{ site_local_domain }}"
+kea_dns_server: "{{ services_address }}"
+kea_ntp_server: "{{ services_address }}"
+kea_lan_subnet: "{{ site_networks.lan.subnet }}"
+kea_lan_prefix: "{{ site_lan_prefix }}"
+kea_lan_router: >-
+  {{ lookup('ansible.builtin.csvfile', site_networks.lan.router_host,
+            file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+kea_user_pool: >-
+  {{ kea_lan_prefix ~ site_networks.lan.pools.user[0] ~ ' - '
+     ~ kea_lan_prefix ~ site_networks.lan.pools.user[1] }}
+kea_vm_pool: >-
+  {{ kea_lan_prefix ~ site_networks.lan.pools.vm[0] ~ ' - '
+     ~ kea_lan_prefix ~ site_networks.lan.pools.vm[1] }}
+kea_iot_subnet: "{{ site_networks.iot.subnet }}"
+kea_iot_prefix: "{{ site_iot_prefix }}"
+kea_iot_router: "{{ kea_iot_prefix ~ site_networks.iot.router_offset }}"
+kea_iot_pool: >-
+  {{ kea_iot_prefix ~ site_networks.iot.pools.iot[0] ~ ' - '
+     ~ kea_iot_prefix ~ site_networks.iot.pools.iot[1] }}
 kea_ddns_dns_port: 53
 kea_ddns_key_name: kea-ddns-key
 kea_ddns_key_secret: "{{ lookup('ansible.builtin.env', 'KEA_DDNS_KEY_SECRET', errors='strict') }}"

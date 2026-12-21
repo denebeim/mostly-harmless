@@ -1,0 +1,56 @@
+---
+ipa_policy:
+  server: ipa.magrathea.deepthot.org
+  realm: MAGRATHEA.DEEPTHOT.ORG
+  ca_file: /path/to/magrathea-ca.crt
+  groups:
+    example-staff:
+      attributes:
+        gidnumber: 1400000020
+      user: [example-user]
+  users:
+    example-user:
+      attributes:
+        givenname: Example
+        sn: Operator
+        uidnumber: 1400000021
+        gidnumber: 1400000021
+        homedirectory: /nethome/example-user
+        loginshell: /bin/bash
+  hbac:
+    allow_systemd-user:
+      attributes:
+        usercategory: all
+        hostcategory: all
+      services: [systemd-user]
+  sudo:
+    example-docker:
+      attributes:
+        sudoorder: 100
+      groups: [example-staff]
+      commands: [/usr/bin/docker]
+      # Add only already-enrolled hosts when this rule should apply.
+      hosts: []
+      options: ['!authenticate']
+  authentication:
+    pwpolicy:
+      krbpwdminlength: 12
+    krbtpolicy:
+      krbmaxticketlife: 86400
+      krbmaxrenewableage: 604800
+  automount:
+    default:
+      auto.nethome:
+        '*': '-fstype=nfs,rw,sync storage.example.test:/homes/&'
+      auto.master:
+        /nethome: auto.nethome
+  certificates:
+    profiles: [caIPAserviceCert]
+    subordinate_cas:
+      lab-services: 'CN=Certificate Authority,O=EXAMPLE.TEST'
+    rules:
+      hosts_services_caIPAserviceCert:
+        attributes:
+          hostcategory: all
+          servicecategory: all
+        profiles: [caIPAserviceCert]

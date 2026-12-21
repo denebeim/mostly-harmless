@@ -1,0 +1,74 @@
+---
+mailcow_host: mailcow
+mailcow_vm_id: 206
+mailcow_ip: >-
+  {{ lookup('ansible.builtin.csvfile', mailcow_host,
+            file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+mailcow_public_ip: 174.70.12.249
+mailcow_domain: "{{ site_parent_domain | default('deepthot.org') }}"
+mailcow_hostname: "mail.{{ mailcow_domain }}"
+mailcow_service_cnames:
+  - smtp
+  - imap
+mailcow_tz: America/Phoenix
+
+mailcow_repo_url: https://github.com/mailcow/mailcow-dockerized.git
+mailcow_repo_version: 0c41e8530
+mailcow_install_dir: /opt/mailcow-dockerized
+mailcow_compose_project_name: mailcowdockerized
+mailcow_recipient_delimiter: "+-"
+mailcow_oidc_extra_hosts:
+  - "auth.{{ mailcow_domain }}:{{ lookup('ansible.builtin.csvfile', 'auth', file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}"
+
+mailcow_http_port: 80
+mailcow_https_port: 443
+mailcow_smtp_port: 25
+mailcow_smtps_port: 465
+mailcow_submission_port: 587
+mailcow_imap_port: 143
+mailcow_imaps_port: 993
+mailcow_pop_port: 110
+mailcow_pops_port: 995
+mailcow_sieve_port: 4190
+
+mailcow_skip_lets_encrypt: "y"
+mailcow_skip_http_verification: "y"
+mailcow_skip_clamd: "n"
+mailcow_skip_olefy: "n"
+mailcow_skip_sogo: "n"
+mailcow_skip_fts: "n"
+mailcow_use_watchdog: "y"
+mailcow_watchdog_notify_email: denebeim@gmail.com
+mailcow_acme_contact: denebeim@gmail.com
+
+mailcow_certbot_email: denebeim+cloudflare@gmail.com
+mailcow_certbot_credentials_file: /etc/letsencrypt/cloudflare.ini
+mailcow_certbot_deploy_hook: /etc/letsencrypt/renewal-hooks/deploy/mailcow-ssl.sh
+mailcow_cloudflare_api_token: "{{ lookup('env', 'CLOUDFLARE_API_TOKEN') | default('', true) }}"
+
+mailcow_manage_cloudflare: false
+mailcow_spf_record: "v=spf1 ip4:{{ mailcow_public_ip }} -all"
+mailcow_dmarc_record: "v=DMARC1; p=reject; rua=mailto:postmaster@{{ mailcow_domain }}; ruf=mailto:postmaster@{{ mailcow_domain }}; adkim=s; aspf=s"
+
+mailcow_manage_router_nat: false
+mailcow_router_host: >-
+  {{ lookup('ansible.builtin.csvfile', site_networks.lan.router_host,
+            file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+mailcow_router_user: denebeim
+mailcow_router_password_file: "{{ lookup('env', 'HOME') }}/.vault-pass.txt"
+mailcow_nat_ports:
+  - 25
+  - 587
+  - 465
+  - 143
+  - 993
+
+mailcow_manage_local_dns: false
+mailcow_local_dns_host: >-
+  {{ lookup('ansible.builtin.csvfile', 'services',
+            file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+mailcow_local_domain: "{{ (site_local_label ~ '.' ~ site_parent_domain) if site_local_label is defined and site_parent_domain is defined else 'local.deepthot.org' }}"
+mailcow_local_cname_name: mail
+mailcow_local_cname_target: "{{ mailcow_host }}.{{ mailcow_local_domain }}."
+mailcow_local_lan_zone_file: "/var/lib/bind/db.{{ mailcow_local_domain }}"
+mailcow_local_ddns_zone_file: "/var/lib/bind/db.{{ mailcow_local_domain }}"

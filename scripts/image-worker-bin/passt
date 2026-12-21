@@ -1,0 +1,4 @@
+#!/bin/sh
+# Select libguestfs/QEMU SLIRP networking on this multi-interface worker.
+# libguestfs probes passt --help and falls back when it is unavailable.
+exit 127

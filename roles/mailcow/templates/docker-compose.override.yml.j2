@@ -1,0 +1,6 @@
+services:
+  php-fpm-mailcow:
+    extra_hosts:
+{% for host_entry in mailcow_oidc_extra_hosts %}
+      - "{{ host_entry }}"
+{% endfor %}

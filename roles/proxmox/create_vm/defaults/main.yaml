@@ -2,7 +2,7 @@
     api_password: "{{ lookup('ansible.builtin.env','PROXMOX_PASSWORD') }}"
     api_host: heartogold
     storage: heartogold
-    clone: ubuntu-cloud
+    clone: deepthot-ubuntu-26-04
     size: 8G
     autostart: false
-    domain: "local.deepthot.org"
+    domain: "{{ (site_local_label ~ '.' ~ site_parent_domain) if site_local_label is defined and site_parent_domain is defined else 'local.deepthot.org' }}"

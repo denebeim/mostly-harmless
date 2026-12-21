@@ -1044,7 +1044,7 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 
 ### 2026-11-29 — Split DNS for the Deepthot landing page
 
-- Added a persistent Pi-hole local DNS record for `www.deepthot.org` at the DMZ edge, `192.168.42.15`, and reloaded DNS on Services. The public CNAME and address remain in Cloudflare.
+- Added a LAN split-DNS override for the landing page and reloaded the resolver. The public DNS configuration was unchanged. The internal destination address is omitted from this public record.
 - Added the DNS routing domain `~www.deepthot.org` to the active laptop's NetworkManager Deepthot WireGuard profile and reapplied the profile. Verified the system resolver now answers with the LAN address and HTTPS returns 200 through that address.
 
 ## 2026-11-30 — FreeIPA, TrueNAS and PBS bootstrap discovery
@@ -1093,6 +1093,40 @@ Added a buildless Deepthot landing-page draft for nginx. Replacing the existing 
 ## 2026-11-30 — Eddie central TLS preflight
 
 - Opened #49 for the existing LibreChat nginx to consume a centrally renewed SAN certificate. The legacy SAN certificate was inaccessible from the controller, and the current certificate and renewal source remain unverified. DMZ Traefik has a valid certificate covering *.local.deepthot.org in its own ACME store. Identify and verify the managed SAN publication and reload path before switching Eddie. Eddie stayed on its existing certificate.
+Author: OpenAI Codex
+
+- Completed read-only infrastructure discovery. Service readiness, integration,
+  version consistency and successful backup recovery still require verification.
+  Exact listener details, storage placement, mount paths and backup-target
+  relationships are omitted from this public record.
+- Drafted an isolated lab review plan using synthetic identities and data.
+  Isolation, capacity, version compatibility and recovery are acceptance gates.
+  No production changes or lab allocation occurred; review remains required.
+
+## 2026-11-30 — Roaming homes are required for the infrastructure lab
+
+Author: OpenAI Codex
+
+- Production services and data remain untouched. The lab requires an isolated
+  network and identity namespace, static addressing and synthetic storage.
+  Allocation waits for review; isolation must be demonstrated before testing.
+- Read-only inspection informed the roaming-home requirements. Exact account
+  attributes, export locations and production directory/storage mappings are
+  omitted from this public record. No home mount was triggered.
+- Acceptance requires two synthetic users on two clients, consistent ownership
+  and permissions, reciprocal write visibility and cross-user denial. Rebuild
+  one client and verify the homes remain available. Prove independent recovery
+  of the client and home data to an alternate destination.
+
+### Production DNS and DHCP chronology
+
+Author: OpenAI Codex; chronology and production choice reported by Joy.
+
+- Earlier DNS and DHCP arrangements changed over time. The current production
+  decision is to retain standalone BIND and DHCP on Services. The current
+  handoff records that decision; older Pi-hole summaries are historical.
+- IPA DNS belongs to the isolated lab proposal. Lab acceptance does not authorize
+  a production DNS/DHCP migration. Recheck actual state before changing services.
 
 ## 2026-12-01 — Task-capable Eddie through Hermes
 
@@ -1150,6 +1184,8 @@ Publication remains pending explicit owner approval; no connector workaround
 was attempted. Detailed acceptance is in the isolated experiment checkout.
 
 ### Publication approved — December 1
+
+Author: OpenAI Codex
 
 Joy explicitly approved publishing the saved configuration and worklog.
 Published experiment commit 405ae90 on codex/eddie-operations and created
@@ -2629,3 +2665,197 @@ network changes. Owner confirmed the additional managed host.
 - Unit tests (`tests/test_site_hosts.py`, `tests/test_services_templates.py`, `tests/test_mailcow_profile.py`) and full test suite (108 tests) verified passing.
 - Deployment guard verified active via `pii/migration/hosts.md`.
 
+## 2026-12-04 16:11 MST — Debian 13 published; golden-image acceptance PR
+
+Author: OpenAI Codex
+
+Joy requested Debian completion and integration into main. Gemini's completed
+Rocky 9/10 builds were acknowledged and left unchanged. Built Debian 13 with
+the corrected repacker and the existing verified upstream source. Debian upstream
+has root plus EFI, not a separate /boot; its mount layout was preserved.
+Prepared image: 2147483648 virtual bytes, 384760832 file bytes, SHA256
+a62e2342323c6f0d307fcaa46c7deb9e2b49e182308dd0c8c6b83638f89d7d65.
+
+Both real clones passed at 512 MiB RAM. Clone A verified cloud-init, hostname,
+packages, active agent, SSH/sudo, zero pending updates, root growth at first
+boot and subsequent online growth with unchanged root UUID. Clone B booted
+at exactly 2 GiB, retained site bootstrap public keys, and had distinct machine,
+hardware and SSH host identities. Candidate 201200 and tests 81200/181200 were
+removed. Canonical template 1200 deepthot-debian-13 is published and was checked
+live (template=1, validated=true, scsi0=2G, memory=512).
+
+The existing template collision guard had an uninitialized variable; fixed it
+to reject occupied IDs before reading/importing an artifact, with a regression
+test. Separate upstream /boot is now preserved at original capacity, UUID and
+partition GUID; root remains physically last. Removed merged-boot fstab and EFI
+rewrites, corrected BLS paths, and added layout regression checks. Too-small
+targets fail rather than merging boot. Existing published Rocky artifacts still
+have the old merged layout; the corrected Rocky path has not been built or
+boot-tested. Eddie was not redeployed or enabled.
+
+All 38 repository unit tests passed in the project .venv. Initial system-Python
+test failed for missing PyYAML; the project environment passed. Initial Ansible
+syntax check lacked collection paths; rerun with installed project collections
+passed. Whitespace checks passed. No secrets or image artifacts were committed.
+
+Source commits a4428cd and 8534d46 are on codex/golden-images-finish.
+PR https://github.com/denebeim/mostly-harmless/pull/55 targets
+acceptance/golden-images, created from current main 2c22830. The operating
+contract reserves the two merges for Joy; requested clarification whether her
+main-integration instruction authorizes performing those merges on her behalf.
+No main merge yet. Original checkout changes remain untouched.
+
+Live Eddie read-only check at 16:11 MST: timer inactive/disabled; service
+failed/disabled from prior commissioning. No service reset, restart, deployment
+or scheduling change performed. PR #55 reports CLEAN/MERGEABLE.
+
+## 2026-12-04 17:22 MST — Sourcery findings addressed on PR #55
+
+Author: OpenAI Codex
+
+Joy asked to fix all Sourcery bugs. Read all 20 review threads, including 12
+functional/security findings and eight subprocess audit warnings. Commit da083fd
+fixes the confirmed problems: HTTPS-only protocols and redirects; validated
+single-line restricted worker key; nonempty signing-keyring check; bounded
+publisher/upload/Proxmox calls; verified candidate reuse and lost-response
+recovery; pending-update rejection and rebuild; discovery proposal and exact
+batch-resume journal; stage-all-before-publication barrier; atomic clone
+ownership; preserved fallback volumes and imported-volume cleanup on rollback;
+and retryable retirement after successful publication.
+
+The keyring package diagnosis was corrected: the installed ubuntu-keyring owns
+/usr/share/keyrings/ubuntu-cloudimage-keyring.gpg, confirmed by dpkg-query. The
+registry-test recursion did not reproduce because its Path alias was independent
+of dispatch.Path; the alias is now explicit. All dynamic subprocess sites were
+audited: argv lists and explicit shell=False, quoted deliberate remote shell
+commands, validated hostname and test-LAN addresses. Findings are explained in
+the tracked guide. All 20 original threads were marked resolved.
+
+54 tests pass, including new failure-path coverage. Ansible syntax and diff
+whitespace checks pass. Live qm help clone confirmed --description support; no
+live resources were created or modified during these fixes. No rebuilds,
+deployments, timer changes or merges. Source branch is clean after push.
+GitGuardian passed on da083fd. As of 17:21 MST no new Sourcery review/check had
+appeared for that commit; do not claim a clean fresh automated review.
+
+## 2026-12-04 17:30 MST — first-boot upgrades default on
+
+Author: OpenAI Codex
+
+Joy requested first-boot package updates/upgrades by default with an opt-out in
+the VM builders. Source commit a9d3b1f on PR #55 adds typed boolean
+vm.first_boot_updates (default true) mapped to ciupgrade. false opts out. New
+and promoted template defaults become ciupgrade=1; acceptance clones remain 0.
+The image's package_update/package_upgrade fallbacks remain false so opting out
+works: read the installed Proxmox Cloudinit.pm and confirmed ciupgrade=0 omits
+package_upgrade rather than emitting false. Official cloud-init documentation
+confirms package_upgrade refreshes cache before upgrading and runs once per
+instance. vm.update_packages remains the separate default-false Ansible upgrade
+option for later playbook runs. Existing base tasks already wait for cloud-init
+before APT operations. Docs and CONTROLLER.md updated.
+
+56 tests pass, including default-on, explicit opt-out, repeat-run idempotence and
+invalid-boolean rejection. create_vm.yaml syntax and whitespace checks pass.
+No live template/guest changes, rebuilds, deployments, timer changes or merges.
+
+## 2026-12-04 18:14 MST — GitHub roadmap and decision records
+
+Author: OpenAI Codex
+
+Joy confirmed GitHub Projects as the home for future/deferred work and asked
+for the missing access to be fixed. gh auth refresh requested project scope;
+Joy completed GitHub's device authorization. No token or private key was printed.
+Reused the existing empty private project #2, titled Mostly Harmless — roadmap,
+linked it to the repository and preserved private visibility. Added Horizon
+(Now/Next/Later/Parked/Needs decision), Status and Decision note columns, a
+Roadmap table and a Work board. Fourteen items were verified: the five existing
+open issues, new issues #56–#63, and PR #55. Original issue scopes are intact.
+
+Mkosi and release packaging stay parked. Network boot is queued after image
+work. Infrastructure lab review and the corrected Rocky build remain gated.
+Recorded the real issue #14 conflict: its Docker-only Ollama plan would remove
+the currently intentional LAN API. Marked Needs decision, not approved. Added
+explicit follow-ups for worker commissioning and bootstrap key verification.
+
+Source commit d2ae41f on PR #55 replaces the image-guide deferred list with
+issue links, links the roadmap from README, adds docs/decisions.md with short
+architecture decision records and explicit supersession, and puts the owner's
+conflicting-decision reminder in CONTROLLER.md. Persistent preference note was
+updated at Joy's explicit request. No live services, builds or main merges.
+Whitespace checks passed; no code changed in this documentation checkpoint.
+Original root-checkout modifications and untracked infrastructure proposal were
+preserved and were not silently committed or published.
+
+## 2026-12-04 18:16 MST — remove deployed image-worker file logging from source
+
+Author: OpenAI Codex
+
+Joy explicitly requested removal of all new-image chat.log setup from the
+playbook, without cleaning anything already installed on running systems.
+Removed log-session.py from worker source deployment, the logging-only acl
+package declaration, log stat/create/ownership/reader ACL tasks and reader
+defaults. The service now runs golden_refresh.py directly with journal output
+and no chat.log ReadWritePaths exception. Updated the guide to journalctl and
+recorded the scoped decision as D007. No absent/cleanup tasks were added.
+
+The image playbook, role and guide contain no chat.log, log-session.py or reader
+configuration references. Playbook syntax and whitespace checks passed. No code
+logic changed and no live playbook, service, file, ACL or package was touched.
+Repository cooperating-agent logging continues through the required shared
+wrapper; this change concerns the deployed image worker only.
+
+## 2026-12-04 18:20 MST — default new VMs to Ubuntu 26.04 LTS
+
+Author: OpenAI Codex
+
+Joy explicitly replaced the compatibility-preserving Ubuntu 24.04 default with
+26 LTS. Both the role's clone default and manage_vm.py template fallback now
+use deepthot-ubuntu-26-04 (accepted template 1000). Updated operator docs, the
+existing new-VM fixture and decision D008. Nine VM lifecycle tests and whitespace
+checks passed. Existing guests and published templates were not changed.
+
+## 2026-12-04 18:27 MST — readable embedded script strings
+
+Author: OpenAI Codex
+
+Joy requested human-readable multiline constants and meaningful line breaks
+where source runs together. Converted GROW_ROOT to a triple-quoted multiline
+string; AST evaluation confirmed the string value is byte-for-byte unchanged,
+and bash -n passed. Reviewed the other builder constants for escaped script
+blobs; no other comparable single-line script constant was found. Updated the
+controller readability instruction and saved the explicitly requested enduring
+preference. Whitespace check passed. No runtime or live-system change.
+
+## 2026-12-04 18:31 MST — expand PACKAGE_REPORT formatting
+
+Author: OpenAI Codex
+
+Joy clarified that PACKAGE_REPORT's embedded Python was the dense section she
+meant. Expanded its indentation, spacing, package list, fingerprint expression
+and report dictionary. Compared parsed Python ASTs before/after: identical.
+Shell syntax and whitespace checks passed. Formatting only; no live action.
+
+## 2026-12-04 19:01 MST — Eddie deployment account
+
+Author: OpenAI Codex
+
+At Joy's request, golden_images.yaml now uses remote_user: ansible for
+the Eddie worker play, retaining become: true. Syntax and whitespace checks
+passed. Source-only change on PR #55; no deployment or account changes.
+
+## 2026-12-04 19:50 MST — work-log publication review
+
+Author: OpenAI Codex
+
+Addressed Sourcery's review on PR #65. Removed the flagged internal address,
+account/export mappings, production storage/backup relationships and detailed
+listener/version observations from the public narrative. Preserved the work's
+chronology, verification limits and review gates. Added attribution to the new
+entries and made the December 4 checkpoints independent headings.
+
+Updated HANDOFF.md with a December 4 current summary naming BIND and DHCP on
+Services. Marked the November 8 checkpoint as historical rather than silently
+rewriting its date. The image workflow is now on main through PR #64; worker
+commissioning remains separate. This edit changes documentation only. Existing
+Git history and other previously published files have not been rewritten or
+claimed scrubbed. The owner's unrelated working-copy changes remain untouched.

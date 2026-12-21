@@ -1,0 +1,32 @@
+# Roo Code Agent Rules
+
+## Pre-Task Worklog Check
+Before starting any substantive technical work in this repository, you MUST read the `WORKLOG.md` file to understand the current mission, project principles, active priorities, and recent actions. Do not assume the current state based on general knowledge. 
+
+## Mandatory Worklog Updates
+At the end of your task, or at meaningful work milestones during complex tasks, you MUST update `WORKLOG.md`. 
+
+### Atomic Worklog Sync Protocol
+To prevent corruption and merge conflicts, ALL agents must use this atomic protocol for `WORKLOG.md` changes:
+
+1. **Branch**: Always work on the `work-log` branch for worklog updates.
+2. **Pre-edit Sync**: ALWAYS pull the latest from the remote (GitLab/GitHub) before making any local changes to ensure you have the most recent entries from other agents.
+   ```sh
+   git fetch origin && git checkout work-log && git pull origin work-log
+   ```
+3. **Atomic Entry**: Append your entry to `WORKLOG.md`.
+4. **Immediate Push**: Immediately commit and push ONLY `WORKLOG.md` to the remote.
+   ```sh
+   git add WORKLOG.md && git commit -m "worklog: update for <task>" && git push origin work-log
+   ```
+5. **No Merges to Main**: NEVER merge `WORKLOG.md` changes into `main`. If you find yourself attempting a merge that includes `WORKLOG.md`, abort and use this protocol instead.
+
+Include in your entry:
+- The current date
+- The objective and status
+- Verified findings (with evidence or references)
+- Changes actually made and how they were verified
+- Unresolved questions, risks, and dependencies
+- The next concrete action
+
+Do not invent timestamps or imply continuous monitoring. The log is a session-maintained record.

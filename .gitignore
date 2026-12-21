@@ -229,6 +229,7 @@ __marimo__/
 !/requirements-controller.lock.txt
 !/CONTROLLER.md
 !/README.md
+!/.clinerules
 !/patches/
 !/inventory/
 /inventory/*
@@ -298,7 +299,73 @@ __marimo__/
 /ai-twiddles/*
 !/ai-twiddles/www/
 
-# Infrastructure proposal for review.
+# Reviewed golden-image builder, catalogue, controls and worker deployment.
+!/golden_images.yaml
+!/images/
+/images/*
+!/images/catalog.json
 !/docs/
 /docs/*
-!/docs/infrastructure-bootstrap-proposal.md
+!/docs/golden-images.md
+!/scripts/golden_*.py
+!/scripts/image-worker-bin/
+/scripts/image-worker-bin/*
+!/scripts/image-worker-bin/passt
+!/roles/golden_images/
+!/tests/test_golden_images.py
+!/tests/test_golden_recovery.py
+!/docs/decisions.md
+
+# Public worker protocol and the one reviewed issue template.
+!/AGENTS.md
+!/docs/project-board.md
+!/.github/
+/.github/*
+!/.github/ISSUE_TEMPLATE/
+/.github/ISSUE_TEMPLATE/*
+!/.github/ISSUE_TEMPLATE/resumable-task.md
+# Reviewed Magrathea lab source and synthetic examples only.
+!/magrathea_ipa.yaml
+!/docs/bootstrap-lab/
+/docs/bootstrap-lab/*
+!/docs/bootstrap-lab/foundation.md
+!/docs/bootstrap-lab/current-state.md
+!/docs/bootstrap-lab/ipa.md
+!/docs/bootstrap-lab/ipa-example.yaml
+!/docs/bootstrap-lab/ipa-inventory-example.ini
+!/ipa_policy.yaml
+!/scripts/ipa_policy.py
+!/docs/bootstrap-lab/ipa-policy-example.yaml
+# TrueNAS storage playbook and synthetic example profile
+!/truenas_storage.yaml
+!/truenas_nfs.yaml
+!/scripts/truenas_storage.py
+!/scripts/truenas_nfs.py
+!/tests/test_truenas_nfs.py
+# Reviewed PBS entrypoint, profile example, and regression tests.
+!/pbs_service.yaml
+!/scripts/pbs_service.py
+!/tests/test_pbs_service.py
+!/docs/bootstrap-lab/pbs.md
+!/docs/bootstrap-lab/pbs-profile-example.yml
+
+# Read-only IPA export and check-mode regression tests.
+!/tests/test_ipa_policy_export.py
+
+# Arr merge mount service playbook and role.
+!/media_gateway.yaml
+!/roles/machines/merge_mount/
+!/roles/machines/merge_mount/**
+!/ipa_media_gateway.yaml
+!/tests/test_merge_mount_profile.py
+
+# Mailcow mail server playbook, role, user guide, and regression tests.
+!/mailcow.yaml
+!/roles/mailcow/
+!/roles/mailcow/**
+!/docs/mailcow-user-setup.md
+!/tests/test_mailcow_profile.py
+
+!/scripts/check_site_hosts.py
+!/tests/test_site_hosts.py
+!/tests/test_services_templates.py
