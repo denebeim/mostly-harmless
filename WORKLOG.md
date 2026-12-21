@@ -2917,3 +2917,13 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
   cleanup until recovery. No guest restore or boot tests performed.
 - The monthly worker is disabled and older than repository code. Inspect
   interrupted customization and proposed catalogue before commissioning.
+
+## 2026-12-21T08:13Z | Idle VM storage relocation
+
+- Joy requested moving the stopped Rancher system disk off the host SSD.
+  Use the same NFS image store as its cloud-init disk. No boot or changes
+  to startup policy. Prior day's full backup verified by PBS. The latest
+  attempt failed during upload and has configuration only.
+- Keep the local original until the offline destination passes a complete
+  logical disk comparison. Reattach the original if validation fails.
+  No changes to Services, backup schedules or reserved hardware.
