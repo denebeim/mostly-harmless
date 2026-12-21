@@ -11,11 +11,9 @@ operational context, but it does not replace the tracked source of truth.
 - Keep text source files formatted for people to read. Use multiline strings for embedded scripts and templates, and break dense expressions at meaningful boundaries. Avoid long escaped-newline strings or compressed runs of statements when ordinary lines make the structure easier to follow. When compact output is useful, generate it during the build or deployment and keep the readable source in Git.
 - Use the ticket checkpoint described in [AGENTS.md](AGENTS.md). Continue the existing `WORKLOG.md` practice until the [board cutover](docs/project-board.md#cutover-check) is verified; preserve its history afterward.
 - Append command stdout/stderr to untracked `chat.log`. Use `python3 scripts/log-session.py COMMAND ...`; it redacts secret-like values and private PEM blocks before writing/displaying output. Never print credentials or raw private configuration deliberately; Ansible secret tasks must use `no_log`.
-- Maintain all non-secret reconstruction configuration in version control,
-  including internal hostnames, IP addresses, topology, machine declarations,
-  service configuration, storage paths, exports, automount maps and identity
-  policy (D012). Private network configuration is not inherently secret.
-  Static IPs may be documented.
+- D016 amends D012. Keep site-specific reconstruction data in the
+  pinned private submodule. Use synthetic fixtures in public examples.
+  Follow [the migration and recovery guide](docs/private-site-configuration.md).
 - Keep credentials, private keys, tokens and other sensitive material outside
   the public repository, with independent documented recovery mechanisms.
   Persistent application data needs appropriate backup and restoration

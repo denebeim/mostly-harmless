@@ -1,15 +1,11 @@
 {
-  "household": [
-    {
-      "group": "Communication",
-      "name": "Mail",
-      "description": "SOGo webmail",
-      "href": "https://mail.deepthot.org/SOGo",
-      "icon": "mailcow.png",
-      "tabs": [
-        {"label": "Preferences", "href": "https://mail.deepthot.org/user"}
-      ]
-    }
-  ],
-  "admin": []
+  "staging": {"public":"www","household":"portal-household","admin":"portal-admin"},
+  "services": {
+    "webmail":{"label":"mail","namespace":"parent"},
+    "hypervisor":{"label":"example-hypervisor","namespace":"local","port":8006},
+    "hypervisor-themed":{"label":"example-console","namespace":"parent"}
+  },
+  "public":[{"group":"Explore","name":"Example blog","target":{"external_url":"https://example.org/"}}],
+  "household":[{"group":"Communication","name":"Mail","target":{"service":"webmail","path":"/SOGo"},"tabs":[{"label":"Preferences","target":{"service":"webmail","path":"/user"}}]}],
+  "admin":[{"group":"Machines","name":"Native console","target":{"service":"hypervisor"}},{"group":"Machines","name":"Themed console","target":{"service":"hypervisor-themed"},"themed":true}]
 }

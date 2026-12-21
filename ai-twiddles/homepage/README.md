@@ -1,104 +1,96 @@
-# Deepthot Homepage acceptance candidate (#123)
+# Homepage acceptance candidate (#123)
 
-This is real gethomepage/Homepage configuration, not a static dashboard clone.
-It is **not deployed**, and does not modify the running arr Homepage, DNS,
-Traefik, DMZ, Authentik, or downstream applications. Do not deploy to production
-before acceptance and the existing change-control gates.
+Real gethomepage/Homepage config, not a static dashboard clone. This candidate
+does not change running services, DNS, Traefik, Authentik, or any native GUI.
 
-## Design contract
+## One source of site configuration
 
-- Direct native service URLs (including all `*.local.deepthot.org`) stay
-  exactly as they are today: same GUI, authentication and routes.
-- Only a verified separate themed entry route receives a `dt_theme` hint from
-  a Homepage click. It is presentation data, not an authentication credential.
-  No global app stylesheet, cookie-based global styling, or native API rewrite.
-  For an app that cannot isolate a themed route, use its unchanged native UI.
-- The six approved aesthetic options, small illuminated selectors, full
-  artwork, and random DON'T PANIC control are implemented in the candidate.
-- Service columns use Homepage's settings and services configuration. Public
-  gets only existing public content (blog and source project); add future
-  community services after they actually exist. Household and admin have
-  separate configurations and OIDC clients; only explicitly verified private
-  services are added. Small related-interface tabs are per view.
-- Private routes, widgets, credentials and infrastructure health data must
-  never be shipped in the public config. No Docker socket is mounted.
-- Admin links are not a security boundary; underlying services must enforce
-  authorization regardless of which UI a user comes from.
+The public code contains no actual deployment endpoints. The pinned private
+submodule provides `network/domains.json`, `network/hosts.csv`, and
+`homepage/catalog.json`. The generator verifies the clean, matching gitlink
+and validates the committed domain/host inputs before rendering anything.
+Never read a floating branch or add a local untracked override.
 
-## Controller staging (read-only discovery first)
+The catalog declares each named service origin once, then references that
+service key from tiles and related-interface tabs. Local origin labels must
+exist in canonical hosts.csv; qualified names are derived from the private
+domain model. Parent-domain aliases are explicit catalog entries, not VM
+host identity. The initial catalog includes only existing public destinations
+and the documented webmail entry; confirm those paths live and reconcile
+service alias definitions across their owning automation before adding more.
+The empty admin group is intentional until the controller verifies routes.
+`routes.example.json` is synthetic schema documentation, not deployment input.
 
-1. Check the actual arr Homepage image/digest, port, mounts and compose path.
-   Confirm the pinned candidate version supports Homepage's native OIDC
-   (see https://gethomepage.dev/configs/authentication/); preserve arrangements
-   for the existing gluetun/Traefik instance. Do not use a mutable latest tag.
-2. Verify the existing `www/images` artwork files and actual service URLs.
-   Copy `routes.example.json` outside the repo and add confirmed routes with no
-   secrets. Direct URLs should have no `themed` flag; set it only for routes
-   whose separate styling adapter and auth policy have been validated.
-3. Generate a fresh candidate directory, never the production config:
+Public, household and admin are separate Homepage containers/configs. Never
+mount the private repo or Docker socket in a Homepage container. Only a
+verified separate themed service origin may carry the theme hint. Native
+local URLs and global application UI settings remain unchanged. No theme
+token grants access. Authenticate and authorize separately at each app.
 
-   ```sh
-   python3 ai-twiddles/homepage/prepare.py \
-     --image 'ghcr.io/gethomepage/homepage@sha256:REPLACE_WITH_VERIFIED_DIGEST' \
-     --routes /secure/local/path/routes.json \
-     --output /tmp/deepthot-homepage-candidate
-   cd /tmp/deepthot-homepage-candidate/public
-   docker compose -p dt-homepage-public config --quiet
-   docker compose -p dt-homepage-public up -d
-   ```
+## Stage the candidate
 
-   Preview via SSH tunnel to controller port 3070; no LAN/public listener.
-   Candidate ports 3071/3072 require independently provisioned OIDC clients
-   with Authentik policy restricted to household and admin respectively.
-   Copy each `oidc.env.example` to `oidc.env`, chmod 600 and populate locally.
-   Never commit those files. Configure the explicit redirect URI ending in
-   `/api/auth/callback/homepage-oidc` for the actual candidate origin.
-   If HTTP loopback or cookies are incompatible with the installed versions,
-   use isolated TLS staging vhosts instead (adjust allowed hosts/external URLs
-   and sign-in routing); do not weaken OAuth or cookie requirements.
+On the LAN controller, check out the candidate branch and initialize the
+pinned private submodule, then inspect the installed Homepage version and
+verify native OIDC support (https://gethomepage.dev/configs/authentication/).
+Keep the existing Homepage container and proxy intact.
 
-4. Verify the actual rendered UI, including mobile, all six themes and
-   artwork, columns, valid links and non-overlapping related-interface tabs.
-   Stop staging with `docker compose -p dt-homepage-public down`; use separate
-   compose project names for private instances too. No production cutover.
+```sh
+git submodule update --init --recursive
+python3 scripts/check_private_checkout.py
+python3 ai-twiddles/homepage/prepare.py \
+  --image 'ghcr.io/gethomepage/homepage@sha256:REPLACE_WITH_VERIFIED_DIGEST' \
+  --output /tmp/homepage-acceptance --lan-stage
+```
 
-## SSO and themed routes
+The output is private and outside the checkout; do not commit it. Without
+`--lan-stage`, the candidate uses loopback origins for an isolated preview.
+With it, local vhosts are derived from the catalog's staging labels and
+canonical local domain; the operator-only `staging-origins.json` lists
+intended origins and loopback ports. Verify that those hosts are available
+and TLS is valid before registering isolated internal DNS/proxy routes.
+This script does not register any. Do not bypass the #127 network acceptance
+guard or deploy changes to DNS/DHCP via this candidate.
 
-Native Homepage OIDC with automatic login is the proposed private-view gate.
-The public sign-in points at the household candidate and should establish one
-Authentik session, with role-based admin access separately authorized. A real
-production design must use same-site HTTPS and edge-enforced route protections;
-never trust an unverified header, a referrer, or the presence of a theme token.
+Install only separately provisioned Authentik OIDC clients for household and
+admin with corresponding group restrictions. Copy each `oidc.env.example`
+to `oidc.env`, chmod 600, provide secrets from the local secret store. Register
+each actual HTTPS callback ending in `/api/auth/callback/homepage-oidc`.
+Never commit the env files. Use the verified native OIDC version and configure
+the proxy's forwarded headers and access policies; do not weaken cookies
+or OAuth.
 
-- SOGo: current repo includes Mailcow's /SOGo → OIDC redirect
-  (`roles/mailcow/files/site.sogo-sso.custom`). Test direct launch through the
-  existing redirect with/without an Authentik session. Mail main tile = SOGo;
-  preferences (/user) and admin/Rspamd tabs only where appropriate. Do not
-  promise Rspamd can reuse Authentik merely because a reverse proxy gates it:
-  the application has its own password boundary.
-- For each other application, record actual supported OIDC/SAML/proxy auth
-  and URL paths; test existing session, no session, forbidden role and logout.
-  Do not bypass native authentication or substitute shared admin credentials.
-- #98 owns the separately themed appliance-entry work. This candidate only
-  passes the allowed theme token to explicitly configured routes. It does not
-  implement appliance-specific adapters or claim that they already work.
-  Preserve a theme through the Authentik redirect safely: test whether the
-  candidate retains query/state, and if not implement a validated callback
-  state flow restricted to the same application. Do not blindly alter redirects.
+For the public candidate:
 
-## Acceptance gates
+```sh
+cd /tmp/homepage-acceptance/public
+docker compose -p homepage-accept-public config --quiet
+docker compose -p homepage-accept-public up -d
+```
 
-- Public internet/incognito: no admin/household config, links, telemetry or
-  credentials; private endpoints independently deny unauthenticated access.
-- Household and Admin: actual group policies; forbidden roles fail closed.
-- Authentik: first protected visit prompts at the themed front door if
-  supported; subsequent compatible apps reuse SSO. Test SOGo first.
-- For each themed app, compare native URL before/after: unchanged. Open
-  directly and via Homepage in the same browser session; only themed origin
-  changes presentation; all six options carry through where supported.
-- No production DNS, router, compose or app config changes until user review,
-  backup/snapshot, documented rollback, and explicit cutover approval.
+Use separate compose project names for the private instances. Bindings stay
+loopback; proxy the appropriate candidate on approved LAN-only origins.
+Stop candidate via corresponding `docker compose -p NAME down`. Existing
+production URLs remain unaffected.
 
-Static checks in the cloud workspace validate Python/JS syntax and generated
-config shape only. Live container, Homepage DOM compatibility, Authentik and
-every downstream app still need controller tests.
+## SSO and verification
+
+- Authentik login: first protected visit must authenticate, then reuse
+  Authentik SSO on compatible apps. Verify actual allowed/denied groups.
+- Mailcow: existing SOGo OIDC redirect is documented in its owning role.
+  Main tile opens SOGo; mailbox preferences are a related tab. Verify real
+  session reuse and native authorization. Rspamd retains its own password
+  boundary unless supported SSO is proven. No shared admin credentials.
+- #98 owns separate appliance-entry adapters. This generator sends the
+  validated harmless theme hint only to explicit themed targets. It does
+  not modify the native applications or claim adapters are deployed.
+- Check six theme options, full artwork, compact selectors, columns and
+  related tabs on desktop/mobile. Compare ordinary versus themed URLs
+  within the same browser session. Verify auth callback/state, logout,
+  role denial, and public config separation. No public infrastructure
+  widgets, private config, or secrets.
+- Run `python3 -m unittest discover -s ai-twiddles/homepage -p test_prepare.py`
+  for synthetic model/generation tests; actual render, authentication and
+  local staging still need controller verification.
+
+No public cutover before visual acceptance, rollback plan, backup/snapshot
+and explicit approval.
