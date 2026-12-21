@@ -2927,3 +2927,14 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
 - Keep the local original until the offline destination passes a complete
   logical disk comparison. Reattach the original if validation fails.
   No changes to Services, backup schedules or reserved hardware.
+
+## 2026-12-21T08:21Z | Idle VM relocation verified
+
+- Moved the stopped Rancher system disk to the existing network image
+  store alongside cloud-init. Full offline qemu-img compare reported
+  identical images before unlinking the detached local volume. Verified
+  no local volume remains for the guest. Thin pool fell from 80.26% to
+  66.20%. Guest stayed stopped, automatic startup unchanged. No boot test.
+- Services inspection only. Both disks contribute to one root filesystem.
+  Keep both in place. The weekday job includes two absent guests and the
+  backup server stopped during the latest run. No schedule changes.
