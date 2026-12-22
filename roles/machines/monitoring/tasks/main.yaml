@@ -1,21 +1,55 @@
 ---
-- name: Require canonical site network model
+- name: Verify pinned configuration even for standalone VM provisioning
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/scripts/check_private_checkout.py"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
+
+- name: Load the private LAN definition
+  ansible.builtin.include_vars: "{{ playbook_dir }}/pii/network/subnets.json"
+
+- name: Refuse unsupported systems and invalid bindings before package changes
   ansible.builtin.assert:
     that:
-      - site_networks is defined
-      - site_networks.lan is defined
-      - site_networks.lan.subnet is defined
-      - site_networks.lan.subnet | length > 0
-    fail_msg: >-
-      Monitoring requires canonical site_networks.lan.subnet from pii/network/subnets.json.
-      Refusing to apply configuration without required site network model (D016).
+      - "'tag_monitoring' in group_names"
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.service_mgr == 'systemd'
+      - ansible_host in ansible_facts.all_ipv4_addresses
+      - monitoring_allowed_network == site_networks.lan.subnet
+      - monitoring_node_exporter_port | int != monitoring_cadvisor_port | int
+
+- name: Validate source range and listener arguments on the controller
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - |
+        import ipaddress, sys
+        lan = ipaddress.IPv4Network(sys.argv[1])
+        if not lan.prefixlen or ipaddress.IPv4Address(sys.argv[2]) not in lan:
+            sys.exit("Invalid monitoring network")
+        for port in sys.argv[3:]:
+            if not port.isdecimal() or not 1024 <= int(port) <= 65535:
+                sys.exit("Invalid exporter port")
+      - "{{ monitoring_allowed_network }}"
+      - "{{ ansible_host }}"
+      - "{{ monitoring_node_exporter_port | string }}"
+      - "{{ monitoring_cadvisor_port | string }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false
 
 - name: Install node_exporter for base host and disk monitoring
-  when: monitoring_node_exporter_enabled | bool
   block:
     - name: Ensure prometheus-node-exporter package is present
-      ansible.builtin.package:
-        name: prometheus-node-exporter
+      ansible.builtin.apt:
+        name: [prometheus-node-exporter, socat]
+        policy_rc_d: 101
         state: present
 
     - name: Configure node_exporter collector flags
@@ -25,7 +59,7 @@
         group: root
         mode: '0644'
         content: |
-          ARGS="{{ monitoring_node_exporter_collector_flags | join(' ') }}"
+          ARGS="--web.listen-address=127.0.0.1:{{ monitoring_node_exporter_port }} {{ monitoring_node_exporter_collector_flags | join(' ') }}"
       notify: Restart node_exporter
 
     - name: Ensure node_exporter service is started and enabled
@@ -36,7 +70,6 @@
 
 - name: Deploy cAdvisor container for container metrics on Docker hosts
   when:
-    - monitoring_cadvisor_enabled | bool
     - "'tag_docker' in group_names"
   block:
     - name: Run cAdvisor container
@@ -56,3 +89,37 @@
           - /dev/disk/:/dev/disk:ro
         devices:
           - /dev/kmsg
+
+- name: Apply the loopback binding before opening LAN listeners
+  ansible.builtin.meta: flush_handlers
+
+- name: Configure source-filtered TCP forwarding for each exporter
+  ansible.builtin.template:
+    src: exporter.service.j2
+    dest: "/etc/systemd/system/monitoring-{{ item.name }}.service"
+    mode: '0644'
+  loop: "{{ monitoring_listeners }}"
+  register: listener_units
+
+- name: Enable and refresh changed listeners
+  ansible.builtin.systemd_service:
+    name: "monitoring-{{ item.item.name }}.service"
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if item.changed else 'started' }}"
+  loop: "{{ listener_units.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Verify metrics through each filtered LAN listener
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ item.port }}/metrics"
+    use_proxy: false
+    return_content: true
+  register: metrics
+  until: metrics.status == 200 and item.metric in metrics.content
+  retries: 12
+  delay: 5
+  loop: "{{ monitoring_listeners }}"
+  when: not ansible_check_mode
+  no_log: true
