@@ -1,14 +1,12 @@
 ---
-- name: Require canonical site network model
+- name: Check server identity and require an external Grafana bootstrap secret
   ansible.builtin.assert:
     that:
-      - site_networks is defined
-      - site_networks.lan is defined
-      - site_networks.lan.subnet is defined
-      - site_networks.lan.subnet | length > 0
-    fail_msg: >-
-      Monitoring server requires canonical site_networks.lan.subnet from pii/network/subnets.json.
-      Refusing to apply configuration without required site network model (D016).
+      - inventory_hostname == monitoring_vm_name
+      - inventory_hostname in hostvars.localhost.monitoring_plan.hosts
+      - ansible_facts.distribution == 'Ubuntu'
+      - lookup('env', 'GRAFANA_ADMIN_PASSWORD') | length >= 16
+    fail_msg: Require the validated Ubuntu server and GRAFANA_ADMIN_PASSWORD (16+ characters).
 
 - name: Create monitoring server deployment directories
   ansible.builtin.file:
@@ -27,14 +25,20 @@
     - grafana/dashboards
     - loki
 
-- name: Generate dynamic Prometheus targets from site host model
-  ansible.builtin.command:
-    argv:
-      - "{{ ansible_playbook_python }}"
-      - "{{ playbook_dir }}/scripts/generate_monitoring_targets.py"
-      - "{{ playbook_dir }}/pii/network/hosts.csv"
-      - "{{ monitoring_server_dir }}/prometheus/targets"
-  when: (playbook_dir ~ '/pii/network/hosts.csv') is file
+- name: Install Grafana bootstrap secret outside the Compose file
+  ansible.builtin.copy:
+    content: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"
+    dest: "{{ monitoring_server_dir }}/grafana/admin_password"
+    owner: '472'
+    mode: '0400'
+  no_log: true
+
+- name: Install controller-generated file discovery sets including empty Docker sets
+  ansible.builtin.copy:
+    content: "{{ item.value | to_nice_json }}\n"
+    dest: "{{ monitoring_server_dir }}/prometheus/targets/{{ item.key }}.json"
+    mode: '0644'
+  loop: "{{ hostvars.localhost.monitoring_plan.targets | dict2items }}"
 
 - name: Render Docker Compose project
   ansible.builtin.template:
@@ -47,24 +51,28 @@
     src: prometheus.yml.j2
     dest: "{{ monitoring_server_dir }}/prometheus/prometheus.yml"
     mode: '0644'
+  register: prometheus_config
 
 - name: Render Loki configuration
   ansible.builtin.template:
     src: loki-config.yaml.j2
     dest: "{{ monitoring_server_dir }}/loki/loki-config.yaml"
     mode: '0644'
+  register: loki_config
 
 - name: Copy Grafana datasource provisioning
-  ansible.builtin.copy:
-    src: provisioning/datasources/datasources.yaml
+  ansible.builtin.template:
+    src: datasources.yaml.j2
     dest: "{{ monitoring_server_dir }}/grafana/provisioning/datasources/datasources.yaml"
     mode: '0644'
+  register: datasources
 
 - name: Copy Grafana dashboard provider provisioning
   ansible.builtin.copy:
     src: provisioning/dashboards/dashboards.yaml
     dest: "{{ monitoring_server_dir }}/grafana/provisioning/dashboards/dashboards.yaml"
     mode: '0644'
+  register: provider
 
 - name: Copy pre-provisioned Grafana dashboards
   ansible.builtin.copy:
@@ -80,4 +88,21 @@
   community.docker.docker_compose_v2:
     project_src: "{{ monitoring_server_dir }}"
     state: present
+    recreate: >-
+      {{ 'always' if prometheus_config.changed or loki_config.changed or
+         datasources.changed or provider.changed else 'auto' }}
     wait: true
+
+- name: Check local service readiness
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item }}"
+    use_proxy: false
+  register: readiness
+  until: readiness.status == 200
+  retries: 20
+  delay: 5
+  loop:
+    - "{{ monitoring_prometheus_port }}/-/ready"
+    - "{{ monitoring_grafana_port }}/api/health"
+    - "{{ monitoring_loki_port }}/ready"
+  when: not ansible_check_mode

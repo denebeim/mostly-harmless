@@ -169,3 +169,56 @@ and evidence. A successful manual repair must be reconciled into the owning
 automation. Track any remaining reconciliation in an issue even when the
 operational incident is resolved. Update the current ticket checkpoint before
 stopping.
+
+## Monitoring and inventory tags
+
+Use literal Proxmox tags in VM declarations. In Ansible use `tag_<literal>`
+for both dynamic inventory and the in-memory groups from VM provisioning.
+For example, list candidates with `ansible 'tag_monitoring:&running' --list-hosts`.
+Status, OS, pool and metadata groups remain separate. Reserve the `tag_`
+prefix for capabilities. Update local selectors that used bare tag names.
+The lifecycle introduced these groups in d0849ca after the inventory import
+in 46db21c. Rerun provisioning with fresh inventory after removing tags,
+because Ansible adds memberships cumulatively within one invocation.
+
+Run `ansible-playbook monitoring_plan.yaml --check` with the clean pinned
+private checkout. Review the selected hosts locally. The controller uses
+the guest agent's OS and unique IPv4 address on the private LAN. Only running
+Ubuntu guests with `tag_monitoring` qualify. Debian can identify a storage
+appliance. HAOS, unknown systems and stopped guests are excluded. They need
+separate vendor-supported integration. A Docker capability additionally
+selects cAdvisor. Missing or ambiguous addresses fail the plan.
+Use `-e target=HOST` for a canary. Do not use `--limit`, which can skip
+controller validation. Inventory and file discovery refresh on each run,
+not continuously. Removing the monitoring tag drops discovery on refresh.
+Decommission existing listeners separately before withdrawing that tag.
+
+### Proposed acceptance sequence for #134
+
+1. Obtain rollout approval, verify backups and snapshot affected guests.
+   Check for existing port and container ownership, guest-agent identity,
+   Docker support, host firewall policy and the private pin. Stop on conflict.
+2. On an approved plain Ubuntu canary run
+   `ansible-playbook configure_monitoring.yaml -e target=HOST`. Repeat on one
+   Docker canary. Verify metrics from the collector and rejection from outside
+   the LAN, including after restart. Both backends stay on loopback. A dedicated
+   socat service binds each LAN address with a source range check. No shared
+   firewall rules change. Confirm a second run makes no changes.
+3. Use an approved dedicated running Ubuntu Docker guest tagged for monitoring.
+   Only for a separately approved new guest, run `provision_monitoring.yaml`
+   with explicit `monitoring_vm_name`, `monitoring_vm_node`, `monitoring_vm_id`
+   and a preallocated private host record. Refresh inventory after provisioning.
+   Supply GRAFANA_ADMIN_PASSWORD from the controller secret environment.
+   Run `ansible-playbook monitoring_host.yaml -e monitoring_vm_name=HOST`.
+   This publishes the full eligible set. Expect pending guests to be down
+   until their exporters are installed. Host networking preserves the LAN
+   source for self-scrapes. Central APIs bind loopback. Forward Grafana
+   over SSH to port 3000. Check both datasource health endpoints, Prometheus
+   targets, and fleet, storage and container queries against the canaries.
+   NFS panels require an active mount. Loki needs a separate log sender.
+4. After canary acceptance run the exporter play serially for remaining
+   approved guests. Refresh central discovery, require all expected targets
+   up, check service continuity and repeat for idempotence. On failure stop,
+   restore affected configuration or snapshots and recheck original services.
+   Keep snapshots through verification. Never remove monitoring volumes
+   as part of rollback.

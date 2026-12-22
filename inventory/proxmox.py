@@ -25,7 +25,7 @@
 #
 # { "groups": ["utility", "databases"], "a": false, "b": true }
 
-from six.moves.urllib import request, parse, error
+from urllib import request, parse, error
 
 try:
     import json
@@ -37,9 +37,8 @@ import socket
 import re
 from optparse import OptionParser
 
-from six import iteritems
 
-from six.moves.urllib.error import HTTPError
+from urllib.error import HTTPError
 
 from ansible.module_utils.urls import open_url
 import yaml
@@ -52,7 +51,7 @@ class ProxmoxNodeList(list):
 class ProxmoxVM(dict):
     def get_variables(self):
         variables = {}
-        for key, value in iteritems(self):
+        for key, value in self.items():
             variables['proxmox_' + key] = value
         return variables
 
@@ -271,7 +270,7 @@ class ProxmoxAPI(object):
             if 'version-id' in osinfo:
                 system_info.version_id = osinfo['version-id']
 
-        ip_address = None
+        system_info.ipv4 = []
         networks = self.get('api2/json/nodes/{0}/qemu/{1}/agent/network-get-interfaces'.format(node, vm))['result']
 
         if networks:
@@ -292,6 +291,7 @@ class ProxmoxAPI(object):
                             try:
                                 if ip_address['ip-address'] != '127.0.0.1' and socket.inet_aton(ip_address['ip-address']):
                                     system_info.ip_address = ip_address['ip-address']
+                                    system_info.ipv4.append(system_info.ip_address)
                             except socket.error:
                                 pass
 
@@ -394,6 +394,7 @@ def main_list(options, config_path):
                 if proxmox_api.qemu_agent(node, vmid):
                     system_info = proxmox_api.qemu_agent_info(node, vmid)
                     results['_meta']['hostvars'][vm]['ansible_host'] = system_info.ip_address
+                    results['_meta']['hostvars'][vm]['proxmox_ipv4'] = system_info.ipv4
                     results['_meta']['hostvars'][vm]['proxmox_os_id'] = system_info.id
                     results['_meta']['hostvars'][vm]['proxmox_os_name'] = system_info.name
                     results['_meta']['hostvars'][vm]['proxmox_os_machine'] = system_info.machine
@@ -434,20 +435,7 @@ def main_list(options, config_path):
                         }
                     results[osid]['hosts'] += [vm]
 
-            # Create group 'based on proxmox_tags'
-            # so you can: --limit 'worker,external-datastore'
-            try:
-                tags = results['_meta']['hostvars'][vm]['proxmox_tags']
-                vm_name = results['_meta']['hostvars'][vm]['proxmox_name']
-                tag_list = split_tags(tags)
-                for i in range(len(tag_list)):
-                    if tag_list[i] not in results:
-                        results[tag_list[i]] = {
-                            'hosts': []
-                        }
-                    results[tag_list[i]]['hosts'] += [vm]
-            except KeyError:
-                pass
+            add_tag_groups(results, vm, results['_meta']['hostvars'][vm].get('proxmox_tags'))
 
             results['_meta']['hostvars'][vm].update(metadata)
 
@@ -458,12 +446,11 @@ def main_list(options, config_path):
         }
     return results
 
-def split_tags(proxmox_tags: str) -> list[str]:
-    """
-    Splits proxmox_tags delimited by comma and returns a list of the tags.
-    """
-    tags = proxmox_tags.split(';')
-    return tags
+def add_tag_groups(results, vm, tags):
+    """Match the transient groups created by proxmox/create_vm."""
+    for tag in sorted(set((tags or '').split(';')) - {''}):
+        results.setdefault('tag_' + tag, {'hosts': []})['hosts'].append(vm)
+
 
 def main_host(options, config_path):
     proxmox_api = ProxmoxAPI(options, config_path)

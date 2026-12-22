@@ -1,0 +1,43 @@
+---
+- name: Validate site repository before monitoring host provisioning
+  hosts: localhost
+  any_errors_fatal: true
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Verify private repository submodule status
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/check_private_checkout.py"
+      changed_when: false
+      check_mode: false
+
+    - name: Require an explicit new host declaration
+      ansible.builtin.assert:
+        that:
+          - monitoring_vm_name is match('^[a-z][a-z0-9-]+$')
+          - monitoring_vm_node is match('^[a-zA-Z0-9.-]+$')
+          - monitoring_vm_name not in groups.all
+          - monitoring_vm_id | int >= 100
+          - monitoring_vm_node in groups.all
+          - monitoring_vm_id | int not in (groups.all | map('extract', hostvars) |
+            selectattr('proxmox_vmid', 'defined') | map(attribute='proxmox_vmid') | map('int') | list)
+
+- ansible.builtin.import_playbook: vm.yaml
+  vars:
+    vm:
+      name: "{{ monitoring_vm_name }}"
+      id: "{{ monitoring_vm_id | int }}"
+      node: "{{ monitoring_vm_node }}"
+      ip: >-
+        {{ lookup('ansible.builtin.csvfile', monitoring_vm_name,
+                  file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+      memory: 4096
+      cores: 2
+      disk: 32G
+      grow_root_filesystem: true
+      bios: ovmf
+      machine: q35
+      update_packages: true
+      tags: [docker, monitoring]

@@ -1,0 +1,64 @@
+---
+- name: Resolve supported exporters on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files:
+    - "{{ playbook_dir }}/pii/network/subnets.json"
+    - "{{ playbook_dir }}/roles/machines/monitoring/defaults/main.yaml"
+  tasks:
+    - name: Verify the pinned private configuration
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/check_private_checkout.py"
+      changed_when: false
+      check_mode: false
+
+    - name: Build a common exporter and scrape plan
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/generate_monitoring_targets.py"
+        stdin: |
+          {
+            "subnet": {{ monitoring_allowed_network | to_json }},
+            "ports": {
+              "nodes": {{ monitoring_node_exporter_port | int }},
+              "cadvisor": {{ monitoring_cadvisor_port | int }}
+            },
+            "guests": {
+            {% for name in groups.get('tag_monitoring', []) %}
+            {% set guest = hostvars[name] %}
+              {{ name | to_json }}: {
+                "groups": {{ guest.group_names | to_json }},
+                "os": {{ guest.proxmox_os_id | default('') | to_json }},
+                "status": {{ guest.proxmox_status | default('') | to_json }},
+                "addresses": {{ guest.proxmox_ipv4 | default([]) | to_json }}
+              }{{ ',' if not loop.last else '' }}
+            {% endfor %}
+            }
+          }
+      register: discovery
+      changed_when: false
+      check_mode: false
+
+    - name: Resolve requested inventory pattern before contacting guests
+      ansible.builtin.set_fact:
+        monitoring_plan: "{{ discovery.stdout | from_json }}"
+        requested_hosts: "{{ query('inventory_hostnames', target | default('tag_monitoring:&running')) }}"
+
+    - name: Refuse empty selections and explicit unsupported targets
+      ansible.builtin.assert:
+        that:
+          - requested_hosts | intersect(monitoring_plan.hosts.keys() | list) | length > 0
+          - target is undefined or requested_hosts | difference(monitoring_plan.hosts.keys() | list) | length == 0
+
+    - name: Select guest-agent LAN addresses for eligible guests
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        ansible_host: "{{ monitoring_plan.hosts[item] }}"
+        groups: monitoring_selected
+      loop: "{{ requested_hosts | intersect(monitoring_plan.hosts.keys() | list) }}"
+      changed_when: false

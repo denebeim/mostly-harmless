@@ -1,6 +1,4 @@
 ---
-monitoring_node_exporter_enabled: true
-monitoring_cadvisor_enabled: "{{ 'tag_docker' in group_names }}"
 monitoring_allowed_network: "{{ site_networks.lan.subnet }}"
 monitoring_node_exporter_port: 9100
 monitoring_cadvisor_port: 8080
@@ -13,3 +11,7 @@ monitoring_node_exporter_collector_flags:
   - "--collector.stat"
   - "--collector.time"
   - "--collector.mountstats"
+monitoring_listeners: >-
+  {{ [{'name': 'node', 'port': monitoring_node_exporter_port, 'metric': 'node_cpu_seconds_total'}]
+     + ([{'name': 'cadvisor', 'port': monitoring_cadvisor_port, 'metric': 'container_cpu_usage_seconds_total'}]
+        if 'tag_docker' in group_names else []) }}

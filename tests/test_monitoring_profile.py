@@ -1,93 +1,136 @@
-import tempfile
-import unittest
-from pathlib import Path
-import yaml
 import json
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import time
+import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+from jinja2 import Environment, StrictUndefined
+import yaml
 
+from inventory.proxmox import add_tag_groups
 from scripts.generate_monitoring_targets import generate_targets
 
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "roles/monitoring_server"
+EXPORTER = ROOT / "roles/machines/monitoring"
+ENV = Environment(undefined=StrictUndefined)
+PORTS = {"nodes": 19100, "cadvisor": 18080}
+LAN = "192.0.2.0/24"
+
+
+def guest(tags="monitoring", os="ubuntu", status="running", ip="192.0.2.5"):
+    groups = {status: {"hosts": ["test"]}}
+    add_tag_groups(groups, "test", tags)
+    return dict(groups=list(groups), os=os, status=status, addresses=[ip, "198.51.100.2"])
+
+
+def render(path, **variables):
+    return ENV.from_string(path.read_text()).render(**variables)
+
+
 class MonitoringProfileTests(unittest.TestCase):
-    def test_vm_playbook_includes_monitoring(self):
-        vm_playbook = yaml.safe_load((ROOT / "vm.yaml").read_text(encoding="utf-8"))
-        app_play = next(play for play in vm_playbook if play.get("name") == "Install applications selected by the VM tags")
-        role_names = [r.get("role") for r in app_play.get("roles", [])]
-        self.assertIn("machines/monitoring", role_names)
-        
-        monitoring_entry = next(r for r in app_play.get("roles", []) if r.get("role") == "machines/monitoring")
-        self.assertIn("'tag_monitoring' in group_names", monitoring_entry.get("when", ""))
+    def test_tag_names_do_not_forge_running_or_duplicate_membership(self):
+        groups = {}
+        add_tag_groups(groups, "one", "running;docker;docker;")
+        self.assertEqual(groups, {"tag_running": {"hosts": ["one"]},
+                                  "tag_docker": {"hosts": ["one"]}})
 
-    def test_configure_monitoring_playbook(self):
-        playbook = yaml.safe_load((ROOT / "configure_monitoring.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(len(playbook), 2)
-        validation_play = playbook[0]
-        self.assertEqual(validation_play.get("name"), "Validate site repository before monitoring operations")
-        config_play = playbook[1]
-        self.assertEqual(config_play.get("name"), "Configure monitoring on tagged hosts")
-        role_names = [r.get("role") for r in config_play.get("roles", [])]
-        self.assertIn("machines/monitoring", role_names)
-        self.assertIn("{{ playbook_dir }}/pii/network/subnets.json", config_play.get("vars_files", []))
+    def test_lifecycle_and_dynamic_inventory_select_same_roles(self):
+        tasks = yaml.safe_load((ROOT / "roles/proxmox/create_vm/tasks/main.yaml").read_text())
+        add = next(t["ansible.builtin.add_host"] for t in tasks if "ansible.builtin.add_host" in t)
+        env = Environment(undefined=StrictUndefined)
+        env.filters["regex_replace"] = lambda value, pat, repl: re.sub(pat, repl, value)
+        tags = ["gpu", "ollama", "hermes", "monitoring", "docker", "ipa"]
+        transient = env.compile_expression(add["groups"][2:-2])(vm_created={"tags": tags})
+        dynamic = guest(";".join(tags))["groups"]
+        self.assertEqual(set(transient) - {"managed_vms"}, set(dynamic) - {"running"})
+        for playbook in ("vm.yaml", "install_docker.yaml", "join_deepthot.yaml"):
+            for role in yaml.safe_load((ROOT / playbook).read_text())[-1]["roles"]:
+                select = env.compile_expression(role["when"])
+                self.assertTrue(select(group_names=dynamic))
+                self.assertFalse(select(group_names=tags))
 
-    def test_monitoring_host_playbook(self):
-        playbook = yaml.safe_load((ROOT / "monitoring_host.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(len(playbook), 3)
-        validation_play = playbook[0]
-        self.assertEqual(validation_play.get("name"), "Validate site repository before monitoring host provisioning")
-        deploy_play = playbook[2]
-        self.assertEqual(deploy_play.get("name"), "Deploy central monitoring stack (Prometheus, Grafana, Loki)")
-        role_names = [r.get("role") for r in deploy_play.get("roles", [])]
-        self.assertIn("monitoring_server", role_names)
+    def test_only_supported_guests_and_corresponding_listeners(self):
+        guests = {"new": guest("docker;monitoring"), "plain": guest(ip="192.0.2.6"),
+                  "storage": guest(os="debian"), "home": guest(os="haos"),
+                  "unknown": guest(os=""), "off": guest(status="stopped"),
+                  "other": guest("docker")}
+        plan = generate_targets(guests, LAN, PORTS)
+        self.assertEqual(plan["hosts"], {"new": "192.0.2.5", "plain": "192.0.2.6"})
+        defaults = yaml.safe_load((EXPORTER / "defaults/main.yaml").read_text())
+        listeners = ENV.compile_expression(defaults["monitoring_listeners"][2:-2])
+        for name, address in plan["hosts"].items():
+            enabled = listeners(group_names=guests[name]["groups"],
+                                monitoring_node_exporter_port=PORTS["nodes"],
+                                monitoring_cadvisor_port=PORTS["cadvisor"])
+            actual = {row["targets"][0] for rows in plan["targets"].values()
+                      for row in rows if row["labels"]["instance"] == name}
+            self.assertEqual(actual, {f"{address}:{item['port']}" for item in enabled})
+        self.assertEqual(len(plan["targets"]["cadvisor"]), 1)
 
-    def test_monitoring_role_defaults(self):
-        defaults = yaml.safe_load((ROOT / "roles/machines/monitoring/defaults/main.yaml").read_text(encoding="utf-8"))
-        self.assertTrue(defaults.get("monitoring_node_exporter_enabled"))
-        self.assertIn("--collector.diskstats", defaults.get("monitoring_node_exporter_collector_flags", []))
-        self.assertIn("--collector.mountstats", defaults.get("monitoring_node_exporter_collector_flags", []))
-        # Ensure no fallback literal CIDR is present; must strictly reference site_networks.lan.subnet
-        self.assertEqual(defaults.get("monitoring_allowed_network"), "{{ site_networks.lan.subnet }}")
+    def test_empty_or_ambiguous_discovery_fails(self):
+        for guests in ({}, {"old": guest("docker")}, {"x": guest(ip="203.0.113.1")},
+                       {"x": guest(), "y": guest()},
+                       {"x": dict(guest(), addresses=["192.0.2.1", "192.0.2.2"])}):
+            with self.assertRaises(ValueError):
+                generate_targets(guests, LAN, PORTS)
 
-    def test_monitoring_role_requires_canonical_site_model(self):
-        tasks = yaml.safe_load((ROOT / "roles/machines/monitoring/tasks/main.yaml").read_text(encoding="utf-8"))
-        assert_task = tasks[0]
-        self.assertEqual(assert_task.get("name"), "Require canonical site network model")
-        conditions = assert_task.get("ansible.builtin.assert", {}).get("that", [])
-        self.assertIn("site_networks is defined", conditions)
-        self.assertIn("site_networks.lan.subnet is defined", conditions)
+    def test_dashboard_datasources_and_endpoints(self):
+        defaults = yaml.safe_load((SERVER / "defaults/main.yaml").read_text())
 
-    def test_monitoring_server_role_requires_canonical_site_model(self):
-        tasks = yaml.safe_load((ROOT / "roles/monitoring_server/tasks/main.yaml").read_text(encoding="utf-8"))
-        assert_task = tasks[0]
-        self.assertEqual(assert_task.get("name"), "Require canonical site network model")
-        conditions = assert_task.get("ansible.builtin.assert", {}).get("that", [])
-        self.assertIn("site_networks is defined", conditions)
-        self.assertIn("site_networks.lan.subnet is defined", conditions)
+        def config(name):
+            return yaml.safe_load(render(SERVER / "templates" / name, **defaults))
 
-    def test_target_generation_from_hosts_csv(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            csv_path = Path(tmpdir) / "hosts.csv"
-            csv_path.write_text(
-                "name,ip,mac,in_etc_hosts,zone_group\n"
-                "router,192.168.42.1,aa:bb:cc:dd:ee:01,true,system\n"
-                "services,192.168.42.2,,true,system\n"
-                "eddie,192.168.42.132,aa:bb:cc:dd:ee:02,false,app\n",
-                encoding="utf-8"
-            )
-            nodes, cadvisors = generate_targets(csv_path)
-            # Router should be filtered out
-            self.assertEqual(len(nodes), 2)
-            self.assertEqual(nodes[0]["targets"], ["192.168.42.2:9100"])
-            self.assertEqual(nodes[1]["targets"], ["192.168.42.132:9100"])
-            # Services and eddie should both have cadvisor targets
-            self.assertEqual(len(cadvisors), 2)
-            self.assertEqual(cadvisors[0]["targets"], ["192.168.42.2:8080"])
-            self.assertEqual(cadvisors[1]["targets"], ["192.168.42.132:8080"])
+        sources = config("datasources.yaml.j2")["datasources"]
+        by_uid = {s["uid"]: s for s in sources}
+        services = config("compose.yaml.j2")["services"]
+        for source in sources:
+            self.assertIn(source["type"], services)
+            self.assertEqual(source["url"], "http://127.0.0.1:" +
+                             str(defaults["monitoring_" + source["type"] + "_port"]))
+        self.assertEqual(config("loki-config.yaml.j2")["server"]["http_listen_address"], "127.0.0.1")
+        dashboards = list((SERVER / "files/dashboards").glob("*.json"))
+        self.assertEqual(len(dashboards), 3)
+        for path in dashboards:
+            panels = json.loads(path.read_text())["panels"]
+            queries = [q for panel in panels for q in panel.get("targets", [])]
+            self.assertTrue(queries)
+            for query in queries:
+                self.assertEqual(by_uid[query["datasource"]["uid"]]["type"], "prometheus")
+                self.assertTrue(query["expr"])
 
-    def test_dashboard_json_validity(self):
-        dashboards_dir = ROOT / "roles/monitoring_server/files/dashboards"
-        for json_file in ["fleet.json", "storage.json", "containers.json"]:
-            path = dashboards_dir / json_file
-            self.assertTrue(path.is_file(), f"Missing dashboard: {json_file}")
-            data = json.loads(path.read_text(encoding="utf-8"))
-            self.assertIn("panels", data)
-            self.assertTrue(len(data["panels"]) > 0)
+    @unittest.skipUnless(shutil.which("socat"), "socat required for loopback ACL test")
+    def test_proxy_accepts_allowed_source_and_rejects_other_source(self):
+        with socket.socket() as backend:
+            backend.bind(("127.0.0.1", 0))
+            backend.listen()
+            backend.settimeout(1)
+            port = backend.getsockname()[1]
+            unit = render(EXPORTER / "templates/exporter.service.j2",
+                          ansible_host="127.0.0.2", monitoring_allowed_network="127.0.0.1/32",
+                          item={"name": "test", "port": port})
+            command = unit.split("ExecStart=")[1].splitlines()[0].split()
+            command[0] = shutil.which("socat")
+            with subprocess.Popen(command, stderr=subprocess.DEVNULL) as proxy:
+                try:
+                    for _ in range(50):
+                        try:
+                            client = socket.create_connection(("127.0.0.2", port), 1,
+                                                              ("127.0.0.1", 0))
+                            break
+                        except ConnectionRefusedError:
+                            time.sleep(.02)
+                    else:
+                        self.fail("proxy failed to start")
+                    with client, backend.accept()[0] as server:
+                        server.sendall(b"ok")
+                        self.assertEqual(client.recv(2), b"ok")
+                    with socket.create_connection(("127.0.0.2", port), 1, ("127.0.0.3", 0)) as denied:
+                        self.assertEqual(denied.recv(1), b"")
+                    with self.assertRaises(socket.timeout):
+                        backend.accept()
+                finally:
+                    proxy.terminate()

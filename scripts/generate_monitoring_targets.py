@@ -1,71 +1,38 @@
 #!/usr/bin/env python3
-"""
-Generate Prometheus file-based service discovery targets from canonical site hosts.csv.
-Adheres to D016: derives targets without hardcoding IPs or topology in public playbooks.
-"""
+"""Build one deployment and file-SD plan from the current Ansible inventory."""
 
-import csv
 import json
 import sys
-from pathlib import Path
+from ipaddress import IPv4Address, IPv4Network
 
-def generate_targets(hosts_csv_path: Path):
-    if not hosts_csv_path.is_file():
-        raise FileNotFoundError(f"Missing required host inventory: {hosts_csv_path}")
 
-    node_targets = []
-    cadvisor_targets = []
-
-    with hosts_csv_path.open(encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            name = (row.get("name") or "").strip()
-            ip = (row.get("ip") or "").strip()
-            zone_group = (row.get("zone_group") or "").strip()
-
-            if not ip or not name:
+def generate_targets(guests, subnet, ports):
+    lan = IPv4Network(subnet)
+    if len(set(ports.values())) != 2 or not all(1024 <= p <= 65535 for p in ports.values()):
+        raise ValueError("Expected two distinct unprivileged exporter ports")
+    hosts = {}
+    targets = {"nodes": [], "cadvisor": []}
+    for name, guest in sorted(guests.items()):
+        groups = guest["groups"]
+        if not {"running", "tag_monitoring"}.issubset(groups):
+            continue
+        if guest["status"] != "running" or guest["os"] != "ubuntu":
+            continue
+        choices = {ip for ip in guest["addresses"] if IPv4Address(ip) in lan}
+        if len(choices) != 1 or choices.intersection(hosts.values()):
+            raise ValueError(f"{name} needs one unique LAN address")
+        address = hosts[name] = choices.pop()
+        for job in targets:
+            if job == "cadvisor" and "tag_docker" not in groups:
                 continue
-
-            # Skip physical router or printer from standard VM/node exporter targets
-            if name in ["router", "printer"]:
-                continue
-
-            node_targets.append({
-                "targets": [f"{ip}:9100"],
-                "labels": {
-                    "instance": name,
-                    "ip": ip,
-                    "zone_group": zone_group,
-                }
+            targets[job].append({
+                "targets": [f"{address}:{ports[job]}"],
+                "labels": {"instance": name, "ip": address},
             })
+    if not hosts:
+        raise ValueError("No running Ubuntu guests in tag_monitoring")
+    return {"hosts": hosts, "targets": targets}
 
-            # Docker hosts get cAdvisor target on :8080
-            # Common hosts known or tagged with docker in Deepthot:
-            if name in ["services", "dmz", "mailcow", "eddie", "arr", "monitoring"]:
-                cadvisor_targets.append({
-                    "targets": [f"{ip}:8080"],
-                    "labels": {
-                        "instance": name,
-                        "ip": ip,
-                        "zone_group": zone_group,
-                    }
-                })
-
-    return node_targets, cadvisor_targets
-
-def main():
-    if len(sys.argv) < 3:
-        print("Usage: generate_monitoring_targets.py <hosts_csv> <output_dir>", file=sys.stderr)
-        sys.exit(1)
-
-    hosts_csv_path = Path(sys.argv[1])
-    output_dir = Path(sys.argv[2])
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    node_targets, cadvisor_targets = generate_targets(hosts_csv_path)
-
-    (output_dir / "nodes.json").write_text(json.dumps(node_targets, indent=2) + "\n", encoding="utf-8")
-    (output_dir / "cadvisor.json").write_text(json.dumps(cadvisor_targets, indent=2) + "\n", encoding="utf-8")
 
 if __name__ == "__main__":
-    main()
+    json.dump(generate_targets(**json.load(sys.stdin)), sys.stdout)

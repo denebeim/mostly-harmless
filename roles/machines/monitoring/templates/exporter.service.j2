@@ -1,0 +1,16 @@
+[Unit]
+Description=LAN access to {{ item.name }} metrics
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ExecStart=/usr/bin/socat TCP4-LISTEN:{{ item.port }},bind={{ ansible_host }},range={{ monitoring_allowed_network }},reuseaddr,fork TCP4:127.0.0.1:{{ item.port }}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -18,6 +18,18 @@
   delegate_to: localhost
   become: false
 
+# add_host merges memberships and cannot remove a stale capability.
+- name: Require fresh inventory after removing VM tags
+  ansible.builtin.assert:
+    that:
+      - >-
+        hostvars[vm_created.name].group_names | select('match', '^tag_') |
+        difference(vm_created.tags | map('regex_replace', '^', 'tag_') | list) |
+        length == 0
+    fail_msg: VM tags changed. Rerun with fresh inventory before applying roles.
+  when: vm_created.name in hostvars
+  any_errors_fatal: true
+
 - name: Add the VM and its actual Proxmox tags to this run
   ansible.builtin.add_host:
     name: "{{ vm_created.name }}"

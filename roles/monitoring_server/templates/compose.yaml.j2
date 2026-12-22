@@ -7,15 +7,12 @@ services:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
       - '--storage.tsdb.retention.time={{ monitoring_prometheus_retention }}'
-      - '--web.enable-lifecycle'
+      - '--web.listen-address=127.0.0.1:{{ monitoring_prometheus_port }}'
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/targets:/etc/prometheus/targets:ro
       - prometheus_data:/prometheus
-    ports:
-      - "127.0.0.1:{{ monitoring_prometheus_port }}:9090"
-    networks:
-      - monitoring
+    network_mode: host
 
   grafana:
     image: grafana/grafana:10.4.1
@@ -24,16 +21,16 @@ services:
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_USERS_ALLOW_SIGN_UP=false
-      - GF_SERVER_ROOT_URL=http://grafana.{{ monitoring_server_domain }}/
+      - GF_SERVER_HTTP_ADDR=127.0.0.1
+      - GF_SERVER_HTTP_PORT={{ monitoring_grafana_port }}
+      - GF_SECURITY_ADMIN_PASSWORD__FILE=/run/secrets/admin_password
       - GF_SERVER_SERVE_FROM_SUB_PATH=false
     volumes:
+      - ./grafana/admin_password:/run/secrets/admin_password:ro
       - grafana_data:/var/lib/grafana
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
-    ports:
-      - "0.0.0.0:{{ monitoring_grafana_port }}:3000"
-    networks:
-      - monitoring
+    network_mode: host
 
   loki:
     image: grafana/loki:2.9.5
@@ -43,16 +40,9 @@ services:
     volumes:
       - ./loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
       - loki_data:/loki
-    ports:
-      - "127.0.0.1:{{ monitoring_loki_port }}:3100"
-    networks:
-      - monitoring
+    network_mode: host
 
 volumes:
   prometheus_data:
   grafana_data:
   loki_data:
-
-networks:
-  monitoring:
-    driver: bridge
