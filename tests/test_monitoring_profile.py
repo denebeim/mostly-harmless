@@ -16,14 +16,18 @@ class MonitoringProfileTests(unittest.TestCase):
 
     def test_configure_monitoring_playbook(self):
         playbook = yaml.safe_load((ROOT / "configure_monitoring.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(len(playbook), 1)
-        play = playbook[0]
-        self.assertEqual(play.get("name"), "Configure monitoring on tagged hosts")
-        role_names = [r.get("role") for r in play.get("roles", [])]
+        self.assertEqual(len(playbook), 2)
+        validation_play = playbook[0]
+        self.assertEqual(validation_play.get("name"), "Validate site repository before monitoring operations")
+        config_play = playbook[1]
+        self.assertEqual(config_play.get("name"), "Configure monitoring on tagged hosts")
+        role_names = [r.get("role") for r in config_play.get("roles", [])]
         self.assertIn("machines/monitoring", role_names)
+        self.assertIn("{{ playbook_dir }}/pii/network/subnets.json", config_play.get("vars_files", []))
 
     def test_monitoring_role_defaults(self):
         defaults = yaml.safe_load((ROOT / "roles/machines/monitoring/defaults/main.yaml").read_text(encoding="utf-8"))
         self.assertTrue(defaults.get("monitoring_node_exporter_enabled"))
         self.assertIn("--collector.diskstats", defaults.get("monitoring_node_exporter_collector_flags", []))
         self.assertIn("--collector.mountstats", defaults.get("monitoring_node_exporter_collector_flags", []))
+        self.assertIn("site_networks.lan.subnet", defaults.get("monitoring_allowed_network", ""))
