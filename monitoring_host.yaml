@@ -1,0 +1,42 @@
+---
+- name: Validate site repository before monitoring host provisioning
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Verify private repository submodule status when present
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/check_private_checkout.py"
+      changed_when: false
+      check_mode: false
+      when: (playbook_dir ~ '/pii') is directory
+
+- ansible.builtin.import_playbook: vm.yaml
+  vars:
+    vm:
+      name: "{{ monitoring_vm_name | default('monitoring') }}"
+      id: "{{ monitoring_vm_id | default(215) | int }}"
+      ip: >-
+        {{ lookup('ansible.builtin.csvfile', monitoring_vm_name | default('monitoring'),
+                  file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1)
+           if (playbook_dir ~ '/pii/network/hosts.csv') is file else '192.168.42.31' }}
+      memory: 4096
+      cores: 2
+      disk: 32G
+      grow_root_filesystem: true
+      bios: ovmf
+      machine: q35
+      update_packages: true
+      tags: [docker, monitoring]
+
+- name: Deploy central monitoring stack (Prometheus, Grafana, Loki)
+  hosts: "{{ monitoring_vm_name | default('monitoring') }}"
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/pii/network/domains.json"
+    - "{{ playbook_dir }}/pii/network/subnets.json"
+  roles:
+    - role: monitoring_server
