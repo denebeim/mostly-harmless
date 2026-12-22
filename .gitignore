@@ -369,3 +369,9 @@ __marimo__/
 !/scripts/check_site_hosts.py
 !/tests/test_site_hosts.py
 !/tests/test_services_templates.py
+
+# Tag-gated monitoring role, retrofit playbook, and regression tests.
+!/configure_monitoring.yaml
+!/roles/machines/monitoring/
+!/roles/machines/monitoring/**
+!/tests/test_monitoring_profile.py

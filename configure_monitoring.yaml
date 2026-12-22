@@ -1,0 +1,8 @@
+---
+- name: Configure monitoring on tagged hosts
+  hosts: "{{ target | default('tag_monitoring') }}"
+  become: true
+  gather_facts: true
+  roles:
+    - role: machines/monitoring
+      when: "'tag_monitoring' in group_names or (vm is defined and 'monitoring' in (vm.tags | default([])))"

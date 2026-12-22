@@ -1,0 +1,47 @@
+---
+- name: Install node_exporter for base host and disk monitoring
+  when: monitoring_node_exporter_enabled | bool
+  block:
+    - name: Ensure prometheus-node-exporter package is present
+      ansible.builtin.package:
+        name: prometheus-node-exporter
+        state: present
+
+    - name: Configure node_exporter collector flags
+      ansible.builtin.copy:
+        dest: /etc/default/prometheus-node-exporter
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          ARGS="{{ monitoring_node_exporter_collector_flags | join(' ') }}"
+      notify: Restart node_exporter
+
+    - name: Ensure node_exporter service is started and enabled
+      ansible.builtin.service:
+        name: prometheus-node-exporter
+        state: started
+        enabled: true
+
+- name: Deploy cAdvisor container for container metrics on Docker hosts
+  when:
+    - monitoring_cadvisor_enabled | bool
+    - "'tag_docker' in group_names"
+  block:
+    - name: Run cAdvisor container
+      community.docker.docker_container:
+        name: cadvisor
+        image: gcr.io/cadvisor/cadvisor:v0.49.1
+        state: started
+        restart_policy: unless-stopped
+        privileged: true
+        ports:
+          - "127.0.0.1:{{ monitoring_cadvisor_port }}:8080"
+        volumes:
+          - /:/rootfs:ro
+          - /var/run:/var/run:ro
+          - /sys:/sys:ro
+          - /var/lib/docker/:/var/lib/docker:ro
+          - /dev/disk/:/dev/disk:ro
+        devices:
+          - /dev/kmsg
