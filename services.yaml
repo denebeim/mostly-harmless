@@ -24,7 +24,7 @@
       cores: 2
       disk: 16G
       update_packages: false
-      tags: []
+      tags: [monitoring]
 
 - name: Configure foundational DNS and DHCP services on services
   hosts: services

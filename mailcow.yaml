@@ -14,7 +14,7 @@
       cores: 2
       disk: 40G
       grow_root_filesystem: true
-      tags: [ipa, docker]
+      tags: [ipa, docker, monitoring]
 
 - name: Configure Mailcow, TLS, Cloudflare DNS, and router NAT
   hosts: "{{ mailcow_host | default('mailcow') }}"
