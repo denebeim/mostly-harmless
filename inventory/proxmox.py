@@ -25,7 +25,7 @@
 #
 # { "groups": ["utility", "databases"], "a": false, "b": true }
 
-from six.moves.urllib import request, parse, error
+from urllib import request, parse, error
 
 try:
     import json
@@ -37,9 +37,8 @@ import socket
 import re
 from optparse import OptionParser
 
-from six import iteritems
 
-from six.moves.urllib.error import HTTPError
+from urllib.error import HTTPError
 
 from ansible.module_utils.urls import open_url
 import yaml
@@ -52,7 +51,7 @@ class ProxmoxNodeList(list):
 class ProxmoxVM(dict):
     def get_variables(self):
         variables = {}
-        for key, value in iteritems(self):
+        for key, value in self.items():
             variables['proxmox_' + key] = value
         return variables
 

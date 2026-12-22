@@ -1,7 +1,9 @@
 auth_enabled: false
 
 server:
-  http_listen_port: 3100
+  http_listen_address: 127.0.0.1
+  http_listen_port: {{ monitoring_loki_port }}
+  grpc_listen_address: 127.0.0.1
   grpc_listen_port: 9096
 
 common:
@@ -25,9 +27,6 @@ schema_config:
       index:
         prefix: index_
         period: 24h
-
-ruler:
-  alertmanager_url: http://localhost:9093
 
 limits_config:
   retention_period: {{ monitoring_loki_retention }}

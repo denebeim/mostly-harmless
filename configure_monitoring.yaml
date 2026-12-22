@@ -2,7 +2,7 @@
 - ansible.builtin.import_playbook: monitoring_plan.yaml
 
 - name: Configure eligible exporters
-  hosts: "{{ hostvars['localhost'].monitoring_plan.hosts.keys() | list | intersect(hostvars['localhost'].requested_hosts) }}"
+  hosts: "{{ 'monitoring_selected' if ansible_limit is undefined else undef('Use -e target instead of --limit') }}"
   become: true
   serial: 1
   any_errors_fatal: true

@@ -93,6 +93,21 @@
 - name: Apply the loopback binding before opening LAN listeners
   ansible.builtin.meta: flush_handlers
 
+- name: Check for a previously managed cAdvisor listener
+  ansible.builtin.stat:
+    path: /etc/systemd/system/monitoring-cadvisor.service
+  register: previous_listener
+  when: "'tag_docker' not in group_names"
+
+- name: Disable obsolete LAN forwarding without deleting container data
+  ansible.builtin.systemd_service:
+    name: monitoring-cadvisor.service
+    state: stopped
+    enabled: false
+  when:
+    - "'tag_docker' not in group_names"
+    - previous_listener.stat.exists
+
 - name: Configure source-filtered TCP forwarding for each exporter
   ansible.builtin.template:
     src: exporter.service.j2
