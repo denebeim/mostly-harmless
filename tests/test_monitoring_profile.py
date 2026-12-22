@@ -30,4 +30,13 @@ class MonitoringProfileTests(unittest.TestCase):
         self.assertTrue(defaults.get("monitoring_node_exporter_enabled"))
         self.assertIn("--collector.diskstats", defaults.get("monitoring_node_exporter_collector_flags", []))
         self.assertIn("--collector.mountstats", defaults.get("monitoring_node_exporter_collector_flags", []))
-        self.assertIn("site_networks.lan.subnet", defaults.get("monitoring_allowed_network", ""))
+        # Ensure no fallback literal CIDR is present; must strictly reference site_networks.lan.subnet
+        self.assertEqual(defaults.get("monitoring_allowed_network"), "{{ site_networks.lan.subnet }}")
+
+    def test_monitoring_role_requires_canonical_site_model(self):
+        tasks = yaml.safe_load((ROOT / "roles/machines/monitoring/tasks/main.yaml").read_text(encoding="utf-8"))
+        assert_task = tasks[0]
+        self.assertEqual(assert_task.get("name"), "Require canonical site network model")
+        conditions = assert_task.get("ansible.builtin.assert", {}).get("that", [])
+        self.assertIn("site_networks is defined", conditions)
+        self.assertIn("site_networks.lan.subnet is defined", conditions)

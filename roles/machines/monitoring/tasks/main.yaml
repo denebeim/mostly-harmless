@@ -1,4 +1,15 @@
 ---
+- name: Require canonical site network model
+  ansible.builtin.assert:
+    that:
+      - site_networks is defined
+      - site_networks.lan is defined
+      - site_networks.lan.subnet is defined
+      - site_networks.lan.subnet | length > 0
+    fail_msg: >-
+      Monitoring requires canonical site_networks.lan.subnet from pii/network/subnets.json.
+      Refusing to apply configuration without required site network model (D016).
+
 - name: Install node_exporter for base host and disk monitoring
   when: monitoring_node_exporter_enabled | bool
   block:

@@ -1,10 +1,7 @@
 ---
 monitoring_node_exporter_enabled: true
 monitoring_cadvisor_enabled: "{{ 'tag_docker' in group_names }}"
-monitoring_allowed_network: >-
-  {{ site_networks.lan.subnet
-     if site_networks is defined and site_networks.lan is defined and site_networks.lan.subnet is defined
-     else '192.168.42.0/24' }}
+monitoring_allowed_network: "{{ site_networks.lan.subnet }}"
 monitoring_node_exporter_port: 9100
 monitoring_cadvisor_port: 8080
 monitoring_node_exporter_collector_flags:
