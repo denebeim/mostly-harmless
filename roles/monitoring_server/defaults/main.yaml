@@ -1,0 +1,10 @@
+---
+monitoring_server_host: "{{ monitoring_server_name | default('monitoring') }}"
+monitoring_server_dir: /opt/monitoring
+monitoring_server_domain: "{{ (site_local_label ~ '.' ~ site_parent_domain) if site_local_label is defined and site_parent_domain is defined else 'local.deepthot.org' }}"
+monitoring_server_allowed_network: "{{ site_networks.lan.subnet }}"
+monitoring_prometheus_port: 9090
+monitoring_grafana_port: 3000
+monitoring_loki_port: 3100
+monitoring_prometheus_retention: 30d
+monitoring_loki_retention: 30d

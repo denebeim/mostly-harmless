@@ -15,7 +15,7 @@
       local_users: [hermes]
       docker_members: [hermes]
       update_packages: true
-      tags: [ipa, docker, gpu, ollama, hermes]
+      tags: [ipa, docker, gpu, ollama, hermes, monitoring]
       preserve_tags: [librechat]
       initial_tags: "{{ eddie_initial_optional_tags | default(['librechat']) }}"
       hostpci:

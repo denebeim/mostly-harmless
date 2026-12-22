@@ -1,0 +1,25 @@
+---
+- name: Validate site repository before monitoring operations
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Verify private repository submodule status when present
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/check_private_checkout.py"
+      changed_when: false
+      check_mode: false
+      when: (playbook_dir ~ '/pii') is directory
+
+- name: Configure monitoring on tagged hosts
+  hosts: "{{ target | default('tag_monitoring') }}"
+  become: true
+  gather_facts: true
+  vars_files:
+    - "{{ playbook_dir }}/pii/network/domains.json"
+    - "{{ playbook_dir }}/pii/network/subnets.json"
+  roles:
+    - role: machines/monitoring
+      when: "'tag_monitoring' in group_names or (vm is defined and 'monitoring' in (vm.tags | default([])))"
