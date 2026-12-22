@@ -2938,3 +2938,20 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
 - Services inspection only. Both disks contribute to one root filesystem.
   Keep both in place. The weekday job includes two absent guests and the
   backup server stopped during the latest run. No schedule changes.
+
+### 2026-12-22 UTC — Monitoring inventory correction ready for review
+
+- [#134](https://github.com/denebeim/mostly-harmless/issues/134) and
+  [draft #135](https://github.com/denebeim/mostly-harmless/pull/135),
+  codex/monitoring-tags at 606fde8abe07fa8a2aa2820fe6c201b10099e4e8.
+  The 46db21c inventory import predates d0849ca lifecycle tag groups.
+  The proposed correction follows that lifecycle and D016/D017 without
+  changing the private pin. See CONTROLLER.md for migration and recovery.
+- Verified 126 unit tests including loopback source filtering, Compose
+  rendering and validation, syntax of retrofit, provisioning and central
+  playbooks, private checkout integrity and controller-only check mode
+  against a filtered read-only inventory capture. Empty target selection
+  and bypassing the controller with a limit failed as expected.
+- No deployment or merge. Await owner review and separate authorization
+  before backups, snapshots, canaries, remote ACL checks, stack startup,
+  query verification and staged rollout. Appliances remain excluded.
