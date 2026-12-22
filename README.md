@@ -44,6 +44,7 @@ in the firewall policy that owns the gateway.
 
 | Playbook | What it does |
 | --- | --- |
+| [`ai-twiddles/remote-desktop/playbook.yaml`](ai-twiddles/remote-desktop/playbook.yaml) | Creates a new disposable Ubuntu XFCE/X11 desktop with SPICE; requires a private, explicitly approved VM declaration. |
 | [`ai-twiddles/www/deploy.yaml`](ai-twiddles/www/deploy.yaml) | Renders Deepthot’s history from Markdown and deploys the static site to nginx on DMZ and checks HTTPS and the apex redirect. |
 | [`ai-twiddles/logitech-m705-chatgpt-voice/playbook.yaml`](ai-twiddles/logitech-m705-chatgpt-voice/playbook.yaml) | Sets up the Logitech M705 shortcut for ChatGPT voice on a local desktop. |
 | [`ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml`](ai-twiddles/logitech-m705-gemini-dictation/playbook.yaml) | Sets up the Logitech M705 shortcut for Gemini dictation on a local desktop. |

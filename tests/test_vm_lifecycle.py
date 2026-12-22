@@ -19,6 +19,27 @@ class VMTests(unittest.TestCase):
             raise AssertionError(args)
         return spec,conf,calls,run
 
+    def test_create_only_rejects_even_matching_existing_guest(self):
+        spec, conf, calls, run = self.fixture()
+        spec['create_only'] = True
+        with patch.object(module, 'run', run), self.assertRaisesRegex(ValueError, 'Create-only'):
+            module.main(spec)
+        self.assertEqual(len(calls), 1)
+
+    def test_display_opt_in_sets_qxl_only(self):
+        spec, conf, calls, run = self.fixture()
+        spec['display'] = 'qxl'
+        with patch.object(module, 'run', run):
+            module.main(spec)
+        self.assertIn(('qm', 'set', '8314', '--vga', 'qxl'), calls)
+
+    def test_invalid_display_rejected_before_mutation(self):
+        spec, conf, calls, run = self.fixture()
+        spec['display'] = 'invalid'
+        with patch.object(module, 'run', run), self.assertRaisesRegex(ValueError, 'display'):
+            module.main(spec)
+        self.assertEqual(calls, [])
+
     def test_first_boot_updates_default_on_and_can_be_disabled(self):
         spec,conf,calls,run=self.fixture()
         conf['ciupgrade']=0

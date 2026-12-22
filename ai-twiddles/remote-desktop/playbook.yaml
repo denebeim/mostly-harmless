@@ -1,0 +1,97 @@
+---
+# Disposable experiment only. Provide a private vm spec; read README first.
+- name: Validate explicit disposable desktop parameters
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Require a complete, explicitly approved new VM declaration
+      ansible.builtin.assert:
+        that:
+          - desktop_experiment_approved | default(false) | bool
+          - vm is defined
+          - vm.name is defined
+          - vm.id is defined
+          - vm.node is defined
+          - vm.ip is defined
+          - vm.gateway is defined
+          - vm.dns is defined
+          - vm.domain is defined
+          - vm.storage is defined
+          - vm.template is defined
+          - vm.create_only | default(false) == true
+          - vm.display | default('') == 'qxl'
+          - vm.tags is defined and vm.tags | length == 0
+          - vm.initial_tags | default([]) | length == 0
+          - vm.hostpci | default({}) | length == 0
+          - vm.first_boot_updates is defined and not vm.first_boot_updates
+          - vm.update_packages | default(false) == false
+          - vm.grow_root_filesystem | default(false) | bool
+          - vm.cores | int == 2
+          - vm.memory | int == 4096
+          - vm.disk == '20G'
+          - vm.local_users == ['desktop-test']
+          - not ansible_check_mode
+        fail_msg: >-
+          See the experiment README. Supply a private, approved unused VM
+          spec. This create-only playbook does not support check mode.
+
+- name: Provision the disposable desktop guest using the shared VM role
+  ansible.builtin.import_playbook: ../../create_vm.yaml
+
+- name: Install the desktop only on the newly created guest
+  hosts: "{{ vm.name }}"
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Verify target and guest OS
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == vm.name
+          - ansible_distribution == 'Ubuntu'
+          - hostvars[vm.node].vm_created.created | bool
+          - hostvars[vm.node].vm_created.id | int == vm.id | int
+        fail_msg: Refusing to install the desktop on a non-new or unsupported guest.
+
+    - name: Install a minimal X11 desktop and test tools
+      ansible.builtin.apt:
+        name:
+          - xorg
+          - xfce4
+          - lightdm
+          - lightdm-gtk-greeter
+          - xdotool
+          - mousepad
+          - dbus-x11
+          - python3-dbus
+          - python3-xlib
+        state: present
+        update_cache: true
+        lock_timeout: 600
+
+    - name: Read default boot target
+      ansible.builtin.command: systemctl get-default
+      register: desktop_default_target
+      changed_when: false
+
+    - name: Set graphical boot target
+      ansible.builtin.command: systemctl set-default graphical.target
+      when: desktop_default_target.stdout != 'graphical.target'
+
+    - name: Enable and start the display manager
+      ansible.builtin.systemd_service:
+        name: lightdm
+        enabled: true
+        state: started
+
+    - name: Check that the test account is present
+      ansible.builtin.command: id desktop-test
+      changed_when: false
+
+    - name: Next step
+      ansible.builtin.debug:
+        msg: >-
+          Set a temporary password for desktop-test inside the guest via
+          the existing controller SSH path (sudo passwd desktop-test).
+          Open the SPICE console, log into XFCE and confirm XDG_SESSION_TYPE=x11.
+          Do not install or launch an agent until the isolation checks pass.
