@@ -1,8 +1,12 @@
+import tempfile
 import unittest
 from pathlib import Path
 import yaml
+import json
 
 ROOT = Path(__file__).resolve().parents[1]
+
+from scripts.generate_monitoring_targets import generate_targets
 
 class MonitoringProfileTests(unittest.TestCase):
     def test_vm_playbook_includes_monitoring(self):
@@ -58,3 +62,32 @@ class MonitoringProfileTests(unittest.TestCase):
         conditions = assert_task.get("ansible.builtin.assert", {}).get("that", [])
         self.assertIn("site_networks is defined", conditions)
         self.assertIn("site_networks.lan.subnet is defined", conditions)
+
+    def test_target_generation_from_hosts_csv(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "hosts.csv"
+            csv_path.write_text(
+                "name,ip,mac,in_etc_hosts,zone_group\n"
+                "router,192.168.42.1,aa:bb:cc:dd:ee:01,true,system\n"
+                "services,192.168.42.2,,true,system\n"
+                "eddie,192.168.42.132,aa:bb:cc:dd:ee:02,false,app\n",
+                encoding="utf-8"
+            )
+            nodes, cadvisors = generate_targets(csv_path)
+            # Router should be filtered out
+            self.assertEqual(len(nodes), 2)
+            self.assertEqual(nodes[0]["targets"], ["192.168.42.2:9100"])
+            self.assertEqual(nodes[1]["targets"], ["192.168.42.132:9100"])
+            # Services and eddie should both have cadvisor targets
+            self.assertEqual(len(cadvisors), 2)
+            self.assertEqual(cadvisors[0]["targets"], ["192.168.42.2:8080"])
+            self.assertEqual(cadvisors[1]["targets"], ["192.168.42.132:8080"])
+
+    def test_dashboard_json_validity(self):
+        dashboards_dir = ROOT / "roles/monitoring_server/files/dashboards"
+        for json_file in ["fleet.json", "storage.json", "containers.json"]:
+            path = dashboards_dir / json_file
+            self.assertTrue(path.is_file(), f"Missing dashboard: {json_file}")
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIn("panels", data)
+            self.assertTrue(len(data["panels"]) > 0)

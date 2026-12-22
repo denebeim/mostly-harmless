@@ -24,7 +24,17 @@
     - grafana/provisioning
     - grafana/provisioning/datasources
     - grafana/provisioning/dashboards
+    - grafana/dashboards
     - loki
+
+- name: Generate dynamic Prometheus targets from site host model
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/scripts/generate_monitoring_targets.py"
+      - "{{ playbook_dir }}/pii/network/hosts.csv"
+      - "{{ monitoring_server_dir }}/prometheus/targets"
+  when: (playbook_dir ~ '/pii/network/hosts.csv') is file
 
 - name: Render Docker Compose project
   ansible.builtin.template:
@@ -55,6 +65,16 @@
     src: provisioning/dashboards/dashboards.yaml
     dest: "{{ monitoring_server_dir }}/grafana/provisioning/dashboards/dashboards.yaml"
     mode: '0644'
+
+- name: Copy pre-provisioned Grafana dashboards
+  ansible.builtin.copy:
+    src: "dashboards/{{ item }}"
+    dest: "{{ monitoring_server_dir }}/grafana/dashboards/{{ item }}"
+    mode: '0644'
+  loop:
+    - fleet.json
+    - storage.json
+    - containers.json
 
 - name: Start monitoring stack via Docker Compose
   community.docker.docker_compose_v2:
