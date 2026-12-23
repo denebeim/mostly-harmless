@@ -528,3 +528,30 @@ Routing domains alone do not implement a resolver search list.
 
 This specifies intent. Changes to running resolvers require separate
 approval and checks on the affected clients.
+
+## D018 — Entry-point-independent web single sign-on
+
+Status: Accepted. Decision owner: Joy (December 23, 2026).
+Tracking: [#136](https://github.com/denebeim/mostly-harmless/issues/136).
+
+Decision: FreeIPA remains the authoritative directory for users and groups;
+Authentik is the web SSO broker. Native service URLs and Homepage navigation
+must have equivalent authentication behavior. A valid application session
+proceeds normally. Without one, the service initiates authentication with
+Authentik, which reuses its own SSO session or prompts the user if necessary.
+The service then establishes its independent session and returns the user to
+the authorized destination. Homepage is optional navigation, not an identity
+provider or required first entry point.
+
+Prefer native OIDC where supported. Verify supported alternatives and record
+exceptions; proxy authentication alone is not proof of a native session.
+Application authorization, network boundaries, TLS and independent local
+break-glass access remain enforced. D018 supersedes D015 only insofar as
+D015 preserved existing native authentication behavior; presentation remains
+separate and aesthetic work is deferred. Reconcile each integration through
+its owning automation under D012/D016/D017, with rollout and rollback reviewed
+per service. Verify the FreeIPA/Authentik foundation first, then Heartogold.
+
+SSH/Kerberos and centralized privilege management are separate investigative
+work; this decision does not authorize passwordless sudo, forwarded root
+privileges, a new SSH CA, production changes or automatic merges.
