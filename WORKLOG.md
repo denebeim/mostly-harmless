@@ -2955,3 +2955,23 @@ claimed scrubbed. The owner's unrelated working-copy changes remain untouched.
 - No deployment or merge. Await owner review and separate authorization
   before backups, snapshots, canaries, remote ACL checks, stack startup,
   query verification and staged rollout. Appliances remain excluded.
+
+### 2026-12-23 UTC — Deepthot SSO roadmap scoped
+
+Author: ChatGPT (OpenAI).
+
+- Joy accepted entry-point-independent web SSO: both Homepage and direct
+  service URLs use Authentik to establish independent application sessions
+  against FreeIPA identities. Presentation work is deferred. Recorded D018
+  on work-log with [#136](https://github.com/denebeim/mostly-harmless/issues/136).
+- Created #137 (foundation), #138 (Heartogold reference), #139–#144
+  (PBS, TrueNAS, Mailcow, monitoring, HAOS, media inventory), #145
+  (SSH/IPA keys, Kerberos, sudo investigation), #146–#148 (IPA console,
+  Mastodon, NetBird). Parent checklist cross-references existing #52,
+  #123, #115 and #117; no competing claims taken. Board cards/status
+  could not be verified: connector lacks Projects and browser timed out.
+- No deployment, implementation, secrets, or main-branch changes. SSH
+  privilege-policy changes and a new certificate authority are not approved.
+- Next action: claim #137, inspect actual FreeIPA and Authentik state, verify
+  directory identity and session reuse before #138. Follow D012/D016 and
+  independent review/rollback per service.
