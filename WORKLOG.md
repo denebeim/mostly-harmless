@@ -3106,3 +3106,12 @@ proceed with deletion absent independent task-ownership evidence.
 Next action: Joy provides verifiable task ownership for the exact stopped guest
 or identifies a different disposable target, then the worker rechecks live
 inventory before any destructive operation.
+
+## 2026-12-25 — Authentik disposable rehearsal (#152)
+
+- **Objective/status:** Completed the authorized disposable Authentik rehearsal; submitted scoped PR #153 for review, with no merge or production rollout.
+- **Verified findings:** Read the refreshed #152 authorization: the identified prior task-owned VM could be replaced; fresh rehearsal-only DB/signing credentials were explicitly authorized; the exact stable image pin was specified. Verified the old target was absent after guarded deletion, checked a D009 application-range address against live Proxmox, managed hosts, Kea reservations/leases and BIND reverse lookup, then provisioned and verified the replacement. Docker/Compose were installed using existing automation. Authentik server, worker, PostgreSQL and Redis became healthy; readiness and initial setup/login interface returned HTTP 200. The first successful convergence and second identical run each reported zero changed tasks.
+- **Changes:** Commit `b73b050` on `codex/152-authentik-rehearsal` updates standalone Docker tag selection, rehearsal instructions and regression coverage. PR: https://github.com/denebeim/mostly-harmless/pull/153.
+- **Verification:** Full unittest discovery: 118 passed, 1 skipped. Focused tests passed; Authentik and Docker playbook syntax checks and whitespace check passed. Private rehearsal secrets remain outside Git and were not printed.
+- **Boundary/risk:** No production services, DNS, FreeIPA integrations or unrelated VMs were changed. Rehearsal VM is retained for review/acceptance. PR is pending owner review; no merge authorized or performed.
+- **Next action:** Joy reviews PR #153 and confirms acceptance; keep the rehearsal guest until directed otherwise.
