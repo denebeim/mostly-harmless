@@ -3057,3 +3057,28 @@ project-level and data directories. Ten focused tests pass; Services syntax
 check and `git diff --check` pass with existing inventory name warnings. No
 production command, deployment, merge, backup rehearsal, or runtime verification
 was performed. PR #150 remains open for review.
+
+## 2026-12-24 — Authentik disposable rehearsal #152 checkpoint
+
+Author: Zoo (OpenAI)
+
+Started an isolated worktree on `codex/152-authentik-rehearsal` from current
+`main` at `7e296908c755d6e3654601727ed5b009ab728cf`, with the pinned private
+submodule at `141342c3114a52ad355eefb8133458253b1fa2eb`. The issue-authorized
+read-only dynamic inventory returned 37 hosts and an existing stopped
+`authentik-rehearsal` entry. The issue prohibits reusing or changing an existing
+VM, so no VM, network, DNS or service was changed. The requested fresh target is
+blocked pending Joy resolving the name conflict and approving a distinct free
+VM ID/address. No IDs, addresses or credentials are recorded here.
+
+Updated `AUTHENTIK.md` with the guarded, private-inventory happy path and
+explicit blockers, and added an opt-in standalone-playbook regression test with
+the required test ignore exception. No role behavior changed. Authentik's
+public latest release endpoint returned `2026.11.1`. Full suite passed: 117
+tests, one skipped; standalone playbook syntax check and `git diff --check`
+passed. These are repository checks only; no deployment, login/health check,
+idempotence run or PR has been completed.
+
+Next action: wait for Joy to resolve the existing target-name conflict and
+provide/approve a distinct VM allocation and private declaration, then recheck
+live inventory and D009 before any provisioning.
