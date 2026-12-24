@@ -28,6 +28,5 @@ Record redacted command summaries and target/revision in #152. Do not register
 FreeIPA, applications, or production DNS, and do not reuse or alter an existing
 VM. Read-only inventory inspection found an existing `authentik-rehearsal`
 entry, so the target must not be reused. Provisioning is blocked until Joy
-resolves that name conflict and confirms a separate free VM ID/address, and
-until the approved controller inventory/access context is available. This
+resolves that name conflict and confirms a separate free VM ID/address. This
 procedure is documented but not yet operationally verified.
