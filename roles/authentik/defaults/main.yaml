@@ -8,6 +8,7 @@ authentik_certs_dir: "{{ authentik_project_dir }}/certs"
 authentik_runtime_uid: "1000"
 authentik_runtime_gid: "1000"
 authentik_runtime_user: authentik
+authentik_data_directory_mode: "0750"
 authentik_2025_12_media_migration_ready: false
 authentik_image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
 authentik_current_version: ""

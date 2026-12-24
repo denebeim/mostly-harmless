@@ -96,11 +96,58 @@ class AuthentikUpgradeTest(unittest.TestCase):
         self.assertEqual(defaults["authentik_data_dir"], "{{ authentik_project_dir }}/data")
         current = self.render("2025.12.6")
         self.assertIn('/srv/authentik/data:/data', current)
+        self.assertIn('/srv/authentik/data:/data', current.split('  worker:', 1)[1])
         self.assertNotIn('/srv/authentik:/data', current)
         self.assertNotIn('/srv/authentik/data/.envrc', current)
         self.assertIn("name: authentik_database", current)
         self.assertIn('/srv/authentik/custom-templates:/templates:ro', current)
         self.assertIn('/srv/authentik/certs:/certs:ro', current)
+
+    def test_mount_validation_handles_synthetic_inspection_layouts(self):
+        # Synthetic Docker inspection fixtures: destination=source, matching the
+        # role's docker inspect format. These are not production evidence.
+        server = (
+            "/media=/srv/synthetic/authentik/media\n"
+            "/templates=/srv/synthetic/authentik/templates\n"
+        )
+        worker = "/certs=/srv/synthetic/authentik/certs\n"
+        args = dict(
+            stage="legacy",
+            templates_source="/srv/synthetic/authentik/templates",
+            certs_source="/srv/synthetic/authentik/certs",
+            legacy_media_source="/srv/synthetic/authentik/media",
+            data_source="/srv/synthetic/authentik/data",
+        )
+        authentik_upgrade.validate_mounts(server, worker, **args)
+
+        with self.assertRaisesRegex(ValueError, "Server mount /media"):
+            authentik_upgrade.validate_mounts(
+                server.replace("/media=/srv/synthetic", "/srv/synthetic=/media"),
+                worker,
+                **args,
+            )
+        with self.assertRaisesRegex(ValueError, "Server mount /media"):
+            authentik_upgrade.validate_mounts(
+                server.replace("/media=/srv/synthetic/authentik/media\n", ""),
+                worker,
+                **args,
+            )
+        with self.assertRaisesRegex(ValueError, "Server mount /templates"):
+            authentik_upgrade.validate_mounts(
+                server.replace("/templates=", "/worker-templates="), worker, **args
+            )
+        with self.assertRaisesRegex(ValueError, "Worker mount /certs"):
+            authentik_upgrade.validate_mounts(server, "", **args)
+
+        current_server = (
+            "/data=/srv/synthetic/authentik/data\n"
+            "/templates=/srv/synthetic/authentik/templates\n"
+        )
+        authentik_upgrade.validate_mounts(current_server, worker, **{**args, "stage": "current"})
+        with self.assertRaisesRegex(ValueError, "Server mount /data"):
+            authentik_upgrade.validate_mounts(
+                current_server, worker, **{**args, "stage": "current", "data_source": "/srv/synthetic/wrong-data"}
+            )
 
     def test_pre_2025_10_compose_keeps_redis_and_legacy_media_mount(self):
         rendered = self.render("2025.8.6")

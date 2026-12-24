@@ -44,17 +44,33 @@ The role accepts explicit stage values from the private inventory. Ordinary Serv
    BACKUP_DIR="/home/authentik/backups/authentik-$(date -u +%Y%m%dT%H%M%SZ)"
    install -d -m 0700 "$BACKUP_DIR"
    SERVER_CID=$(docker ps -q --filter label=com.docker.compose.project=authentik --filter label=com.docker.compose.service=server)
+   WORKER_CID=$(docker ps -q --filter label=com.docker.compose.project=authentik --filter label=com.docker.compose.service=worker)
    POSTGRES_CID=$(docker ps -q --filter label=com.docker.compose.project=authentik --filter label=com.docker.compose.service=postgresql)
    test -n "$SERVER_CID" && test -n "$POSTGRES_CID"
    docker exec "$POSTGRES_CID" pg_dump -U authentik -d authentik -Fc > "$BACKUP_DIR/authentik.dump"
    docker exec "$POSTGRES_CID" pg_dumpall -U authentik --globals-only > "$BACKUP_DIR/postgres-globals.sql"
+   DATA_SOURCE=$(docker inspect "$SERVER_CID" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}')
    MEDIA_SOURCE=$(docker inspect "$SERVER_CID" --format '{{range .Mounts}}{{if eq .Destination "/media"}}{{.Source}}{{end}}{{end}}')
    TEMPLATE_SOURCE=$(docker inspect "$SERVER_CID" --format '{{range .Mounts}}{{if eq .Destination "/templates"}}{{.Source}}{{end}}{{end}}')
-   CERT_SOURCE=$(docker inspect "$SERVER_CID" --format '{{range .Mounts}}{{if eq .Destination "/certs"}}{{.Source}}{{end}}{{end}}')
-   test -n "$MEDIA_SOURCE" && test -n "$TEMPLATE_SOURCE" && test -n "$CERT_SOURCE"
-   test -d "$MEDIA_SOURCE" && test -d "$TEMPLATE_SOURCE" && test -d "$CERT_SOURCE"
-   tar --xattrs --acls --numeric-owner -cpf "$BACKUP_DIR/authentik-files.tar" -C / "$MEDIA_SOURCE" "$TEMPLATE_SOURCE" "$CERT_SOURCE" \
-      /home/authentik/deployments/authentik/compose.yaml \
+   CERT_SOURCE=
+   if test -n "$WORKER_CID"; then
+     CERT_SOURCE=$(docker inspect "$WORKER_CID" --format '{{range .Mounts}}{{if eq .Destination "/certs"}}{{.Source}}{{end}}{{end}}')
+   fi
+   if test -z "$CERT_SOURCE"; then
+     echo "worker /certs mount is required by the managed configuration" >&2
+     exit 1
+   fi
+   if test -n "$DATA_SOURCE"; then
+     test -d "$DATA_SOURCE"
+     FILE_SOURCES="$DATA_SOURCE"
+   else
+     test -n "$MEDIA_SOURCE" && test -d "$MEDIA_SOURCE"
+     FILE_SOURCES="$MEDIA_SOURCE"
+   fi
+   test -n "$TEMPLATE_SOURCE" && test -n "$CERT_SOURCE"
+   test -d "$TEMPLATE_SOURCE" && test -d "$CERT_SOURCE"
+   tar --xattrs --acls --numeric-owner -cpf "$BACKUP_DIR/authentik-files.tar" -C / "$FILE_SOURCES" "$TEMPLATE_SOURCE" "$CERT_SOURCE" \
+      /home/authentik/deployments/authentik/compose.managed.yaml \
       /home/authentik/deployments/authentik/.envrc
    pg_restore --list "$BACKUP_DIR/authentik.dump" >/dev/null
    test -s "$BACKUP_DIR/postgres-globals.sql"
@@ -71,7 +87,7 @@ The role accepts explicit stage values from the private inventory. Ordinary Serv
    MEDIA_SOURCE=$(docker inspect "$SERVER_CID" --format '{{range .Mounts}}{{if eq .Destination "/media"}}{{.Source}}{{end}}{{end}}')
    test -n "$SERVER_CID"
    test -d "$MEDIA_SOURCE"
-   install -d -o 1000 -g 1000 -m 0755 "$DATA/media"
+   install -d -o 1000 -g 1000 -m 0750 "$DATA/media"
    rsync -aHAX --numeric-ids "$MEDIA_SOURCE/" "$DATA/media/"
    rsync -aHAXn --numeric-ids --delete "$MEDIA_SOURCE/" "$DATA/media/"
    ```
