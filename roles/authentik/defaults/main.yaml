@@ -1,27 +1,33 @@
 ---
 authentik_manage: false
 authentik_project_dir: /opt/authentik
-authentik_data_dir: "{{ authentik_project_dir }}"
+authentik_data_dir: "{{ authentik_project_dir }}/data"
+authentik_legacy_media_dir: "{{ authentik_project_dir }}/media"
 authentik_image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
-authentik_upgrade_stage: deployed
+authentik_current_version: ""
+authentik_upgrade_stage: '2025.6'
 authentik_upgrade_stages:
-  deployed:
-    image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
-    redis_enabled: true
-    data_mount: legacy
-  current:
-    image: ghcr.io/goauthentik/server:2026.11.1
-    redis_enabled: false
-    data_mount: current
-  '2026.8': { image: ghcr.io/goauthentik/server:2026.8.7, redis_enabled: false, data_mount: current }
-  '2026.5': { image: ghcr.io/goauthentik/server:2026.5.10, redis_enabled: false, data_mount: current }
-  '2026.2': { image: ghcr.io/goauthentik/server:2026.2.7, redis_enabled: false, data_mount: current }
-  '2025.12': { image: ghcr.io/goauthentik/server:2025.12.6, redis_enabled: false, data_mount: current }
-  '2025.10': { image: ghcr.io/goauthentik/server:2025.10.4, redis_enabled: false, data_mount: legacy }
-  '2025.8': { image: ghcr.io/goauthentik/server:2025.8.6, redis_enabled: true, data_mount: legacy }
   '2025.6': { image: ghcr.io/goauthentik/server:2025.6.4, redis_enabled: true, data_mount: legacy }
+  '2025.8': { image: ghcr.io/goauthentik/server:2025.8.6, redis_enabled: true, data_mount: legacy }
+  '2025.10': { image: ghcr.io/goauthentik/server:2025.10.4, redis_enabled: false, data_mount: legacy }
+  '2025.12': { image: ghcr.io/goauthentik/server:2025.12.6, redis_enabled: false, data_mount: current }
+  '2026.2': { image: ghcr.io/goauthentik/server:2026.2.7, redis_enabled: false, data_mount: current }
+  '2026.5': { image: ghcr.io/goauthentik/server:2026.5.10, redis_enabled: false, data_mount: current }
+  '2026.8': { image: ghcr.io/goauthentik/server:2026.8.7, redis_enabled: false, data_mount: current }
+  '2026.11': { image: ghcr.io/goauthentik/server:2026.11.1, redis_enabled: false, data_mount: current }
+authentik_supported_versions:
+  - 2025.6.4
+  - 2025.8.6
+  - 2025.10.4
+  - 2025.12.6
+  - 2026.2.7
+  - 2026.5.10
+  - 2026.8.7
+  - 2026.11.1
 authentik_postgres_image: postgres:16-alpine
+authentik_postgres_volume: authentik_database
 authentik_redis_image: redis:alpine
+authentik_redis_volume: authentik_redis
 authentik_db_name: authentik
 authentik_db_user: authentik
 authentik_db_password: "{{ lookup('env', 'AUTHENTIK_DB_PASSWORD') }}"
@@ -29,3 +35,4 @@ authentik_secret_key: "{{ lookup('env', 'AUTHENTIK_SECRET_KEY') }}"
 authentik_http_port: 9000
 authentik_https_port: 9443
 authentik_worker_enabled: true
+authentik_outpost_mode: embedded

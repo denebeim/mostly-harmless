@@ -3,6 +3,8 @@
   hosts: "{{ authentik_host_group | default('services') }}"
   become: true
   gather_facts: false
+  vars_files:
+    - pii/services/authentik.yml
   roles:
     - role: authentik
       when: authentik_manage | bool

@@ -1,6 +1,6 @@
 # Authentik on Services
 
-`services.yaml` calls `authentik.yaml`. Enable deployment with `authentik_manage=true` in private inventory after preparing the target. Supply `AUTHENTIK_IMAGE` with a pinned Authentik image, `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_DB_PASSWORD` in the controller environment using direnv with a private `.envrc`, or set the corresponding variables through Ansible Vault. An ordinary Services run skips Authentik until the target opts in.
+`services.yaml` calls `authentik.yaml`. The private `pii/services/authentik.yml` inventory enables deployment and records the accepted version and effective non-secret settings. Supply `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_DB_PASSWORD` in the controller environment using direnv with a private `.envrc`, or set the corresponding variables through Ansible Vault. Credentials remain local.
 
 On a fresh host, prepare Docker and the Compose plugin before enabling the role. For an existing project, set `authentik_project_dir` and `authentik_data_dir` to the current paths and use its current image, database name, database user, password and signing key from the effective running configuration. Load the deployment's approved direnv environment before resolving its legacy Compose configuration. The fallback `.env` values can differ from the running credentials. Keep the existing signing key during adoption and plan any key rotation separately. Confirm that the existing named volumes are `authentik_database` and `authentik_redis`, that mounted application data is accounted for, and whether the worker should be enabled. Take a backup before the first apply. If the old containers are gone and their volumes remain, recover the existing project with its original settings before adopting it. The generated Compose file lives alongside the original, and existing credentials are checked before deployment. Outposts that require Docker API access need a separate configuration decision.
 
@@ -8,17 +8,99 @@ Use `--tags authentik --check` for targeted preview. For an isolated test, use t
 
 ## Authentik upgrade preparation (ticket #149)
 
-`roles/librechat` declares Eddie's Authentik application as **Eddie LibreChat**, slug `eddie`, with a confidential OAuth2/OIDC provider named **Provider for Eddie**. Its managed callback is `<librechat_url>/oauth/openid/callback`; access is limited by the configured group plus the explicitly configured extra user. See `librechat-authentik.yaml` and `roles/librechat/templates/authentik-provider.py.j2`. This identifies the repository-managed application; verify the live Authentik object and provider before rollout.
-
-The role accepts `authentik_upgrade_stage` values for explicit release pins. Keep one stage selected for one supervised run; do not loop unattended. The stage catalog starts with the reported 2025.6.4 and advances through latest patch releases in each official stream: 2025.8.6, 2025.10.4, 2025.12.6, 2026.2.7, 2026.5.10, 2026.8.7, then 2026.11.1. Confirm current stable and release-specific instructions immediately before each owner-approved step. The 2025.10+ stages omit Redis from the managed Compose definition; the existing Redis named volume is retained and never deleted. The 2025.12 transition requires checking duplicate group names and the local storage mount transition from `/media` to `/data/media` described in official notes. The role's newer-stage mapping mounts `authentik_data_dir` at `/data`; if its existing `media` directory is directly inside that root, it maps to `/data/media` without moving the files. Confirm the real mount/data layout first; do not blindly move or duplicate data. Do not apply this path until the effective live Compose paths, volumes, outposts, and current version have been reconciled with the private deployment configuration.
+The role accepts explicit stage values from the private inventory. Ordinary Services runs converge on its accepted stage; it must be advanced with the verified current version after each completed/approved release. The supported chain is 2025.6.4 → 2025.8.6 → 2025.10.4 → 2025.12.6 → 2026.2.7 → 2026.5.10 → 2026.8.7 → 2026.11.1. The role refuses downgrades and skips; same-version reconciliation is allowed. Joy approves the next version before the private desired stage is advanced. At 2025.10 Redis is omitted from Compose, while the existing named volume remains untouched. At 2025.12 the application data mount changes from `/media` to `/data/media`; the `/data` container mount must be backed by the dedicated `authentik_data_dir`, never by the deployment directory containing `.envrc` or Compose files. Confirm the existing `/media` host source from Docker inspection and copy its contents into the dedicated data directory before the first stage. Do not delete the original source.
 
 ### Owner-supervised stage procedure
 
-1. Confirm the current server, worker and all outpost versions in the Admin UI and container inventory. Stop if they disagree, the deployed image differs from the expected stage, or the actual Compose/data paths cannot be reconciled. Confirm that the live `Application` slug is `eddie` and that its provider, redirect URI and access bindings match the managed configuration. Do not print client secrets.
-2. Before **each** migration, verify a recoverable PBS backup and a consistent PostgreSQL backup, plus the Authentik data directory, effective Compose/configuration, and signing key. Authentik does not support downgrades; rollback means restoring the matching database, data, configuration and image together.
-3. Select exactly the next catalog key (for example `2025.8`) through the normal Services invocation, adding `-e authentik_upgrade_stage=2025.8` and `--tags authentik`. First run `--check`; review the rendered change for that stage. Joy approves each actual apply separately. Keep PostgreSQL on its existing image and volume; do not change database major version as part of this task.
-4. After the apply, inspect server and worker logs for completed migrations and errors; verify the health endpoint, Admin UI version, native emergency login, the `eddie` OIDC application/provider, and Mailcow login. Upgrade outposts in the same maintenance window and verify their versions. Stop on any failure; do not advance or attempt improvised repair.
-5. Before the 2025.12 stage, resolve duplicate group names and validate the `/media` to `/data/media` mount transition against the live mount. Preserve the existing data, signing key and credentials. Ensure existing host media files are visible under `/data/media` through the reviewed bind mount; do not perform a file move unless the actual host layout requires it and Joy separately approves that operation. For stages from 2025.10 onward, Redis is removed from Compose but its old volume is deliberately left untouched.
-6. Repeat one stage at a time through `2026.11.1`, checking that release's official notes first. Record the stage, target, evidence and owner approval in ticket #149. After the final stage, verify the final stable version and integrations; then reconcile the image pin and deployment configuration.
+1. On the Services host, inspect the actual Compose project, image and mount sources without printing environment variables or secrets:
+
+   ```sh
+   cd /home/authentik/deployments/authentik
+   SERVER_CID=$(docker ps -q --filter label=com.docker.compose.project=authentik --filter label=com.docker.compose.service=server)
+   test -n "$SERVER_CID"
+   docker inspect "$SERVER_CID" --format 'image={{.Config.Image}}{{range .Mounts}}{{printf "\n%s -> %s" .Source .Destination}}{{end}}'
+   docker ps --filter label=com.docker.compose.project=authentik --format '{{.Label "com.docker.compose.service"}} {{.Image}}'
+   docker volume inspect authentik_database authentik_redis
+   ```
+
+   Stop if the server does not report 2025.6.4, PostgreSQL is not `16-alpine` on `authentik_database`, Redis is absent/not using `authentik_redis`, or the live `/media` source differs from private `authentik_legacy_media_dir`. There must be no external outpost to upgrade; this deployment is embedded-outpost-only.
+2. Back up VM 202 to PBS and verify its snapshot exists:
+
+   ```sh
+   vzdump 202 --mode snapshot --storage pbs --compress zstd
+   pvesm list pbs --content backup --vmid 202
+   ```
+
+   Also make a restricted PostgreSQL and data backup on the Services host. Keep `AUTHENTIK_SECRET_KEY` and `AUTHENTIK_DB_PASSWORD` loaded only from the local secret environment; never place them in command arguments or output:
+
+   ```sh
+   set -eu
+   cd /home/authentik/deployments/authentik
+   umask 077
+   BACKUP_DIR="/home/authentik/backups/authentik-$(date -u +%Y%m%dT%H%M%SZ)"
+   install -d -m 0700 "$BACKUP_DIR"
+    POSTGRES_CID=$(docker ps -q --filter label=com.docker.compose.project=authentik --filter label=com.docker.compose.service=postgresql)
+    test -n "$POSTGRES_CID"
+    docker exec "$POSTGRES_CID" pg_dump -U authentik -d authentik -Fc > "$BACKUP_DIR/authentik.dump"
+    docker exec "$POSTGRES_CID" pg_dumpall -U authentik --globals-only > "$BACKUP_DIR/postgres-globals.sql"
+   tar --xattrs --acls --numeric-owner -cpf "$BACKUP_DIR/authentik-data.tar" -C /home/authentik/deployments/authentik data
+   pg_restore --list "$BACKUP_DIR/authentik.dump" >/dev/null
+   test -s "$BACKUP_DIR/postgres-globals.sql"
+   tar -tf "$BACKUP_DIR/authentik-data.tar" >/dev/null
+   ```
+
+3. Copy (do not move or delete) existing media to the isolated data directory after checking the inspected source is the expected old mount:
+
+   ```sh
+   set -eu
+   PROJECT=/home/authentik/deployments/authentik
+   DATA="$PROJECT/data"
+   SERVER_CID=$(docker ps -q --filter label=com.docker.compose.project=authentik --filter label=com.docker.compose.service=server)
+   MEDIA_SOURCE=$(docker inspect "$SERVER_CID" --format '{{range .Mounts}}{{if eq .Destination "/media"}}{{.Source}}{{end}}{{end}}')
+   test -n "$SERVER_CID"
+   test -d "$MEDIA_SOURCE"
+   install -d -o 1000 -g 1000 -m 0755 "$DATA/media"
+   rsync -aHAX --numeric-ids "$MEDIA_SOURCE/" "$DATA/media/"
+   rsync -aHAXn --numeric-ids --delete "$MEDIA_SOURCE/" "$DATA/media/"
+   ```
+
+   Review the dry-run output; it must show no missing source data. Existing media remains at its original path as a recovery copy. The new deployment mount is only `$PROJECT/data:/data`; `.envrc` and Compose files remain outside containers.
+4. Before an apply, run the ordinary Services playbook in check mode using the private stage already set to the next approved version. The inventory records the observed version and desired stage; do not pass an override to skip that guard:
+
+   ```sh
+   ansible-playbook services.yaml --check
+   ```
+
+   Apply only after Joy approves that one transition:
+
+   ```sh
+   ansible-playbook services.yaml
+   ```
+
+   The role's bounded `wait_timeout` and single ready-health retry task run inside this invocation. Do not poll with separate commands. On failure, collect one diagnostic bundle (`docker compose ... logs --no-color --tail=200`) and stop; do not advance. After successful verification, update private `authentik_current_version` to the observed image version and set `authentik_upgrade_stage` to exactly the next approved stage. Each normal Services run then converges on that one accepted stage.
+5. Verify in one bounded command invocation:
+
+   ```sh
+   cd /home/authentik/deployments/authentik
+   docker compose -p authentik -f compose.managed.yaml ps
+   docker compose -p authentik -f compose.managed.yaml logs --no-color --tail=200 server worker
+   curl --fail --silent --show-error --max-time 10 http://127.0.0.1:9000/-/health/ready/
+   ```
+
+   Then verify Admin UI version, native emergency login and existing Authentik registrations. Check Mailcow login and any other still-supported relying applications. Stop on failed migrations, health, login or preserved-registration checks. Do not advance to the next release without a new approval.
+6. Restore only with Joy's authorization. First stop the stack and save a diagnostic copy of the failed state; restore the PBS VM backup as a new VM ID for rehearsal, or use a reviewed in-place VM restore plan. For database-only restoration after selecting the matching pre-upgrade VM/files/configuration, use:
+
+   ```sh
+   cd /home/authentik/deployments/authentik
+    BACKUP_DIR=/home/authentik/backups/RESTORE_POINT
+    POSTGRES_CID=$(docker ps -q --filter label=com.docker.compose.project=authentik --filter label=com.docker.compose.service=postgresql)
+    test -n "$POSTGRES_CID"
+    docker compose -p authentik -f compose.managed.yaml stop server worker
+    docker exec "$POSTGRES_CID" dropdb -U authentik --if-exists authentik
+    docker exec "$POSTGRES_CID" createdb -U authentik -O authentik authentik
+    docker exec -i "$POSTGRES_CID" pg_restore -U authentik -d authentik --no-owner < "$BACKUP_DIR/authentik.dump"
+   ```
+
+   Restore the matching data archive and pinned Compose/image together before starting the server; never start the old image against a database already migrated by a newer release. Authentik does not support database downgrade. `RESTORE_POINT` must be replaced with the exact verified backup directory chosen before the operation.
 
 Official references: [upgrade guide](https://docs.goauthentik.io/install-config/upgrade/), [release notes](https://docs.goauthentik.io/releases/), and version-specific release pages linked there. The sequence above is a preparation plan, not authorization to deploy.

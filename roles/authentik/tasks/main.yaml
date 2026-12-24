@@ -4,8 +4,10 @@
     that:
       - authentik_upgrade_stage in authentik_upgrade_stages
       - authentik_upgrade_stages[authentik_upgrade_stage].image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
+      - authentik_current_version in authentik_supported_versions
       - authentik_db_password | length > 0
       - authentik_secret_key | length > 0
+      - authentik_supported_versions | length > 0
     fail_msg: Supply a pinned Authentik image and existing Authentik credentials for adoption or private credentials for a fresh installation.
   no_log: true
 
@@ -87,6 +89,47 @@
       loop_control:
         label: "{{ item.item }}"
 
+    - name: Inspect the currently running Authentik server image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - !unsafe '{{.Config.Image}}'
+          - "{{ authentik_live.results[0].stdout }}"
+      register: authentik_live_server_image
+      changed_when: false
+      check_mode: false
+
+    - name: Derive the currently running and requested Authentik versions
+      ansible.builtin.set_fact:
+        authentik_live_version: "{{ authentik_live_server_image.stdout | regex_replace('^.*:', '') }}"
+        authentik_target_version: "{{ authentik_upgrade_stages[authentik_upgrade_stage].image | regex_replace('^.*:', '') }}"
+
+    - name: Verify the running Authentik version is supported
+      ansible.builtin.assert:
+        that: authentik_live_version in authentik_supported_versions
+        fail_msg: The running image is not in the supported transition catalog; stop and reconcile before applying.
+
+    - name: Require the recorded Authentik version to match the running container
+      ansible.builtin.assert:
+        that:
+          - authentik_live_version == authentik_current_version
+        fail_msg: Reconcile the private current-version value with the running Authentik image before changing it.
+
+    - name: Validate that the requested Authentik transition is same-version or the next release
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/authentik_upgrade.py"
+          - "{{ authentik_live_version }}"
+          - "{{ authentik_target_version }}"
+      delegate_to: localhost
+      become: false
+      register: authentik_transition_check
+      changed_when: false
+      check_mode: false
+
     - name: Inspect the existing PostgreSQL image and data mount
       ansible.builtin.command:
         argv:
@@ -106,7 +149,7 @@
           - >-
             (authentik_live_postgres.stdout_lines[0] | regex_replace('^docker.io/library/', ''))
             == (authentik_postgres_image | regex_replace('^docker.io/library/', ''))
-          - authentik_live_postgres.stdout_lines[1] == 'authentik_database'
+          - authentik_live_postgres.stdout_lines[1] == authentik_postgres_volume
         fail_msg: Preserve the current PostgreSQL image and named volume or migrate them separately.
 
     - name: Check the existing Authentik signing key without displaying it
