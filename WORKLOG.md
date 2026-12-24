@@ -3089,3 +3089,20 @@ acceptance is blocked. A current roadmap item listing did not return an item
 matching #152, so the earlier In progress report could not be verified; no
 replacement card was created. Zoo released the active claim in the issue
 checkpoint pending Joy's allocation decision.
+
+## 2026-12-24 — Authentik rehearsal ownership verification blocker
+
+Author: Zoo (OpenAI)
+
+Joy revised #152 to authorize destroying a prior task-owned rehearsal guest.
+Refreshed the issue, D009, branch and pinned submodule, then queried live
+inventory read-only. There is exactly one host with the reserved name and it is
+stopped, but its inventory tag is `monitoring`; it has no task/issue ownership
+metadata or description. This conflicts with the explicit issue requirement to
+verify task ownership rather than act on the name alone. No VM or disk was
+deleted or changed. #152 now records the blocker and claim release. Do not
+proceed with deletion absent independent task-ownership evidence.
+
+Next action: Joy provides verifiable task ownership for the exact stopped guest
+or identifies a different disposable target, then the worker rechecks live
+inventory before any destructive operation.
