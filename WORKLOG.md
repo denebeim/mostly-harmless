@@ -2975,3 +2975,26 @@ Author: ChatGPT (OpenAI).
 - Next action: claim #137, inspect actual FreeIPA and Authentik state, verify
   directory identity and session reuse before #138. Follow D012/D016 and
   independent review/rollback per service.
+
+### 2026-12-24 UTC — Authentik staged upgrade preparation (#149)
+
+Author: Zoo (OpenAI).
+
+- In the isolated `codex/149-authentik-upgrade` worktree, added explicit
+  Authentik stage image pins from the reported 2025.6.4 baseline through
+  2026.11.1. The managed Compose template keeps Redis for 2025.6/2025.8,
+  removes the service after 2025.10 without deleting its volume, and uses the
+  `/data` mount from 2025.12. `AUTHENTIK.md` documents owner-supervised stage
+  backups, release checks, restore boundaries and stop conditions.
+- Repository-managed Eddie Authentik app is `Eddie LibreChat` (slug `eddie`),
+  using confidential OIDC provider `Provider for Eddie`; this is a code finding,
+  not live verification. Official Authentik upgrade and release guidance was
+  checked; version-specific instructions and database backup/no-downgrade
+  warnings are linked in the guide.
+- Focused test run: 15 passed and 12 subtests passed; syntax checks passed for
+  all eight stage choices; synthetic legacy/current Compose renders pass
+  `docker compose config --quiet`; `git diff --check` passes. No production
+  operations. The effective live Authentik image/config remains unverified.
+- Next action: review the staged diff and exact private deployment state before
+  any rollout; Joy approves each migration separately. PR review remains
+  required before integration.
