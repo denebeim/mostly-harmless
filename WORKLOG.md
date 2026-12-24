@@ -3016,3 +3016,24 @@ upgrade, merge, or deployment was performed. Outstanding: finish runbook command
 review, validate actual inventory composition and Compose rendering, inspect
 final diffs, publish private submodule first and then parent PR, update #149 and
 PR #150, and move the existing card to Acceptance only after remaining checks.
+
+## 2026-12-24 — Authentik #149 review corrections published
+
+Published parent commit `026f9ed44494a881a29adc57ff63ee12718f2dfe` to the existing
+PR #150 branch. It explicitly allows the release validator under the scripts
+ignore rules and includes the single-catalog transition validator, server and
+worker version preflight, retained template/certificate mounts, guarded
+2025.12 media readiness/ownership checks, Authentik-only tags, and revised
+backup/restore guidance. Private settings remain pinned at
+`cc57a54c5d5161fd27e897e392ba2dcb36c2122c`.
+
+A fresh parent checkout was created. Initial recursive submodule initialization
+failed because Git's HTTPS fetch could not authenticate to the private PII
+repository; retrying with SSH transport fetched the pinned private revision.
+From the clean checkout with pinned submodule initialized, 9 focused tests and
+syntax checks for `authentik.yaml` and `services.yaml` passed; `git diff --check`
+passed. Existing inventory group-name warnings remain. No two-run Ansible
+idempotence test, disposable-target execution, media content comparison, backup
+restore rehearsal, or live Authentik integration verification was performed.
+These runtime checks remain pending owner supervision before a version change.
+No merge or production deployment occurred. Next action: owner review of PR #150.
