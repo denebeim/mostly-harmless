@@ -2,20 +2,20 @@
 - name: Verify Authentik has a database password and application signing key
   ansible.builtin.assert:
     that:
-      - authentik_upgrade_stage in authentik_upgrade_stages
-      - authentik_upgrade_stages[authentik_upgrade_stage].image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
-      - authentik_current_version in authentik_supported_versions
+      - authentik_upgrade_stage in (authentik_upgrade_catalog.values() | map(attribute="stage") | list)
+      - (authentik_upgrade_catalog.values() | selectattr('stage', 'equalto', authentik_upgrade_stage) | first).image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
+      - authentik_current_version in authentik_upgrade_catalog
       - authentik_db_password | length > 0
       - authentik_secret_key | length > 0
-      - authentik_supported_versions | length > 0
+      - authentik_upgrade_catalog | length > 0
     fail_msg: Supply a pinned Authentik image and existing Authentik credentials for adoption or private credentials for a fresh installation.
   no_log: true
 
 - name: Select the requested Authentik upgrade stage
   ansible.builtin.set_fact:
-    authentik_image: "{{ authentik_upgrade_stages[authentik_upgrade_stage].image }}"
-    authentik_redis_enabled: "{{ authentik_upgrade_stages[authentik_upgrade_stage].redis_enabled }}"
-    authentik_data_mount: "{{ authentik_upgrade_stages[authentik_upgrade_stage].data_mount }}"
+    authentik_image: "{{ (authentik_upgrade_catalog.values() | selectattr('stage', 'equalto', authentik_upgrade_stage) | first).image }}"
+    authentik_redis_enabled: "{{ (authentik_upgrade_catalog.values() | selectattr('stage', 'equalto', authentik_upgrade_stage) | first).redis_enabled }}"
+    authentik_data_mount: "{{ (authentik_upgrade_catalog.values() | selectattr('stage', 'equalto', authentik_upgrade_stage) | first).data_mount }}"
 
 - name: Locate the current Authentik Compose project
   ansible.builtin.command:
@@ -67,7 +67,7 @@
 - name: Validate adoption against the running Authentik services
   when: authentik_existing_project.stdout_lines | length > 0
   block:
-    - name: Find the existing Authentik server and database
+    - name: Find the existing Authentik server, worker, and database
       ansible.builtin.command:
         argv:
           - docker
@@ -76,12 +76,12 @@
           - label=com.docker.compose.project=authentik
           - "--filter=label=com.docker.compose.service={{ item }}"
           - --quiet
-      loop: [server, postgresql]
+      loop: "{{ ['server', 'postgresql'] + (['worker'] if authentik_worker_enabled | bool else []) }}"
       register: authentik_live
       changed_when: false
       check_mode: false
 
-    - name: Require a running server and database for adoption
+    - name: Require running Authentik server, worker, and database for adoption
       ansible.builtin.assert:
         that: item.stdout_lines | length == 1
         fail_msg: Resolve the current Authentik project state before adopting it.
@@ -89,26 +89,33 @@
       loop_control:
         label: "{{ item.item }}"
 
-    - name: Inspect the currently running Authentik server image
+    - name: Inspect the currently running Authentik service images
       ansible.builtin.command:
         argv:
           - docker
           - inspect
           - --format
           - !unsafe '{{.Config.Image}}'
-          - "{{ authentik_live.results[0].stdout }}"
-      register: authentik_live_server_image
+          - "{{ item.stdout }}"
+      loop: "{{ authentik_live.results | selectattr('item', 'in', ['server', 'worker']) | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: authentik_live_app_images
       changed_when: false
       check_mode: false
 
     - name: Derive the currently running and requested Authentik versions
       ansible.builtin.set_fact:
-        authentik_live_version: "{{ authentik_live_server_image.stdout | regex_replace('^.*:', '') }}"
-        authentik_target_version: "{{ authentik_upgrade_stages[authentik_upgrade_stage].image | regex_replace('^.*:', '') }}"
+        authentik_live_versions: "{{ authentik_live_app_images.results | map(attribute='stdout') | map('regex_replace', '^.*:', '') | unique | list }}"
+        authentik_live_version: "{{ authentik_live_app_images.results[0].stdout | regex_replace('^.*:', '') }}"
+        authentik_target_version: "{{ (authentik_upgrade_catalog.values() | selectattr('stage', 'equalto', authentik_upgrade_stage) | first).image | regex_replace('^.*:', '') }}"
 
     - name: Verify the running Authentik version is supported
       ansible.builtin.assert:
-        that: authentik_live_version in authentik_supported_versions
+        that:
+          - authentik_live_version in (authentik_upgrade_catalog.keys() | list)
+          - authentik_live_versions | length == 1
+          - authentik_live_app_images.results | length == (2 if authentik_worker_enabled | bool else 1)
         fail_msg: The running image is not in the supported transition catalog; stop and reconcile before applying.
 
     - name: Require the recorded Authentik version to match the running container
@@ -126,7 +133,6 @@
           - "{{ authentik_target_version }}"
       delegate_to: localhost
       become: false
-      register: authentik_transition_check
       changed_when: false
       check_mode: false
 
@@ -137,7 +143,7 @@
           - inspect
           - --format
           - !unsafe '{{println .Config.Image}}{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}'
-          - "{{ authentik_live.results[1].stdout }}"
+          - "{{ (authentik_live.results | selectattr('item', 'equalto', 'postgresql') | first).stdout }}"
       register: authentik_live_postgres
       changed_when: false
       check_mode: false
@@ -151,6 +157,84 @@
             == (authentik_postgres_image | regex_replace('^docker.io/library/', ''))
           - authentik_live_postgres.stdout_lines[1] == authentik_postgres_volume
         fail_msg: Preserve the current PostgreSQL image and named volume or migrate them separately.
+
+    - name: Inspect existing application mount sources before mutation
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - !unsafe '{{range .Mounts}}{{printf "%s=%s\n" .Destination .Source}}{{end}}'
+          - "{{ (authentik_live.results | selectattr('item', 'equalto', 'server') | first).stdout }}"
+      register: authentik_live_mounts
+      changed_when: false
+      check_mode: false
+
+    - name: Require configured template and certificate sources to match live mounts
+      ansible.builtin.assert:
+        that:
+          - "(authentik_custom_templates_dir ~ '=/templates') in authentik_live_mounts.stdout"
+          - "(authentik_certs_dir ~ '=/certs') in authentik_live_mounts.stdout"
+          - "(authentik_legacy_media_dir ~ '=/media') in authentik_live_mounts.stdout or authentik_target_version == authentik_live_version"
+        fail_msg: Reconcile the existing /media and /templates host sources before applying Authentik changes.
+
+    - name: Require a guarded media copy before crossing the 2025.12 /data boundary
+      ansible.builtin.assert:
+        that:
+          - authentik_2025_12_media_migration_ready | bool
+          - authentik_data_dir != authentik_project_dir
+        fail_msg: Set migration readiness only after a verified copy of existing /media data into dedicated data/media; keep the source intact.
+      when:
+        - authentik_live_version != authentik_target_version
+        - (authentik_upgrade_catalog.keys() | list).index(authentik_live_version) < (authentik_upgrade_catalog.keys() | list).index('2025.12.6')
+        - (authentik_upgrade_catalog.keys() | list).index(authentik_target_version) >= (authentik_upgrade_catalog.keys() | list).index('2025.12.6')
+
+    - name: Verify copied media exists before the 2025.12 /data boundary
+      ansible.builtin.stat:
+        path: "{{ authentik_data_dir }}/media"
+      register: authentik_migrated_media
+      when:
+        - authentik_live_version != authentik_target_version
+        - (authentik_upgrade_catalog.keys() | list).index(authentik_live_version) < (authentik_upgrade_catalog.keys() | list).index('2025.12.6')
+        - (authentik_upgrade_catalog.keys() | list).index(authentik_target_version) >= (authentik_upgrade_catalog.keys() | list).index('2025.12.6')
+
+    - name: Require a prepared media destination before crossing the storage boundary
+      ansible.builtin.assert:
+        that:
+          - authentik_migrated_media.stat.exists
+          - authentik_migrated_media.stat.isdir
+          - authentik_migrated_media.stat.pw_name == authentik_runtime_user
+          - authentik_migrated_media.stat.mode == '0750'
+        fail_msg: Copy and verify existing media with Authentik runtime ownership before the 2025.12 transition.
+      when:
+        - authentik_live_version != authentik_target_version
+        - (authentik_upgrade_catalog.keys() | list).index(authentik_live_version) < (authentik_upgrade_catalog.keys() | list).index('2025.12.6')
+        - (authentik_upgrade_catalog.keys() | list).index(authentik_target_version) >= (authentik_upgrade_catalog.keys() | list).index('2025.12.6')
+
+    - name: Require valid custom-template and certificate mount sources
+      ansible.builtin.assert:
+        that:
+          - authentik_custom_templates_dir | length > 1
+          - authentik_certs_dir | length > 1
+          - authentik_custom_templates_dir != authentik_data_dir
+          - authentik_certs_dir != authentik_data_dir
+        fail_msg: Keep existing /templates and /certs host paths separate from the new /data directory.
+
+    - name: Validate retained custom-template and certificate mounts exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ authentik_custom_templates_dir }}"
+        - "{{ authentik_certs_dir }}"
+      register: authentik_existing_mount_paths
+
+    - name: Stop if retained custom-template or certificate mounts are missing
+      ansible.builtin.assert:
+        that: item.stat.exists and item.stat.isdir
+        fail_msg: Restore the existing custom-template and certificate source directories before deployment.
+      loop: "{{ authentik_existing_mount_paths.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Check the existing Authentik signing key without displaying it
       ansible.builtin.command:
@@ -216,28 +300,59 @@
     mode: "0750"
   when: not authentik_existing_project.stdout_lines
 
-- name: Look up current Authentik data directory ownership
-  ansible.builtin.stat:
-    path: "{{ authentik_data_dir }}/{{ item.name }}"
-  loop:
-    - { name: media, owner: "1000", group: "1000" }
-    - { name: custom-templates, owner: root, group: root }
-    - { name: certs, owner: "1000", group: "1000" }
-  register: authentik_data_directories
-
-- name: Create missing Authentik data directories
+- name: Ensure dedicated Authentik data root exists with runtime ownership
   ansible.builtin.file:
-    path: "{{ authentik_data_dir }}/{{ item.item.name }}"
+    path: "{{ authentik_data_dir }}"
     state: directory
-    owner: "{{ item.item.owner }}"
-    group: "{{ item.item.group }}"
-    mode: "0755"
-  loop: "{{ authentik_data_directories.results }}"
-  loop_control:
-    label: "{{ item.item.name }}"
+    owner: "{{ authentik_runtime_uid }}"
+    group: "{{ authentik_runtime_gid }}"
+    mode: "0750"
+  when: not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+
+- name: Ensure dedicated media path exists for post-2025.12 Authentik
+  ansible.builtin.file:
+    path: "{{ authentik_data_dir }}/media"
+    state: directory
+    owner: "{{ authentik_runtime_uid }}"
+    group: "{{ authentik_runtime_gid }}"
+    mode: "0750"
   when:
-    - not item.stat.exists
+    - authentik_data_mount == 'current'
     - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+
+- name: Ensure retained project-level templates and certificates remain mounted
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+  loop:
+    - { path: "{{ authentik_custom_templates_dir }}", label: templates }
+    - { path: "{{ authentik_certs_dir }}", label: certs }
+  register: authentik_retained_mounts
+  loop_control:
+    label: "{{ item.label }}"
+
+- name: Refuse to replace missing retained Authentik mounts with empty directories
+  ansible.builtin.assert:
+    that: item.stat.exists and item.stat.isdir
+    fail_msg: Restore the existing Authentik {{ item.item.label }} mount before applying.
+  loop: "{{ authentik_retained_mounts.results }}"
+  loop_control:
+    label: "{{ item.item.label }}"
+
+- name: Check required Authentik backup and migration client tools
+  ansible.builtin.command:
+    argv: [sh, -c, "command -v rsync >/dev/null && command -v tar >/dev/null && command -v docker >/dev/null"]
+  changed_when: false
+  check_mode: false
+  when: authentik_data_mount == 'current' or authentik_2025_12_media_migration_ready | bool
+
+- name: Validate custom-template and certificate ownership modes before deployment
+  ansible.builtin.assert:
+    that:
+      - authentik_custom_templates_dir != authentik_data_dir
+      - authentik_certs_dir != authentik_data_dir
+      - authentik_runtime_uid | string == '1000'
+      - authentik_runtime_gid | string == '1000'
+    fail_msg: Keep retained project-level mounts separate and use Authentik's runtime UID/GID for data.
 
 - name: Render managed Authentik Compose configuration beside the legacy file
   ansible.builtin.template:

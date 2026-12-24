@@ -1,5 +1,5 @@
-import json
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -19,7 +19,7 @@ class AuthentikUpgradeTest(unittest.TestCase):
         self.root = ROOT
         self.stages = yaml.safe_load(
             (self.root / "roles/authentik/defaults/main.yaml").read_text()
-        )["authentik_upgrade_stages"]
+        )["authentik_upgrade_catalog"]
         self.template = jinja2.Environment(
             loader=jinja2.FileSystemLoader(
                 str(self.root / "roles/authentik/templates")
@@ -29,8 +29,8 @@ class AuthentikUpgradeTest(unittest.TestCase):
         self.template.filters["combine"] = lambda left, right: {**left, **right}
         self.template.filters["bool"] = bool
 
-    def render(self, stage):
-        values = self.stages[stage]
+    def render(self, version):
+        values = self.stages[version]
         return self.template.get_template("compose.yaml.j2").render(
             authentik_secret_key="synthetic-secret",
             authentik_db_password="synthetic-password",
@@ -46,6 +46,8 @@ class AuthentikUpgradeTest(unittest.TestCase):
             authentik_data_mount=values["data_mount"],
             authentik_data_dir="/srv/authentik/data",
             authentik_legacy_media_dir="/srv/authentik/media",
+            authentik_custom_templates_dir="/srv/authentik/custom-templates",
+            authentik_certs_dir="/srv/authentik/certs",
             authentik_postgres_volume="authentik_database",
             authentik_redis_volume="authentik_redis",
         )
@@ -54,16 +56,7 @@ class AuthentikUpgradeTest(unittest.TestCase):
         self.assertEqual(
             [
                 self.stages[key]["image"].rsplit(":", 1)[1]
-                for key in (
-                    "2025.6",
-                    "2025.8",
-                    "2025.10",
-                    "2025.12",
-                    "2026.2",
-                    "2026.5",
-                    "2026.8",
-                    "2026.11",
-                )
+                for key in self.stages
             ],
             [
                 "2025.6.4",
@@ -78,12 +71,13 @@ class AuthentikUpgradeTest(unittest.TestCase):
         )
 
     def test_transition_guard_allows_same_or_next_and_rejects_skip_or_downgrade(self):
+        versions = tuple(self.stages)
         self.assertEqual(
-            authentik_upgrade.validate_transition("2025.6.4", "2025.6.4"),
+            authentik_upgrade.validate_transition("2025.6.4", "2025.6.4", versions),
             "same-version reconciliation",
         )
         self.assertEqual(
-            authentik_upgrade.validate_transition("2025.6.4", "2025.8.6"),
+            authentik_upgrade.validate_transition("2025.6.4", "2025.8.6", versions),
             "next release transition",
         )
         for current, target in (
@@ -93,43 +87,61 @@ class AuthentikUpgradeTest(unittest.TestCase):
         ):
             with self.subTest(current=current, target=target):
                 with self.assertRaises(ValueError):
-                    authentik_upgrade.validate_transition(current, target)
+                    authentik_upgrade.validate_transition(current, target, versions)
 
     def test_storage_mount_uses_only_dedicated_data_directory(self):
         defaults = yaml.safe_load(
             (self.root / "roles/authentik/defaults/main.yaml").read_text()
         )
-        self.assertEqual(
-            defaults["authentik_data_dir"], "{{ authentik_project_dir }}/data"
-        )
-        current = self.render("2025.12")
+        self.assertEqual(defaults["authentik_data_dir"], "{{ authentik_project_dir }}/data")
+        current = self.render("2025.12.6")
         self.assertIn('/srv/authentik/data:/data', current)
         self.assertNotIn('/srv/authentik:/data', current)
         self.assertNotIn('/srv/authentik/data/.envrc', current)
         self.assertIn("name: authentik_database", current)
+        self.assertIn('/srv/authentik/custom-templates:/templates:ro', current)
+        self.assertIn('/srv/authentik/certs:/certs:ro', current)
 
     def test_pre_2025_10_compose_keeps_redis_and_legacy_media_mount(self):
-        rendered = self.render("2025.8")
+        rendered = self.render("2025.8.6")
         self.assertIn("redis:/data", rendered)
         self.assertIn("AUTHENTIK_REDIS__HOST", rendered)
         self.assertIn('/srv/authentik/media:/media', rendered)
         self.assertIn("name: authentik_redis", rendered)
 
     def test_2025_10_removes_redis_without_changing_legacy_media_mount(self):
-        rendered = self.render("2025.10")
+        rendered = self.render("2025.10.4")
         self.assertNotIn("redis:/data", rendered)
         self.assertNotIn("AUTHENTIK_REDIS__HOST", rendered)
         self.assertIn('/srv/authentik/media:/media', rendered)
         self.assertNotIn("name: authentik_redis", rendered)
 
     def test_2025_12_uses_data_mount_and_no_redis(self):
-        rendered = self.render("2025.12")
+        rendered = self.render("2025.12.6")
         self.assertNotIn("redis:/data", rendered)
         self.assertIn('/srv/authentik/data:/data', rendered)
         self.assertNotIn('/srv/authentik/media:/media', rendered)
 
     def test_rendering_is_idempotent(self):
-        self.assertEqual(self.render("2025.8"), self.render("2025.8"))
+        self.assertEqual(self.render("2025.8.6"), self.render("2025.8.6"))
+
+    def test_transition_helper_reads_same_catalog_as_role(self):
+        loaded = authentik_upgrade.load_catalog(
+            self.root / "roles/authentik/defaults/main.yaml"
+        )
+        self.assertEqual(tuple(loaded), tuple(self.stages))
+
+    def test_script_is_not_ignored(self):
+        import subprocess
+
+        result = subprocess.run(
+            ["git", "check-ignore", "scripts/authentik_upgrade.py"],
+            cwd=self.root,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
 
 
 if __name__ == "__main__":

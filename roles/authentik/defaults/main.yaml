@@ -3,27 +3,24 @@ authentik_manage: false
 authentik_project_dir: /opt/authentik
 authentik_data_dir: "{{ authentik_project_dir }}/data"
 authentik_legacy_media_dir: "{{ authentik_project_dir }}/media"
+authentik_custom_templates_dir: "{{ authentik_project_dir }}/custom-templates"
+authentik_certs_dir: "{{ authentik_project_dir }}/certs"
+authentik_runtime_uid: "1000"
+authentik_runtime_gid: "1000"
+authentik_runtime_user: authentik
+authentik_2025_12_media_migration_ready: false
 authentik_image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
 authentik_current_version: ""
 authentik_upgrade_stage: '2025.6'
-authentik_upgrade_stages:
-  '2025.6': { image: ghcr.io/goauthentik/server:2025.6.4, redis_enabled: true, data_mount: legacy }
-  '2025.8': { image: ghcr.io/goauthentik/server:2025.8.6, redis_enabled: true, data_mount: legacy }
-  '2025.10': { image: ghcr.io/goauthentik/server:2025.10.4, redis_enabled: false, data_mount: legacy }
-  '2025.12': { image: ghcr.io/goauthentik/server:2025.12.6, redis_enabled: false, data_mount: current }
-  '2026.2': { image: ghcr.io/goauthentik/server:2026.2.7, redis_enabled: false, data_mount: current }
-  '2026.5': { image: ghcr.io/goauthentik/server:2026.5.10, redis_enabled: false, data_mount: current }
-  '2026.8': { image: ghcr.io/goauthentik/server:2026.8.7, redis_enabled: false, data_mount: current }
-  '2026.11': { image: ghcr.io/goauthentik/server:2026.11.1, redis_enabled: false, data_mount: current }
-authentik_supported_versions:
-  - 2025.6.4
-  - 2025.8.6
-  - 2025.10.4
-  - 2025.12.6
-  - 2026.2.7
-  - 2026.5.10
-  - 2026.8.7
-  - 2026.11.1
+authentik_upgrade_catalog:
+  2025.6.4: { stage: '2025.6', image: ghcr.io/goauthentik/server:2025.6.4, redis_enabled: true, data_mount: legacy }
+  2025.8.6: { stage: '2025.8', image: ghcr.io/goauthentik/server:2025.8.6, redis_enabled: true, data_mount: legacy }
+  2025.10.4: { stage: '2025.10', image: ghcr.io/goauthentik/server:2025.10.4, redis_enabled: false, data_mount: legacy }
+  2025.12.6: { stage: '2025.12', image: ghcr.io/goauthentik/server:2025.12.6, redis_enabled: false, data_mount: current }
+  2026.2.7: { stage: '2026.2', image: ghcr.io/goauthentik/server:2026.2.7, redis_enabled: false, data_mount: current }
+  2026.5.10: { stage: '2026.5', image: ghcr.io/goauthentik/server:2026.5.10, redis_enabled: false, data_mount: current }
+  2026.8.7: { stage: '2026.8', image: ghcr.io/goauthentik/server:2026.8.7, redis_enabled: false, data_mount: current }
+  2026.11.1: { stage: '2026.11', image: ghcr.io/goauthentik/server:2026.11.1, redis_enabled: false, data_mount: current }
 authentik_postgres_image: postgres:16-alpine
 authentik_postgres_volume: authentik_database
 authentik_redis_image: redis:alpine

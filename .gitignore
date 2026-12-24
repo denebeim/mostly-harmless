@@ -285,6 +285,7 @@ __marimo__/
 !/scripts/
 /scripts/*
 !/scripts/log-session.py
+!/scripts/authentik_upgrade.py
 
 !/HANDOFF.md
 !/HERMES-DESKTOP.md

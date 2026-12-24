@@ -54,7 +54,7 @@ services:
 {% else %}
       - {{ (authentik_legacy_media_dir ~ ':/media') | to_json }}
 {% endif %}
-      - {{ (authentik_data_dir ~ '/custom-templates:/templates') | to_json }}
+      - {{ (authentik_custom_templates_dir ~ ':/templates:ro') | to_json }}
 {% if authentik_worker_enabled | bool %}
   worker:
     image: {{ authentik_image }}
@@ -74,8 +74,8 @@ services:
 {% else %}
       - {{ (authentik_legacy_media_dir ~ ':/media') | to_json }}
 {% endif %}
-      - {{ (authentik_data_dir ~ '/custom-templates:/templates') | to_json }}
-      - {{ (authentik_data_dir ~ '/certs:/certs') | to_json }}
+      - {{ (authentik_custom_templates_dir ~ ':/templates:ro') | to_json }}
+      - {{ (authentik_certs_dir ~ ':/certs:ro') | to_json }}
 {% endif %}
 volumes:
   database:

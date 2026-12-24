@@ -71,3 +71,4 @@
     - role: services/kea
 
 - ansible.builtin.import_playbook: authentik.yaml
+  tags: [authentik]

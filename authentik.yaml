@@ -9,3 +9,4 @@
     - role: authentik
       when: authentik_manage | bool
       tags: [authentik]
+  tags: [authentik]
