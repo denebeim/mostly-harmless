@@ -3037,3 +3037,23 @@ idempotence test, disposable-target execution, media content comparison, backup
 restore rehearsal, or live Authentik integration verification was performed.
 These runtime checks remain pending owner supervision before a version change.
 No merge or production deployment occurred. Next action: owner review of PR #150.
+
+## 2026-12-24 — Authentik mount regression corrections for PR #150
+
+Author: OpenAI Codex
+
+Continued the narrowly scoped #149 corrections on `codex/149-authentik-upgrade`.
+The role now uses the shared validator in `scripts/authentik_upgrade.py` for
+server/worker-specific mount inspection and stage-specific `/media` versus
+`/data` checks. Synthetic regression fixtures exercise valid mounts, reversed
+source/destination, missing mounts, incorrect service placement, and legacy vs
+current stages. These fixtures are synthetic; they are not production inspection
+evidence and do not establish runtime verification.
+
+The runbook now sources `/certs` from the worker, archives the managed
+`compose.managed.yaml`, selects media or data sources by stage, and uses mode
+0750 consistent with the role for migrated media. Fresh installs create required
+project-level and data directories. Ten focused tests pass; Services syntax
+check and `git diff --check` pass with existing inventory name warnings. No
+production command, deployment, merge, backup rehearsal, or runtime verification
+was performed. PR #150 remains open for review.
