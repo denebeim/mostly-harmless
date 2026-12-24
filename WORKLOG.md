@@ -2998,3 +2998,21 @@ Author: Zoo (OpenAI).
 - Next action: review the staged diff and exact private deployment state before
   any rollout; Joy approves each migration separately. PR review remains
   required before integration.
+
+## 2026-12-24 — Authentik #149 review corrections (in progress)
+
+Objective: continue PR #150 on `codex/149-authentik-upgrade` and address the
+owner's deployment-safety review without merging or deploying. Implemented a
+programmatic version-transition guard (same or adjacent release only), isolated
+`/data` storage, explicit existing database/Redis volume names, private
+non-secret Services settings at the stated current version `2025.6.4`, and
+updated runbook backup/restore examples. Removed LibreChat from the upgrade
+acceptance narrative; the separate cleanup issue #151 remains out of scope.
+
+Verified: focused Authentik tests pass (7 tests); `authentik.yaml` and
+`services.yaml` syntax checks pass; `git diff --check` passes. Syntax checks
+emit existing inventory group-name warnings. No live production command,
+upgrade, merge, or deployment was performed. Outstanding: finish runbook command
+review, validate actual inventory composition and Compose rendering, inspect
+final diffs, publish private submodule first and then parent PR, update #149 and
+PR #150, and move the existing card to Acceptance only after remaining checks.
