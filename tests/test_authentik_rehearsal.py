@@ -15,6 +15,11 @@ class AuthentikRehearsalTest(unittest.TestCase):
         self.assertEqual(playbook[0]["roles"][0]["when"], "authentik_manage | bool")
         self.assertIn("authentik", playbook[0]["roles"][0]["tags"])
 
+    def test_docker_playbook_accepts_declared_tag_for_single_vm_rehearsal(self):
+        playbook = yaml.safe_load((ROOT / "install_docker.yaml").read_text())
+        role = playbook[0]["roles"][0]
+        self.assertIn("'docker' in (vm.tags | default([]))", role["when"])
+
 
 if __name__ == "__main__":
     unittest.main()

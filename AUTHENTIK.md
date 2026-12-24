@@ -21,12 +21,21 @@ private inventory group; do not enable Authentik on `services.yaml`.
 The reproducible happy path is: provision one newly allocated clean guest with
 the existing VM automation (2 vCPU, 4 GiB RAM, 20 GiB disk maximum); install
 Docker and Compose using the approved existing automation; set the private
-`authentik_manage`, host-group and credentials; run `authentik.yaml` once; check
-all Compose containers are healthy and the guest's `http://<private-address>:9000/`
-login page responds; run the same playbook again and require zero changed tasks.
-Record redacted command summaries and target/revision in #152. Do not register
-FreeIPA, applications, or production DNS, and do not reuse or alter an existing
-VM. Read-only inventory inspection found an existing `authentik-rehearsal`
-entry, so the target must not be reused. Provisioning is blocked until Joy
-resolves that name conflict and confirms a separate free VM ID/address. This
-procedure is documented but not yet operationally verified.
+`authentik_manage`, host-group and rehearsal-only credentials; run
+`authentik.yaml` once; check all Compose containers are healthy and the guest's
+`http://<private-address>:9000/` login interface responds; run the same playbook
+again and require zero changed tasks. Record redacted command summaries and
+target/revision in #152. Do not register FreeIPA, applications, or production
+DNS, and do not alter any non-rehearsal VM.
+
+For #152, Joy authorized replacing the identified task-owned guest. Its
+replacement was provisioned with Docker and task tags. Docker and Compose were
+installed through `install_docker.yaml`; the run confirmed the
+guest was reachable with passwordless sudo. The standalone playbook deployed
+Authentik `2026.11.1` after one initial startup wait for migrations. Verified
+container status is healthy for server, worker, PostgreSQL and Redis; the
+readiness endpoint returned HTTP 200 and the initial setup/login interface
+returned HTTP 200. A subsequent first convergence and a second identical
+convergence both completed with zero changed tasks. The rehearsal secrets are
+local-only and were not committed. Production services, DNS, FreeIPA and
+applications were not changed.
