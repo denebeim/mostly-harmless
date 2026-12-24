@@ -272,6 +272,7 @@ __marimo__/
 !/tests/
 /tests/*
 !/tests/test_review_guards.py
+!/tests/test_authentik_rehearsal.py
 
 # Shared VM lifecycle and reviewed application roles.
 !/vm.yaml
