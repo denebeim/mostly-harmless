@@ -3082,3 +3082,10 @@ idempotence run or PR has been completed.
 Next action: wait for Joy to resolve the existing target-name conflict and
 provide/approve a distinct VM allocation and private declaration, then recheck
 live inventory and D009 before any provisioning.
+
+Follow-up checkpoint: the scoped branch is now pushed through
+`a33642682f1eb9a64bd2c92334c9920152ea4222`. No PR was opened because runtime
+acceptance is blocked. A current roadmap item listing did not return an item
+matching #152, so the earlier In progress report could not be verified; no
+replacement card was created. Zoo released the active claim in the issue
+checkpoint pending Joy's allocation decision.
