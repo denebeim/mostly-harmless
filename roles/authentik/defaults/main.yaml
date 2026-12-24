@@ -3,6 +3,23 @@ authentik_manage: false
 authentik_project_dir: /opt/authentik
 authentik_data_dir: "{{ authentik_project_dir }}"
 authentik_image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
+authentik_upgrade_stage: deployed
+authentik_upgrade_stages:
+  deployed:
+    image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
+    redis_enabled: true
+    data_mount: legacy
+  current:
+    image: ghcr.io/goauthentik/server:2026.11.1
+    redis_enabled: false
+    data_mount: current
+  '2026.8': { image: ghcr.io/goauthentik/server:2026.8.7, redis_enabled: false, data_mount: current }
+  '2026.5': { image: ghcr.io/goauthentik/server:2026.5.10, redis_enabled: false, data_mount: current }
+  '2026.2': { image: ghcr.io/goauthentik/server:2026.2.7, redis_enabled: false, data_mount: current }
+  '2025.12': { image: ghcr.io/goauthentik/server:2025.12.6, redis_enabled: false, data_mount: current }
+  '2025.10': { image: ghcr.io/goauthentik/server:2025.10.4, redis_enabled: false, data_mount: legacy }
+  '2025.8': { image: ghcr.io/goauthentik/server:2025.8.6, redis_enabled: true, data_mount: legacy }
+  '2025.6': { image: ghcr.io/goauthentik/server:2025.6.4, redis_enabled: true, data_mount: legacy }
 authentik_postgres_image: postgres:16-alpine
 authentik_redis_image: redis:alpine
 authentik_db_name: authentik

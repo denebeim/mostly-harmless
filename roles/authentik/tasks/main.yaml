@@ -2,11 +2,18 @@
 - name: Verify Authentik has a database password and application signing key
   ansible.builtin.assert:
     that:
-      - authentik_image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
+      - authentik_upgrade_stage in authentik_upgrade_stages
+      - authentik_upgrade_stages[authentik_upgrade_stage].image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
       - authentik_db_password | length > 0
       - authentik_secret_key | length > 0
     fail_msg: Supply a pinned Authentik image and existing Authentik credentials for adoption or private credentials for a fresh installation.
   no_log: true
+
+- name: Select the requested Authentik upgrade stage
+  ansible.builtin.set_fact:
+    authentik_image: "{{ authentik_upgrade_stages[authentik_upgrade_stage].image }}"
+    authentik_redis_enabled: "{{ authentik_upgrade_stages[authentik_upgrade_stage].redis_enabled }}"
+    authentik_data_mount: "{{ authentik_upgrade_stages[authentik_upgrade_stage].data_mount }}"
 
 - name: Locate the current Authentik Compose project
   ansible.builtin.command:
