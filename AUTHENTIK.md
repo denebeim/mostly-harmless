@@ -40,8 +40,8 @@ secrets. Load the private file only in the controller process environment.
 Example invocation (replace the private address locally, do not commit it):
 
 ```sh
-export AUTHENTIK_REHEARSAL_HOST=authentik-rehearsal
-export AUTHENTIK_REHEARSAL_SSH_TARGET=ansible@authentik-rehearsal
+export AUTHENTIK_REHEARSAL_HOST='<private-rehearsal-host-or-address>'
+export AUTHENTIK_REHEARSAL_SSH_TARGET="ansible@${AUTHENTIK_REHEARSAL_HOST}"
 python3 scripts/generate_authentik_rehearsal_env.py \
   /path/outside/checkout/authentik-rehearsal.env \
   --base-url "http://${AUTHENTIK_REHEARSAL_HOST}:9000"
@@ -51,16 +51,18 @@ set +a
 ansible-playbook -i inventory/proxmox.py install_docker.yaml \
   --limit authentik-rehearsal \
   -e '{"vm":{"name":"authentik-rehearsal","tags":["docker"]}}' \
-  -e ansible_host=192.168.42.30 -e ansible_user=ansible \
+  -e "ansible_host=${AUTHENTIK_REHEARSAL_HOST}" -e ansible_user=ansible \
   -e ANSIBLE_PIPELINING=false
 ansible-playbook -i inventory/proxmox.py authentik.yaml \
   --limit authentik-rehearsal -e @authentik-rehearsal.example.yaml \
+  -e "ansible_host=${AUTHENTIK_REHEARSAL_HOST}" \
   -e ANSIBLE_PIPELINING=false
 printf '%s\n%s\n' "$AUTHENTIK_ADMIN_PASSWORD" "$AUTHENTIK_ADMIN_PASSWORD" |
   ssh "$AUTHENTIK_REHEARSAL_SSH_TARGET" \
     'sudo docker exec -i authentik-server-1 ak changepassword akadmin'
 ansible-playbook -i inventory/proxmox.py authentik.yaml \
   --limit authentik-rehearsal -e @authentik-rehearsal.example.yaml \
+  -e "ansible_host=${AUTHENTIK_REHEARSAL_HOST}" \
   -e ANSIBLE_PIPELINING=false
 ```
 
@@ -77,3 +79,8 @@ the rehearsal `akadmin`; an authenticated current-user API call returned HTTP
 200 after recreation. Two consecutive corrected playbook runs each reported
 zero changed tasks. Rehearsal secrets are local-only and not committed.
 Production services, DNS, FreeIPA and applications were not changed.
+
+The example's existing-project reconciliation flag is for an already-current
+topology only. It does not authorize converting a legacy Authentik 2025.6.4
+project to this current-release topology; ordinary Services runs remain
+fail-closed and any legacy conversion must be handled separately.
