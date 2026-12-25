@@ -3115,3 +3115,11 @@ inventory before any destructive operation.
 - **Verification:** Full unittest discovery: 118 passed, 1 skipped. Focused tests passed; Authentik and Docker playbook syntax checks and whitespace check passed. Private rehearsal secrets remain outside Git and were not printed.
 - **Boundary/risk:** No production services, DNS, FreeIPA integrations or unrelated VMs were changed. Rehearsal VM is retained for review/acceptance. PR is pending owner review; no merge authorized or performed.
 - **Next action:** Joy reviews PR #153 and confirms acceptance; keep the rehearsal guest until directed otherwise.
+
+## 2026-12-25 — Address PR #153 review
+
+- **Objective/status:** Applied Joy's requested Authentik topology/reproducibility corrections on the existing `codex/152-authentik-rehearsal` branch in `/tmp/mh-152-authentik`; PR remains open and unmerged.
+- **Verified findings:** Removed Redis and set persistent media to `/data/media`, configured Base URL, retained templates and worker certificate mounts, and kept existing-project reconciliation opt-in with server-image guard. Prior acceptance evidence remains: actual `akadmin` browser login/API identity, media marker persistence across server/worker recreation, and health/readiness. After final layout convergence, two identical playbook runs each passed with `changed=0`; full suite passed 123 tests, 1 skipped; syntax/diff checks passed.
+- **Changes:** Updated Authentik role defaults/tasks/Compose template and tests/docs in the PR checkout. The runbook/example/secret-generator additions from the prior commit were present in the worktree baseline; current changed-file status did not show them as new modifications. No production target was touched.
+- **Boundary/risk:** Review changes are not yet committed or pushed. Rehearsal-only credentials remain in mode-0600 `/tmp/mh-152-authentik-secrets.env`; no secrets recorded here. PR #153 has not been updated with final review evidence and is not merged.
+- **Next action:** Verify the final change set/branch state, commit and push the review correction, then update PR #153 and issue #152 with redacted evidence and this exact revision.
