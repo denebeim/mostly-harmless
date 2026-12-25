@@ -237,6 +237,38 @@
     - not item.stat.exists or item.item.name == 'media'
     - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
 
+- name: Validate FreeIPA blueprint inputs
+  ansible.builtin.assert:
+    that:
+      - authentik_worker_enabled | bool
+      - authentik_freeipa_uri is match('^ldaps://')
+      - authentik_freeipa_base_dn | length > 0
+      - authentik_freeipa_bind_dn | length > 0
+      - authentik_freeipa_password | length > 0
+      - authentik_freeipa_ca_name | length > 0
+      - authentik_freeipa_admin_group_uuid is match('^[0-9a-fA-F-]{36}$')
+      - authentik_freeipa_user_filter | length > 0
+      - authentik_freeipa_group_filter | length > 0
+  no_log: true
+  when: authentik_freeipa_enabled | bool
+
+- name: Install the FreeIPA blueprint
+  when:
+    - authentik_freeipa_enabled | bool
+    - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+  block:
+    - name: Create the blueprint directory
+      ansible.builtin.file:
+        path: "{{ authentik_data_dir }}/blueprints"
+        state: directory
+        mode: "0755"
+
+    - name: Render the FreeIPA pilot blueprint
+      ansible.builtin.template:
+        src: freeipa-pilot.yaml.j2
+        dest: "{{ authentik_data_dir }}/blueprints/freeipa-pilot.yaml"
+        mode: "0644"
+
 - name: Render managed Authentik Compose configuration beside the legacy file
   ansible.builtin.template:
     src: compose.yaml.j2

@@ -15,3 +15,14 @@ authentik_https_port: 9443
 authentik_base_url: "{{ lookup('env', 'AUTHENTIK_WEB__BASE_URL') }}"
 authentik_wait_timeout: 900
 authentik_worker_enabled: true
+
+# FreeIPA integration is explicitly opt-in.
+authentik_freeipa_enabled: false
+authentik_freeipa_uri: ''
+authentik_freeipa_base_dn: ''
+authentik_freeipa_bind_dn: ''
+authentik_freeipa_ca_name: ''
+authentik_freeipa_admin_group_uuid: ''
+authentik_freeipa_user_filter: ''
+authentik_freeipa_group_filter: ''
+authentik_freeipa_password: "{{ lookup('env', 'FREEIPA_PASSWORD') }}"
