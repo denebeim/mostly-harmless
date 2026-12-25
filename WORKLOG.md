@@ -3123,3 +3123,11 @@ inventory before any destructive operation.
 - **Changes:** Updated Authentik role defaults/tasks/Compose template and tests/docs in the PR checkout. The runbook/example/secret-generator additions from the prior commit were present in the worktree baseline; current changed-file status did not show them as new modifications. No production target was touched.
 - **Boundary/risk:** Review changes are not yet committed or pushed. Rehearsal-only credentials remain in mode-0600 `/tmp/mh-152-authentik-secrets.env`; no secrets recorded here. PR #153 has not been updated with final review evidence and is not merged.
 - **Next action:** Verify the final change set/branch state, commit and push the review correction, then update PR #153 and issue #152 with redacted evidence and this exact revision.
+
+## 2026-12-25 — Publish missing Authentik rehearsal inputs (#153)
+
+- **Objective/status:** Fixed Joy's latest publication findings on PR #153 and verified the exact pushed commit from a fresh detached checkout.
+- **Verified findings:** Commit `17090c290920858f78bfce027cb1003d563760ca` includes `.gitignore` exceptions and both `authentik-rehearsal.example.yaml` and `scripts/generate_authentik_rehearsal_env.py`. Runbook address is supplied locally, and legacy 2025.6.4 conversion is explicitly out of scope. Fresh checkout `/tmp/mh-153-fresh` passed focused tests (7), full tests (123 passed, 1 skipped), and Authentik/Docker syntax checks. The checkout used an existing locally installed community.docker collection symlink after Galaxy downloads failed due unavailable network; test source came from the fresh commit.
+- **Changes/evidence:** Pushed commit `17090c2` to PR #153; posted fresh-checkout results to PR and #152 comments. No additional VM/production operations.
+- **Boundary/risk:** PR remains open and unmerged. Collection acquisition could not be independently downloaded in the fresh checkout due network unavailability; reused locally installed pinned collection only for syntax validation.
+- **Next action:** Joy reviews the published artifacts and fresh-checkout evidence.
