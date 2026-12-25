@@ -11,6 +11,15 @@
     fail_msg: Supply a version-pinned Authentik image, private credentials and an explicit target Base URL.
   no_log: true
 
+- name: Keep replacement storage separate from the legacy installation
+  ansible.builtin.assert:
+    that:
+      - authentik_project_name in ['authentik', 'authentik-next']
+      - >-
+        authentik_project_name == 'authentik' or
+        (authentik_project_dir == '/home/authentik-next' and
+         authentik_data_dir == '/home/authentik-next/data')
+
 - name: Locate the current Authentik Compose project
   ansible.builtin.command:
     argv:
@@ -18,7 +27,7 @@
       - ps
       - --all
       - --filter
-      - label=com.docker.compose.project=authentik
+      - label=com.docker.compose.project={{ authentik_project_name }}
       - --format
       - !unsafe '{{.Label "com.docker.compose.project.working_dir"}}'
   register: authentik_existing_project
@@ -30,6 +39,21 @@
     that:
       - authentik_existing_project.stdout_lines | difference([authentik_project_dir]) | length == 0
     fail_msg: Set authentik_project_dir to the existing project directory before adoption.
+
+- name: Reject a retained replacement directory on first install
+  when:
+    - authentik_project_name == 'authentik-next'
+    - not authentik_existing_project.stdout_lines
+  block:
+    - name: Check for a previous replacement directory or symlink
+      ansible.builtin.stat:
+        path: "{{ authentik_project_dir }}"
+        follow: false
+      register: authentik_retained_directory
+
+    - name: Require unused replacement storage
+      ansible.builtin.assert:
+        that: not authentik_retained_directory.stat.exists
 
 - name: Discover retained data volumes before treating the project as new
   ansible.builtin.command:
@@ -46,7 +70,7 @@
 - name: Keep retained Authentik volumes out of the fresh-install path
   ansible.builtin.assert:
     that:
-      - "'authentik_database' not in authentik_docker_volumes.stdout_lines"
+      - "(authentik_project_name ~ '_database') not in authentik_docker_volumes.stdout_lines"
     fail_msg: Restore the existing Compose services with their original configuration before adoption.
   when: not authentik_existing_project.stdout_lines
 
@@ -71,7 +95,7 @@
           - docker
           - ps
           - --filter
-          - label=com.docker.compose.project=authentik
+          - label=com.docker.compose.project={{ authentik_project_name }}
           - "--filter=label=com.docker.compose.service={{ item }}"
           - --quiet
       loop: [server, postgresql]
@@ -123,7 +147,7 @@
           - >-
             (authentik_live_postgres.stdout_lines[0] | regex_replace('^docker.io/library/', ''))
             == (authentik_postgres_image | regex_replace('^docker.io/library/', ''))
-          - authentik_live_postgres.stdout_lines[1] == 'authentik_database'
+          - authentik_live_postgres.stdout_lines[1] == (authentik_project_name ~ '_database')
         fail_msg: Preserve the current PostgreSQL image and named volume or migrate them separately.
 
     - name: Check the existing Authentik signing key without displaying it
@@ -226,7 +250,7 @@
 - name: Converge Authentik using the existing project and named volumes
   community.docker.docker_compose_v2:
     project_src: "{{ authentik_project_dir }}"
-    project_name: authentik
+    project_name: "{{ authentik_project_name }}"
     files: [compose.managed.yaml]
     state: present
     remove_orphans: true
