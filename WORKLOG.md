@@ -3131,3 +3131,9 @@ inventory before any destructive operation.
 - **Changes/evidence:** Pushed commit `17090c2` to PR #153; posted fresh-checkout results to PR and #152 comments. No additional VM/production operations.
 - **Boundary/risk:** PR remains open and unmerged. Collection acquisition could not be independently downloaded in the fresh checkout due network unavailability; reused locally installed pinned collection only for syntax validation.
 - **Next action:** Joy reviews the published artifacts and fresh-checkout evidence.
+
+## 2026-12-25 — Authentik isolation prerequisite (#137)
+
+- Read-only baseline against #153 f37cf37 confirmed legacy project and database collision. No production changes. Recovery inventory checked, saved VM snapshot unconfirmed. Independent restore and application acceptance remain pending.
+- [Isolation diff](https://github.com/denebeim/mostly-harmless/commit/50400fffe03a23c32802765fcd94c4894a419194) on codex/137-authentik-isolation passed nine focused tests and standalone playbook syntax with controller collections. No live convergence.
+- Next action is review and disposable two-project verification. Hold rollout, repopulation and FreeIPA.
