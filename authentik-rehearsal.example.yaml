@@ -1,0 +1,11 @@
+---
+# Nonsecret overrides for the disposable #152 rehearsal only.
+# Supply secrets and AUTHENTIK_WEB__BASE_URL from the private controller env.
+authentik_manage: true
+authentik_allow_existing_project_reconcile: true
+authentik_host_group: authentik-rehearsal
+authentik_project_dir: /home/authentik
+authentik_data_dir: /home/authentik/data
+ansible_user: ansible
+authentik_image: ghcr.io/goauthentik/server:2026.11.1
+authentik_worker_enabled: true

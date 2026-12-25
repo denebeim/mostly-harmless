@@ -5,7 +5,10 @@
       - authentik_image is match('^ghcr[.]io/goauthentik/server[:@][^ ]+$')
       - authentik_db_password | length > 0
       - authentik_secret_key | length > 0
-    fail_msg: Supply a pinned Authentik image and existing Authentik credentials for adoption or private credentials for a fresh installation.
+      - authentik_image is not search(':latest$')
+      - authentik_base_url | length > 0
+      - authentik_base_url is match('^https?://[^/ ]+/?$')
+    fail_msg: Supply a version-pinned Authentik image, private credentials and an explicit target Base URL.
   no_log: true
 
 - name: Locate the current Authentik Compose project
@@ -44,7 +47,6 @@
   ansible.builtin.assert:
     that:
       - "'authentik_database' not in authentik_docker_volumes.stdout_lines"
-      - "'authentik_redis' not in authentik_docker_volumes.stdout_lines"
     fail_msg: Restore the existing Compose services with their original configuration before adoption.
   when: not authentik_existing_project.stdout_lines
 
@@ -58,6 +60,11 @@
 - name: Validate adoption against the running Authentik services
   when: authentik_existing_project.stdout_lines | length > 0
   block:
+    - name: Require explicit opt-in before reconciling an existing Authentik project
+      ansible.builtin.assert:
+        that: authentik_allow_existing_project_reconcile | bool
+        fail_msg: Existing Authentik projects require explicit reconciliation opt-in; ordinary Services runs stay fail-closed.
+
     - name: Find the existing Authentik server and database
       ansible.builtin.command:
         argv:
@@ -79,6 +86,23 @@
       loop: "{{ authentik_live.results }}"
       loop_control:
         label: "{{ item.item }}"
+
+    - name: Inspect the running Authentik server image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - !unsafe '{{.Config.Image}}'
+          - "{{ authentik_live.results[0].stdout }}"
+      register: authentik_live_server_image
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse implicit Authentik image changes to an existing project
+      ansible.builtin.assert:
+        that: authentik_live_server_image.stdout == authentik_image
+        fail_msg: Existing project image differs from the requested image; use the dedicated reviewed upgrade process.
 
     - name: Inspect the existing PostgreSQL image and data mount
       ansible.builtin.command:
@@ -186,7 +210,7 @@
   loop_control:
     label: "{{ item.item.name }}"
   when:
-    - not item.stat.exists
+    - not item.stat.exists or item.item.name == 'media'
     - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
 
 - name: Render managed Authentik Compose configuration beside the legacy file
@@ -207,7 +231,7 @@
     state: present
     remove_orphans: true
     wait: true
-    wait_timeout: 180
+    wait_timeout: "{{ authentik_wait_timeout }}"
   no_log: true
   when: not ansible_check_mode
 

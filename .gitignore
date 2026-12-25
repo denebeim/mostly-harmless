@@ -272,6 +272,7 @@ __marimo__/
 !/tests/
 /tests/*
 !/tests/test_review_guards.py
+!/tests/test_authentik_rehearsal.py
 
 # Shared VM lifecycle and reviewed application roles.
 !/vm.yaml
@@ -285,6 +286,11 @@ __marimo__/
 !/scripts/
 /scripts/*
 !/scripts/log-session.py
+!/scripts/generate_authentik_rehearsal_env.py
+
+# Nonsecret, version-controlled #152 rehearsal inputs; actual values stay outside
+# the checkout in the generated mode-0600 environment file.
+!/authentik-rehearsal.example.yaml
 
 !/HANDOFF.md
 !/HERMES-DESKTOP.md
