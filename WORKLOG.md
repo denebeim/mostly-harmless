@@ -3160,3 +3160,9 @@ Joy accepted the unresolved initial DNS timeout that she observed clear on retry
 ## 2026-12-25 — #137 pilot approved, awaiting controller authentication
 
 Joy approved one dedicated read-only source identity and her existing account as the sole pilot. Verified one matching pilot entry over CA-validated LDAPS. Controller ticket check failed and IPA reported no Kerberos credentials. No new credential, source, ACL or account changes. Next authenticate the controller privately per CONTROLLER.md, then verify scoped access before provisioning.
+
+## 2026-12-25 — #137 single-user pilot enabled
+
+- Verified dedicated controller session, pre-pilot snapshots and owner authorization. Added a dedicated system reader with principal-specific deny rules for writes, non-pilot reads and unrelated attributes. Verified CA-checked LDAPS returned exactly one pilot and no groups. Reader secret retained locally with owner-only access. Existing IPA accounts untouched.
+- Configured the installed broker directly using native models and managed UID/name/mail mappings. Source-specific CA, LDAPS, immutable IPA identifier, explicit single-user filter and collision denial. Group sync, deletion, password caching and writeback off. One source link, no additional pilot permissions, groups or local password. Local admin login and interface verified over trusted HTTPS. No application integration or merge.
+- Next owner tests existing IPA credentials in private browser at canonical sign-in. No end-user login, lock, outage or group behavior claimed. Keep scope limited. For rollback disable the source and reader, preserve local access and snapshots. Reconcile manual provisioning in reviewed automation before expansion.
