@@ -1,7 +1,8 @@
 ---
 authentik_manage: false
 authentik_allow_existing_project_reconcile: false
-authentik_project_dir: /home/authentik
+authentik_project_name: authentik
+authentik_project_dir: "/home/{{ authentik_project_name }}"
 authentik_data_dir: "{{ authentik_project_dir }}/data"
 authentik_image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
 authentik_postgres_image: postgres:16-alpine
