@@ -3137,3 +3137,10 @@ inventory before any destructive operation.
 - Read-only baseline against #153 f37cf37 confirmed legacy project and database collision. No production changes. Recovery inventory checked, saved VM snapshot unconfirmed. Independent restore and application acceptance remain pending.
 - [Isolation diff](https://github.com/denebeim/mostly-harmless/commit/50400fffe03a23c32802765fcd94c4894a419194) on codex/137-authentik-isolation passed nine focused tests and standalone playbook syntax with controller collections. No live convergence.
 - Next action is review and disposable two-project verification. Hold rollout, repopulation and FreeIPA.
+
+## 2026-12-25 — #137 Authentik staging halted before cutover
+
+- Joy authorized [#154](https://github.com/denebeim/mostly-harmless/pull/154) at 50400ff conditional on coexistence and recovery. Rehearsal passed with two healthy projects and distinct storage, unchanged original containers, login after server recreation, repeat ok=18 changed=0 failed=0. Initial migration exceeded Docker health grace. Loopback host-prefixed ports failed the role readiness URL, numeric ports passed.
+- Backup inventory and matching two-disk configuration read successfully. Independent hypervisor guest-agent Docker access verified. Saved pre-change snapshot retained. No restore performed.
+- Production staged privately with fresh credentials. Direct DNS timeouts observed during migration alongside high I/O wait. Stopped only replacement containers before port cutover. Original four containers healthy, readiness 200, configuration and mount comparison unchanged. DNS resumed but nine of the first thirty follow-up probes failed. DHCP process identities and sockets and unrelated container unchanged. No lease transaction tested. No DNS or DHCP configuration changes.
+- Blocked pending review of shared guest I/O and DNS continuity. Preserve stopped partial installation, recovery points and private credentials. No production acceptance, repopulation, FreeIPA or merge.
