@@ -397,3 +397,6 @@ __marimo__/
 # Scoped IPA Authentik reader playbook
 !/ipa_authentik_reader.yaml
 !/tests/test_authentik_freeipa.py
+
+!/roles/authentik/templates/mailcow.yaml.j2
+!/tests/test_authentik_mailcow.py

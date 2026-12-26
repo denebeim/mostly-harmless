@@ -42,6 +42,19 @@
       - "{{ authentik_freeipa_ca_src }}"
   changed_when: false
 
+- name: Validate the existing Mailcow OIDC registration
+  ansible.builtin.assert:
+    that:
+      - authentik_freeipa_enabled | bool
+      - authentik_worker_enabled | bool
+      - authentik_mailcow_url is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?$')
+      - authentik_mailcow_username is match('^[a-zA-Z0-9_.-]+$')
+      - authentik_mailcow_mailbox is match('^[a-zA-Z0-9_.+-]+@[A-Za-z0-9.-]+$')
+      - authentik_mailcow_client_id | trim | length > 0
+      - authentik_mailcow_client_secret | trim | length > 0
+  no_log: true
+  when: authentik_mailcow_enabled | bool
+
 - name: Verify Authentik has a database password and application signing key
   ansible.builtin.assert:
     that:
@@ -302,6 +315,15 @@
         src: freeipa-pilot.yaml.j2
         dest: "{{ authentik_data_dir }}/blueprints/freeipa-pilot.yaml"
         mode: "0644"
+
+- name: Install the Mailcow application blueprint
+  ansible.builtin.template:
+    src: mailcow.yaml.j2
+    dest: "{{ authentik_data_dir }}/blueprints/mailcow.yaml"
+    mode: "0644"
+  when:
+    - authentik_mailcow_enabled | bool
+    - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
 
 - name: Render managed Authentik Compose configuration beside the legacy file
   ansible.builtin.template:

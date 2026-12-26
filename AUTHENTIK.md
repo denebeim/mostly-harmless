@@ -142,3 +142,27 @@ Rehearse a wrong UUID, an ordinary user, nested membership revocation and
 regrant, local admin fallback during directory failure, restart persistence
 and a second unchanged run. Check effective privileges after each sync.
 Deletion is disabled, so a missing group alone does not guarantee revocation.
+
+### Existing Mailcow mailbox
+
+Optional `authentik_mailcow_enabled` reuses the client ID/secret already
+configured for Mailcow generic OIDC. Provide the non-secret URL, approved
+IPA username and exact existing mailbox address in protected site inputs
+(`authentik_mailcow_url`, `authentik_mailcow_username`, and
+`authentik_mailcow_mailbox`); supply `MAILCOW_OIDC_CLIENT_ID` and
+`MAILCOW_OIDC_CLIENT_SECRET` privately. This requires the FreeIPA source and
+synced pilot user. The application's single-user binding and private
+email claim are restricted to the approved existing mailbox; the
+directory's email address and other clients' claims remain unchanged.
+No mailbox provisioning template is supplied. Keep Mailcow's TLS checks,
+local administrator, mail transport and IMAP/SMTP settings intact.
+
+Before adopting an existing mailbox, verify its old identity link and
+backup Mailcow's configuration/database, then use Mailcow's supported
+single-mailbox unlink action and log in with the intended IPA user to
+create the new identity link. Do not clear every identity link. Confirm
+webmail and independent local administration; test denied access and one
+unchanged reconciliation. A successful Authentik Compose run alone does
+not prove the blueprint or browser login succeeded. Disablement requires
+explicit removal of the application/provider; disabling the mount does
+not revoke existing sessions.

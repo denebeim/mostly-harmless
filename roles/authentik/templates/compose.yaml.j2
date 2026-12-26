@@ -50,6 +50,15 @@ services:
     'FREEIPA_GROUP_FILTER': (authentik_freeipa_group_filter | replace('$', '$$'))
 }) %}
 {% endif %}
+{% if authentik_mailcow_enabled | default(false) | bool %}
+{% set worker_env = worker_env | combine({
+    'MAILCOW_URL': (authentik_mailcow_url | replace('$', '$$')),
+    'MAILCOW_USERNAME': authentik_mailcow_username,
+    'MAILCOW_MAILBOX': (authentik_mailcow_mailbox | replace('$', '$$')),
+    'MAILCOW_OIDC_CLIENT_ID': (authentik_mailcow_client_id | replace('$', '$$')),
+    'MAILCOW_OIDC_CLIENT_SECRET': (authentik_mailcow_client_secret | replace('$', '$$'))
+}) %}
+{% endif %}
   worker:
     image: {{ authentik_image }}
     restart: unless-stopped

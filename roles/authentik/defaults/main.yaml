@@ -33,3 +33,11 @@ authentik_freeipa_pilot_uuid: ''
 authentik_freeipa_reader_uid: ''
 authentik_freeipa_identifier_matching_verified: false
 authentik_freeipa_verified_group_matching_mode: ''
+
+# Existing Mailcow OIDC mailbox; never enable public/self-service enrollment here.
+authentik_mailcow_enabled: false
+authentik_mailcow_url: ''
+authentik_mailcow_username: ''
+authentik_mailcow_mailbox: ''
+authentik_mailcow_client_id: "{{ lookup('env', 'MAILCOW_OIDC_CLIENT_ID') }}"
+authentik_mailcow_client_secret: "{{ lookup('env', 'MAILCOW_OIDC_CLIENT_SECRET') }}"

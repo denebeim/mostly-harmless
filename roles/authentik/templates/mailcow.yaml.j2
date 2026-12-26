@@ -1,0 +1,65 @@
+version: 1
+metadata:
+  name: Mailcow OIDC
+entries:
+  - model: authentik_providers_oauth2.scopemapping
+    id: mailcow-email
+    identifiers:
+      name: Mailcow mailbox email
+    attrs:
+      scope_name: email
+      expression: !Format
+        - |
+          if request.user.username != %r:
+              return {}
+          return {"email": %r, "email_verified": False}
+        - !Env MAILCOW_USERNAME
+        - !Env MAILCOW_MAILBOX
+
+  - model: authentik_providers_oauth2.scopemapping
+    id: mailcow-template
+    identifiers:
+      name: Mailcow existing mailbox only
+    attrs:
+      scope_name: mailcow_template
+      expression: |
+        return {}
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: mailcow-provider
+    identifiers:
+      name: Mailcow OIDC
+    attrs:
+      client_id: !Env MAILCOW_OIDC_CLIENT_ID
+      client_secret: !Env MAILCOW_OIDC_CLIENT_SECRET
+      client_type: confidential
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      redirect_uris:
+        - matching_mode: strict
+          url: !Format ["%s/", !Env MAILCOW_URL]
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !KeyOf mailcow-email
+        - !KeyOf mailcow-template
+
+  - model: authentik_core.application
+    id: mailcow-app
+    identifiers:
+      slug: mailcow
+    attrs:
+      name: Mailcow
+      provider: !KeyOf mailcow-provider
+      meta_launch_url: !Format ["%s/SOGo", !Env MAILCOW_URL]
+      policy_engine_mode: all
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf mailcow-app
+      order: 0
+    attrs:
+      user: !Find [authentik_core.user, [username, !Env MAILCOW_USERNAME]]
+      enabled: true
+      negate: false
