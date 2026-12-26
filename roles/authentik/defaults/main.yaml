@@ -32,3 +32,4 @@ authentik_freeipa_ca_src: /etc/ipa/ca.crt
 authentik_freeipa_pilot_uuid: ''
 authentik_freeipa_reader_uid: ''
 authentik_freeipa_identifier_matching_verified: false
+authentik_freeipa_verified_group_matching_mode: ''

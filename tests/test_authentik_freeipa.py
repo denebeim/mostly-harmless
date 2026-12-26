@@ -91,6 +91,18 @@ class PilotTests(unittest.TestCase):
         self.assertEqual([m.split("/")[-1] for m in attrs["user_property_mappings"]],
                          ["default-name", "default-mail", "openldap-uid"])
 
+    def test_matching_mode_guard(self):
+        tasks = yaml.safe_load((ROLE / "tasks/main.yaml").read_text().replace("!unsafe ", ""))
+        checks = [ENV.compile_expression(c) for c in tasks[0]["ansible.builtin.assert"]["that"]
+                  if "matching_verified" in c or "verified_group_matching_mode" in c]
+        self.assertEqual(len(checks), 2)
+        self.assertEqual(DEFAULTS["authentik_freeipa_verified_group_matching_mode"], "")
+        for mode, expected in (("identifier", True), ("name_deny", True), ("name_link", False), ("", False)):
+            self.assertEqual(all(c(authentik_freeipa_identifier_matching_verified=True,
+                                   authentik_freeipa_verified_group_matching_mode=mode) for c in checks), expected)
+        self.assertFalse(all(c(authentik_freeipa_identifier_matching_verified=False,
+                               authentik_freeipa_verified_group_matching_mode="name_deny") for c in checks))
+
     def test_group_expression_fails_closed(self):
         expression = blueprint()["entries"][1]["attrs"]["expression"]
         ns = {"list_flatten": lambda v: v[0] if isinstance(v, list) else v}

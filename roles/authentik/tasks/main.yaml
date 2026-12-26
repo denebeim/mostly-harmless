@@ -15,6 +15,7 @@
       - authentik_freeipa_password | trim | length > 0
       - authentik_freeipa_ca_name | trim | length > 0
       - authentik_freeipa_identifier_matching_verified | bool
+      - authentik_freeipa_verified_group_matching_mode in ['identifier', 'name_deny']
       - authentik_image == 'ghcr.io/goauthentik/server:2026.11.1'
   no_log: true
   when: authentik_freeipa_enabled | bool

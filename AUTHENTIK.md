@@ -127,10 +127,14 @@ The source imports only the approved group.
 The [release schema](https://version-2026-11.goauthentik.io/blueprints/schema.json)
 and [2026.11.1 OpenAPI](https://github.com/goauthentik/authentik/blob/version/2026.11.1/schema.yml)
 omit group_matching_mode for LDAP sources. The model defaults to identifier.
-Verify a new source or independently confirm identifier matching on an existing
-source, with no same-name group collision. Only then set
+For a new source verify identifier mode. For an existing source, accept
+identifier or name_deny only after confirming the approved source/UUID link
+and no same-name collision. Never accept name_link. name_deny refuses
+same-name enrollment instead of linking it. Record the observed mode in
+`authentik_freeipa_verified_group_matching_mode`; this records verification,
+not a configuration change. Only then set
 `authentik_freeipa_identifier_matching_verified` and `authentik_freeipa_enabled`
-to true for a reviewed Authentik run. The acknowledgement is manual.
+to true for a reviewed Authentik run.
 The role mounts a certificate-only CA and blueprint read-only on the worker.
 A successful Compose run does not prove that the worker imported the blueprint.
 
