@@ -3204,3 +3204,18 @@ draft PR #155 at 26c47b0 adds its missing Authentik registration and scoped
 mailbox identity claim. 21 focused tests, syntax check and live check mode
 passed (23 ok, 2 predicted changes, 0 failures). No deployment or account
 relink performed; owner rollout review pending.
+
+### 2026-12-26 21:46 UTC — Mailcow Authentik registration deployed (#141)
+
+Owner merged PR #155 (main 9fa7ce3) and authorized live wiring.
+Verified protected Authentik and Mailcow database/config archives on each
+host; retained pre-141-mailcow-sso snapshots for Services VM 202 and
+Mailcow VM 206. Services apply: ok=25 changed=3 failed=0 skipped=6.
+Mailcow OIDC blueprint successful; exact existing confidential client
+credentials, strict callback, application-scoped email mapping and one
+active pilot-user binding verified without exposing secrets. OIDC discovery
+HTTP 200 from Mailcow. Mailcow nginx, Postfix and Dovecot did not restart.
+Owner browser acceptance pending: supported single-mailbox identity unlink
+via independent Mailcow admin (no active write API key), then private-window
+SOGo login with approved IPA user, verify link and unchanged rerun.
+Do not roll back the mail VM over newer deliveries.
