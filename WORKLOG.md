@@ -3219,3 +3219,10 @@ Owner browser acceptance pending: supported single-mailbox identity unlink
 via independent Mailcow admin (no active write API key), then private-window
 SOGo login with approved IPA user, verify link and unchanged rerun.
 Do not roll back the mail VM over newer deliveries.
+
+
+### 2026-12-26 — Simplify www landing page (#123, #136)
+
+Joy narrowed the landing page to Authentik sign-in and authorized native
+service navigation; retain public pages/artwork without making aesthetics
+a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.

@@ -498,6 +498,14 @@ Consequence: Validate separate themed origins and supported authentication per
 application under #98 and #123. Keep native UI if an isolated adapter is not
 yet supported. This decision is not permission for production cutover.
 
+Scope amendment, December 26, 2026: Joy prioritizes a straightforward
+authenticated www landing page with role-dependent navigation (#123).
+Preserve artwork and public pages; use native application links and
+server-enforced public/household/administrator separation. Theming or
+embedding applications (#98) is deferred and is not an SSO or landing
+page acceptance dependency. Existing private origins, network boundaries and
+application authorization remain unchanged.
+
 ## D016 — Separate reusable automation from private site configuration
 
 Status: Accepted. Decision owner: Joy. Date: December 20, 2026.
