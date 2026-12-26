@@ -3226,3 +3226,13 @@ Do not roll back the mail VM over newer deliveries.
 Joy narrowed the landing page to Authentik sign-in and authorized native
 service navigation; retain public pages/artwork without making aesthetics
 a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
+
+## 2026-12-26 23:11 UTC — consolidated running-service SSO (#136)
+
+- Owner simplified workflow: one shared PR for existing running-service SSO, incremental implementation and live checks, one combined review/merge. New/restored services include login in their own work package. Existing issues remain scope/history rather than per-defect review gates.
+- Mailcow: #155 and #156 merged; explicit OAuth authorization-code/refresh-token grants restored. Authentik token/userinfo succeeded; stale mailbox subject identified from Mailcow login log, one row backed up and unlinked; owner successfully signed in and Mailcow recreated the link. No mailbox, admin credential or mail transport changes.
+- Shared draft PR #157, branch sis/136-running-sso, checkpoint b4bc676. Existing Eddie public PKCE client restored for the owner only, strict callback and prior separate per-user runtime/storage unchanged; browser acceptance pending. Other old account names require confirmed IPA identity mappings before import/access.
+- Heartogold: existing confidential realm/client, exact browser callback, owner-only Authentik binding. Native OpenID login confirmed as the existing Administrator account; root@pam independently confirmed. Old cluster certificate hostname mismatch noted for separate correction.
+- PBS: owner approved owner-only Admin account, root@pam preserved. Existing realm/user/ACL files backed up; native realm and exact client/callback added; provider and ACL verified, browser check pending.
+- TrueNAS SCALE 24.10.2.4 installed API lacks native OIDC/SAML; LDAP currently disabled. Do not imply proxy authentication establishes a native GUI session or change storage/directory settings without separate review.
+- Private controller inputs retained outside Git; no credentials in public commits. Remaining: finish Eddie/PBS checks, role-aware WWW entry, assess native SSO/exceptions for remaining actively used apps, then restore Mastodon.
