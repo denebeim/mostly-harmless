@@ -1,0 +1,21 @@
+version: 1
+metadata:
+  name: {{ ('Native link: ' ~ item.slug) | to_json }}
+entries:
+  - model: authentik_core.application
+    id: app
+    identifiers:
+      slug: {{ item.slug | to_json }}
+    attrs:
+      name: {{ item.name | to_json }}
+      provider: null
+      meta_launch_url: {{ item.url | to_json }}
+      policy_engine_mode: all
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app
+      order: 0
+    attrs:
+      group: !Find [authentik_core.group, [name, {{ item.group | to_json }}]]
+      enabled: true
+      negate: false

@@ -55,6 +55,34 @@
   no_log: true
   when: authentik_mailcow_enabled | bool
 
+- name: Validate OIDC application registrations
+  ansible.builtin.assert:
+    that:
+      - authentik_freeipa_enabled | bool
+      - authentik_worker_enabled | bool
+      - item.slug is match('^[a-z0-9-]+$')
+      - item.username is match('^[a-zA-Z0-9_.-]+$')
+      - item.client_id | trim | length > 0
+      - item.url is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?$')
+      - item.callback_path is match('^(/[A-Za-z0-9_/-]*)?$')
+      - item.client_type | default('public') in ['public', 'confidential']
+      - item.client_type | default('public') == 'public' or item.client_secret | default('') | trim | length > 0
+      - (authentik_public_oidc_apps + authentik_confidential_oidc_apps) | map(attribute='slug') | unique | length == (authentik_public_oidc_apps + authentik_confidential_oidc_apps) | length
+      - (authentik_public_oidc_apps + authentik_confidential_oidc_apps) | map(attribute='client_id') | unique | length == (authentik_public_oidc_apps + authentik_confidential_oidc_apps) | length
+  loop: "{{ authentik_public_oidc_apps + authentik_confidential_oidc_apps }}"
+  no_log: true
+
+- name: Validate role-filtered native links
+  ansible.builtin.assert:
+    that:
+      - authentik_freeipa_enabled | bool
+      - authentik_worker_enabled | bool
+      - item.slug is match('^[a-z0-9-]+$')
+      - item.url is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_./-]*)?$')
+      - item.group | trim | length > 0
+  loop: "{{ authentik_native_links }}"
+  no_log: true
+
 - name: Verify Authentik has a database password and application signing key
   ansible.builtin.assert:
     that:
@@ -323,6 +351,26 @@
     mode: "0644"
   when:
     - authentik_mailcow_enabled | bool
+    - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+
+- name: Install OIDC application blueprints
+  ansible.builtin.template:
+    src: public-oidc.yaml.j2
+    dest: "{{ authentik_data_dir }}/blueprints/public-oidc-{{ item.slug }}.yaml"
+    mode: "0644"
+  loop: "{{ authentik_public_oidc_apps + authentik_confidential_oidc_apps }}"
+  no_log: true
+  when:
+    - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+
+- name: Install role-filtered native application links
+  ansible.builtin.template:
+    src: native-link.yaml.j2
+    dest: "{{ authentik_data_dir }}/blueprints/native-link-{{ item.slug }}.yaml"
+    mode: "0644"
+  loop: "{{ authentik_native_links }}"
+  no_log: true
+  when:
     - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
 
 - name: Render managed Authentik Compose configuration beside the legacy file

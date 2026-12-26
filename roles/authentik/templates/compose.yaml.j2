@@ -59,6 +59,11 @@ services:
     'MAILCOW_OIDC_CLIENT_SECRET': (authentik_mailcow_client_secret | replace('$', '$$'))
 }) %}
 {% endif %}
+{% set oidc = namespace(env=worker_env) %}
+{% for app in authentik_confidential_oidc_apps | default([]) %}
+{% set oidc.env = dict(oidc.env, **{('OIDC_SECRET_' ~ (app.slug | replace('-', '_') | upper)): (app.client_secret | replace('$', '$$'))}) %}
+{% endfor %}
+{% set worker_env = oidc.env %}
   worker:
     image: {{ authentik_image }}
     restart: unless-stopped

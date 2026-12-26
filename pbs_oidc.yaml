@@ -1,0 +1,102 @@
+---
+- name: Configure owner-only native PBS OIDC login
+  hosts: pbs
+  become: true
+  gather_facts: false
+  vars:
+    pbs_oidc_apply: false
+    pbs_oidc_realm: authentik
+  tasks:
+    - name: Require an explicit owner-approved PBS target
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - pbs_oidc_apply | bool
+          - pbs_oidc_issuer is match('^https://[A-Za-z0-9.-]+/application/o/[a-z0-9-]+/$')
+          - pbs_oidc_user is match('^[a-zA-Z0-9_.-]+$')
+          - pbs_oidc_client_id is match('^[a-zA-Z0-9_.-]+$')
+          - pbs_oidc_client_secret is match('^[a-zA-Z0-9_-]+$')
+      no_log: true
+
+    - name: Read current native PBS OIDC realms
+      ansible.builtin.command: proxmox-backup-manager openid list --output-format json
+      register: pbs_realms
+      changed_when: false
+      no_log: true
+
+    - name: Disallow adopting a mismatched existing realm
+      ansible.builtin.assert:
+        that:
+          - item['issuer-url'] == pbs_oidc_issuer
+          - item['client-id'] == pbs_oidc_client_id
+          - item['username-claim'] == 'preferred_username'
+          - not item.autocreate | default(false) | bool
+      loop: "{{ pbs_realms.stdout | from_json | selectattr('realm', 'equalto', pbs_oidc_realm) | list }}"
+      no_log: true
+
+    - name: Read existing PBS realm configuration
+      ansible.builtin.slurp:
+        src: /etc/proxmox-backup/domains.cfg
+      register: pbs_domains
+      no_log: true
+
+    # The secret goes only into the protected config, not a process argument.
+    - name: Add the owner-only OIDC realm, preserving existing realms
+      ansible.builtin.copy:
+        content: |
+          {{ (pbs_domains.content | b64decode).rstrip() }}
+
+          openid: {{ pbs_oidc_realm }}
+              issuer-url {{ pbs_oidc_issuer }}
+              client-id {{ pbs_oidc_client_id }}
+              client-key {{ pbs_oidc_client_secret }}
+              username-claim preferred_username
+              autocreate false
+        dest: /etc/proxmox-backup/domains.cfg
+        owner: root
+        group: backup
+        mode: "0640"
+        backup: true
+      when: pbs_oidc_realm not in (pbs_realms.stdout | from_json | map(attribute='realm') | list)
+      no_log: true
+      diff: false
+
+    - name: Verify PBS parses the OIDC realm
+      ansible.builtin.command:
+        argv: [proxmox-backup-manager, openid, show, "{{ pbs_oidc_realm }}", --output-format, json]
+      register: pbs_realm
+      no_log: true
+      changed_when: false
+
+    - name: Confirm the effective issuer and client binding
+      ansible.builtin.assert:
+        that:
+          - (pbs_realm.stdout | from_json)['issuer-url'] == pbs_oidc_issuer
+          - (pbs_realm.stdout | from_json)['client-id'] == pbs_oidc_client_id
+          - (pbs_realm.stdout | from_json)['username-claim'] == 'preferred_username'
+          - not (pbs_realm.stdout | from_json).autocreate | default(false) | bool
+      no_log: true
+
+    - name: List current PBS users
+      ansible.builtin.command: proxmox-backup-manager user list --output-format json
+      register: pbs_users
+      changed_when: false
+      no_log: true
+
+    - name: Create the explicit OIDC user
+      ansible.builtin.command:
+        argv: [proxmox-backup-manager, user, create, "{{ pbs_oidc_user }}@{{ pbs_oidc_realm }}"]
+      when: (pbs_oidc_user ~ '@' ~ pbs_oidc_realm) not in (pbs_users.stdout | from_json | map(attribute='userid') | list)
+
+    - name: Read current PBS ACLs
+      ansible.builtin.command: proxmox-backup-manager acl list --output-format json
+      register: pbs_acls
+      changed_when: false
+
+    - name: Grant only the explicitly approved OIDC account administrator access
+      ansible.builtin.command:
+        argv: [proxmox-backup-manager, acl, update, /, Admin, --auth-id, "{{ pbs_oidc_user }}@{{ pbs_oidc_realm }}", --propagate, 'true']
+      when: >-
+        (pbs_acls.stdout | from_json | selectattr('path', 'equalto', '/') |
+        selectattr('ugid', 'equalto', pbs_oidc_user ~ '@' ~ pbs_oidc_realm) |
+        selectattr('roleid', 'equalto', 'Admin') | list | length) == 0

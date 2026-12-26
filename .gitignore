@@ -400,3 +400,7 @@ __marimo__/
 
 !/roles/authentik/templates/mailcow.yaml.j2
 !/tests/test_authentik_mailcow.py
+!roles/authentik/templates/public-oidc.yaml.j2
+!tests/test_authentik_public_oidc.py
+!pbs_oidc.yaml
+!roles/authentik/templates/native-link.yaml.j2
