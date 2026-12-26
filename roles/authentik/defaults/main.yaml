@@ -26,3 +26,7 @@ authentik_freeipa_admin_group_uuid: ''
 authentik_freeipa_user_filter: ''
 authentik_freeipa_group_filter: ''
 authentik_freeipa_password: "{{ lookup('env', 'FREEIPA_PASSWORD') }}"
+authentik_freeipa_ca_src: /etc/ipa/ca.crt
+authentik_freeipa_pilot_uuid: ''
+authentik_freeipa_reader_uid: ''
+authentik_freeipa_identifier_matching_verified: false

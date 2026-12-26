@@ -393,3 +393,7 @@ __marimo__/
 !/roles/authentik/templates/
 /roles/authentik/templates/*
 !/roles/authentik/templates/freeipa-pilot.yaml.j2
+
+# Scoped IPA Authentik reader playbook
+!/ipa_authentik_reader.yaml
+!/tests/test_authentik_freeipa.py

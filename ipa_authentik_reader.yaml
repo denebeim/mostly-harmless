@@ -1,0 +1,171 @@
+---
+- name: Converge the scoped Authentik FreeIPA reader
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+    authentik_freeipa_ca_src: /etc/ipa/ca.crt
+    authentik_freeipa_password: "{{ lookup('env', 'FREEIPA_PASSWORD') }}"
+    reader_aci:
+      - '(targetattr="*")(version 3.0;acl "authentik-pilot-137-readonly";deny (write,add,delete,selfwrite,proxy) userdn = "ldap:///{{ authentik_freeipa_bind_dn }}";)'
+      - '(targetattr="*")(targetfilter!="(|(&(objectClass=posixAccount)(ipaUniqueID={{ authentik_freeipa_pilot_uuid }}))(&(objectClass=groupofnames)(ipaUniqueID={{ authentik_freeipa_admin_group_uuid }})))")(version 3.0;acl "authentik-pilot-137-pilot-only";deny (read,search,compare) userdn = "ldap:///{{ authentik_freeipa_bind_dn }}";)'
+      - '(targetattr!="objectClass || uid || ipaUniqueID || cn || displayName || mail || nsAccountLock || krbLastPwdChange || memberOf")(version 3.0;acl "authentik-pilot-137-attributes";deny (read,search,compare) userdn = "ldap:///{{ authentik_freeipa_bind_dn }}";)'
+  environment:
+    LDAPTLS_REQCERT: demand
+  module_defaults:
+    community.general.ldap_search:
+      server_uri: "{{ authentik_freeipa_uri }}"
+      sasl_class: gssapi
+      validate_certs: true
+      referrals_chasing: disabled
+      ca_path: "{{ authentik_freeipa_ca_src }}"
+    community.general.ldap_attrs:
+      server_uri: "{{ authentik_freeipa_uri }}"
+      sasl_class: gssapi
+      validate_certs: true
+      referrals_chasing: disabled
+      ca_path: "{{ authentik_freeipa_ca_src }}"
+    community.general.ldap_entry:
+      server_uri: "{{ authentik_freeipa_uri }}"
+      sasl_class: gssapi
+      validate_certs: true
+      referrals_chasing: disabled
+      ca_path: "{{ authentik_freeipa_ca_src }}"
+  tasks:
+    - name: Require an explicit target and scoped reader inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_check_mode or (authentik_freeipa_apply_to | default('') == authentik_freeipa_uri)
+          - authentik_freeipa_uri is match('^ldaps://[A-Za-z0-9.-]+(:636)?$')
+          - authentik_freeipa_base_dn is match('(?i)^dc=[a-z0-9-]+(,dc=[a-z0-9-]+)+$')
+          - authentik_freeipa_reader_uid is match('^[a-zA-Z0-9_-]+$')
+          - authentik_freeipa_bind_dn == ('uid=' ~ authentik_freeipa_reader_uid ~ ',cn=sysaccounts,cn=etc,' ~ authentik_freeipa_base_dn)
+          - authentik_freeipa_pilot_uuid is match('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+          - authentik_freeipa_admin_group_uuid is match('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+          - authentik_freeipa_admin_group_uuid != authentik_freeipa_pilot_uuid
+          - authentik_freeipa_user_filter is match('(?i)^[(]&[(]objectclass=posixaccount[)][(]uid=[a-z0-9_.-]+[)][)]$')
+          - authentik_freeipa_group_filter is match('(?i)^[(]&[(]objectclass=groupofnames[)][(]cn=[a-z0-9_.-]+[)][)]$')
+          - authentik_freeipa_password | trim | length > 0
+      no_log: true
+
+    - name: Resolve precisely the requested user and group as the controller
+      community.general.ldap_search:
+        dn: "cn={{ item.container }},cn=accounts,{{ authentik_freeipa_base_dn }}"
+        scope: onelevel
+        filter: "{{ item.selector }}"
+        attrs: [ipaUniqueID, memberOf]
+      loop:
+        - container: users
+          selector: "{{ authentik_freeipa_user_filter }}"
+        - container: groups
+          selector: "{{ authentik_freeipa_group_filter }}"
+      register: targets
+      no_log: true
+
+    - name: Require unique identities and the approved membership before writes
+      vars:
+        users: "{{ targets.results[0].results }}"
+        groups_found: "{{ targets.results[1].results }}"
+      ansible.builtin.assert:
+        that:
+          - users | length == 1
+          - groups_found | length == 1
+          - users[0].ipaUniqueID == authentik_freeipa_pilot_uuid
+          - groups_found[0].ipaUniqueID == authentik_freeipa_admin_group_uuid
+          - groups_found[0].dn | lower in ([users[0].memberOf] | flatten | map('lower') | list)
+      no_log: true
+
+    - name: Check for an existing dedicated system account
+      community.general.ldap_search:
+        dn: "cn=sysaccounts,cn=etc,{{ authentik_freeipa_base_dn }}"
+        scope: onelevel
+        filter: "(uid={{ authentik_freeipa_reader_uid }})"
+        attrs: [objectClass]
+      register: existing_reader
+      no_log: true
+
+    - name: Read existing suffix ACIs
+      community.general.ldap_search:
+        dn: "{{ authentik_freeipa_base_dn }}"
+        scope: base
+        attrs: [aci]
+      register: suffix
+      no_log: true
+
+    - name: Refuse to overwrite a differing reader ACI
+      vars:
+        current: >-
+          {{ [suffix.results[0].aci] | flatten
+             | select('search', '(?i)acl +"authentik-pilot-137-') | list }}
+      ansible.builtin.assert:
+        that:
+          - suffix.results | length == 1
+          - current | difference(reader_aci) | length == 0
+          - existing_reader.results | length <= 1
+          - >-
+            existing_reader.results | length == 0 or
+            (existing_reader.results[0].dn | lower == authentik_freeipa_bind_dn | lower
+             and existing_reader.results[0].objectClass | map('lower') | sort
+                 == ['account', 'simplesecurityobject', 'top']
+             and reader_aci | difference(current) | length == 0)
+        fail_msg: Existing reader rules differ; review before migrating them.
+      no_log: true
+
+    - name: Ensure scoped deny rules exist before creating the reader
+      community.general.ldap_attrs:
+        dn: "{{ authentik_freeipa_base_dn }}"
+        attributes:
+          aci: "{{ reader_aci }}"
+        state: present
+      when: existing_reader.results | length == 0
+      no_log: true
+
+    - name: Read back the restrictions before any new credential can bind
+      community.general.ldap_search:
+        dn: "{{ authentik_freeipa_base_dn }}"
+        scope: base
+        attrs: [aci]
+      register: protected_suffix
+      failed_when: >-
+        protected_suffix.results | length != 1 or
+        reader_aci | difference([protected_suffix.results[0].aci] | flatten) | length != 0
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Create the dedicated reader if absent
+      community.general.ldap_entry:
+        dn: "{{ authentik_freeipa_bind_dn }}"
+        objectClass: [top, account, simpleSecurityObject]
+        attributes:
+          uid: "{{ authentik_freeipa_reader_uid }}"
+          userPassword: "{{ authentik_freeipa_password }}"
+        state: present
+      no_log: true
+      when: existing_reader.results | length == 0
+
+    - name: Verify the reader over LDAPS without changing the existing password
+      when: not ansible_check_mode or existing_reader.results | length == 1
+      no_log: true
+      block:
+        - name: Search the entire suffix with the reader bind
+          community.general.ldap_search:
+            bind_dn: "{{ authentik_freeipa_bind_dn }}"
+            bind_pw: "{{ authentik_freeipa_password }}"
+            dn: "{{ authentik_freeipa_base_dn }}"
+            scope: children
+            filter: "(objectClass=*)"
+            attrs: [ipaUniqueID, memberOf]
+          register: visible
+
+        - name: Require only the approved entries and exact group membership
+          vars:
+            pilot: "{{ visible.results | selectattr('ipaUniqueID', 'equalto', authentik_freeipa_pilot_uuid) | first }}"
+            group_dn: "{{ targets.results[1].results[0].dn }}"
+          ansible.builtin.assert:
+            that:
+              - visible.results | length == 2
+              - visible.results | map(attribute='ipaUniqueID') | sort == [authentik_freeipa_pilot_uuid, authentik_freeipa_admin_group_uuid] | sort
+              - pilot.dn == targets.results[0].results[0].dn
+              - group_dn in visible.results | map(attribute='dn') | list
+              - group_dn | lower in ([pilot.memberOf] | flatten | map('lower') | list)

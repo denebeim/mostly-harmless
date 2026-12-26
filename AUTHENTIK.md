@@ -84,3 +84,57 @@ The example's existing-project reconciliation flag is for an already-current
 topology only. It does not authorize converting a legacy Authentik 2025.6.4
 project to this current-release topology; ordinary Services runs remain
 fail-closed and any legacy conversion must be handled separately.
+
+## FreeIPA pilot draft
+
+This is a local review draft for 2026.11.1. Rehearse on disposable systems
+before enabling it. Do not change the independent local administrator or
+the default password stage. Turning the worker mount off does not remove an
+already imported source or revoke an existing session.
+
+Use one protected controller variable file outside the public checkout.
+All keys below have the prefix `authentik_freeipa_`.
+
+- Set `uri` to the LDAPS hostname URL, `base_dn` to the directory suffix,
+  `reader_uid` to the dedicated system account and `bind_dn` to its full DN
+  below `cn=sysaccounts,cn=etc`. Set `ca_name` to a unique certificate-only
+  object name. Verify the public CA fingerprint independently. The default
+  `ca_src` is the controller's `/etc/ipa/ca.crt`.
+- Use exact selectors such as `(&(objectClass=posixAccount)(uid=pilot))`
+  and `(&(objectClass=groupOfNames)(cn=pilot-admins))` for `user_filter`
+  and `group_filter`. Set `pilot_uuid` and `admin_group_uuid` to the two
+  distinct lowercase IPA unique identifiers. No wildcard selectors.
+- Supply `FREEIPA_PASSWORD` from the protected local secret only for the
+  controller command. Do not put it in inventory, CLI arguments or logs.
+  The worker receives the secret through its environment. Protect Docker
+  access and the generated Compose file accordingly.
+
+Use the pinned collection, system Python with python-ldap and an authorized
+GSSAPI ticket. The controller reader check is:
+
+```bash
+.venv/bin/ansible-playbook -i localhost, ipa_authentik_reader.yaml --check -e @/private/pilot.yaml
+```
+
+An apply requires a separate explicit `authentik_freeipa_apply_to` equal to
+the full URI. A missing reader cannot perform the bind check in check mode.
+Require a successful existing-reader check before enabling the worker.
+Unrelated ACIs are retained. Reader rule drift or missing protections on
+an existing account require explicit review. Password rotation is separate.
+The reader may see other membership DNs in the pilot's memberOf attribute.
+The source imports only the approved group.
+
+The [release schema](https://version-2026-11.goauthentik.io/blueprints/schema.json)
+and [2026.11.1 OpenAPI](https://github.com/goauthentik/authentik/blob/version/2026.11.1/schema.yml)
+omit group_matching_mode for LDAP sources. The model defaults to identifier.
+Verify a new source or independently confirm identifier matching on an existing
+source, with no same-name group collision. Only then set
+`authentik_freeipa_identifier_matching_verified` and `authentik_freeipa_enabled`
+to true for a reviewed Authentik run. The acknowledgement is manual.
+The role mounts a certificate-only CA and blueprint read-only on the worker.
+A successful Compose run does not prove that the worker imported the blueprint.
+
+Rehearse a wrong UUID, an ordinary user, nested membership revocation and
+regrant, local admin fallback during directory failure, restart persistence
+and a second unchanged run. Check effective privileges after each sync.
+Deletion is disabled, so a missing group alone does not guarantee revocation.
