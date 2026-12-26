@@ -3184,3 +3184,12 @@ Two new disposable guests retained running on an isolated bridge. Synthetic dire
 - With test directory unreachable from application guest, independent admin succeeded (200), pilot failed (403). Restored connectivity, restarted all three containers, all healthy. Role repeat 23 ok, 0 changed, both expected logins passed. HTTPS flow API tested on guest with self-signed web certificate verification disabled. No browser or external proxy test.
 - Cold migration exceeded image health grace. Compose exited early, containers recovered unaided. Optional authentik_health_start_seconds=600 verified on both services retaining native probes. Default unchanged. No second cold install. Unit suite 134 run, one skipped, both playbooks syntax checked.
 - Stop for owner review. No production authorization implied.
+
+### 2026-12-26 20:26 UTC — #137 production acceptance
+
+- Reviewed and accepted the existing collision-denying LDAP adoption mode; 19 focused tests passed (27090e7).
+- Verified a fresh database/configuration backup and VM snapshot before adoption.
+- IPA reader check mode predicted zero changes. Authentik adoption completed with five changes and no failures; blueprint import succeeded.
+- Owner verified fresh directory login with administrator privileges and independent local recovery login through the normal entry point.
+- Repeat convergence completed with zero changes. Owner accepted the remaining cold-start retry risk for the home lab.
+- Retain recovery points and isolated rehearsal guests until cleanup is separately reviewed.
