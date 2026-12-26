@@ -22,7 +22,7 @@ ENV.filters.update(to_json=json.dumps, bool=bool, combine=lambda a, b: {**a, **b
 ENV.tests["match"] = lambda value, pattern: re.match(pattern, value) is not None
 
 
-def compose(enabled):
+def compose(enabled, grace=0):
     settings = dict(DEFAULTS, authentik_freeipa_enabled=enabled,
                     authentik_image="ghcr.io/goauthentik/server:2026.11.1",
                     authentik_base_url="https://sso.example.invalid",
@@ -30,6 +30,7 @@ def compose(enabled):
                     authentik_data_dir="/srv/example/data",
                     authentik_freeipa_password="test$only",
                     authentik_freeipa_admin_group_uuid=GROUP)
+    settings["authentik_health_start_seconds"] = grace
     source = (ROLE / "templates/compose.yaml.j2").read_text()
     return yaml.safe_load(ENV.from_string(source).render(settings))["services"]
 
@@ -63,6 +64,11 @@ class PilotTests(unittest.TestCase):
         worker = enabled["worker"]
         self.assertEqual(worker["environment"]["FREEIPA_PASSWORD"], "test$$only")
         self.assertTrue(any(v.endswith(":/blueprints/custom:ro") for v in worker["volumes"]))
+
+    def test_optional_migration_grace_preserves_image_probe(self):
+        for service in ("server", "worker"):
+            self.assertNotIn("healthcheck", compose(False)[service])
+            self.assertEqual(compose(True, 600)[service]["healthcheck"], {"start_period": "600s"})
 
     def test_verified_source(self):
         cert, mapping, source = blueprint()["entries"]

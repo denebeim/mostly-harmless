@@ -22,6 +22,10 @@ services:
     image: {{ authentik_image }}
     restart: unless-stopped
     command: server
+{% if authentik_health_start_seconds | default(0) | int > 0 %}
+    healthcheck:
+      start_period: "{{ authentik_health_start_seconds | int }}s"
+{% endif %}
     environment: {{ app_env | to_json }}
     depends_on:
       postgresql:
@@ -50,6 +54,10 @@ services:
     image: {{ authentik_image }}
     restart: unless-stopped
     command: worker
+{% if authentik_health_start_seconds | default(0) | int > 0 %}
+    healthcheck:
+      start_period: "{{ authentik_health_start_seconds | int }}s"
+{% endif %}
     environment: {{ worker_env | to_json }}
     depends_on:
       postgresql:
