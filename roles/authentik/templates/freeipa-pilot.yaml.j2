@@ -1,0 +1,60 @@
+version: 1
+metadata:
+  name: FreeIPA pilot
+entries:
+  - model: authentik_crypto.certificatekeypair
+    id: freeipa-verification-ca
+    identifiers:
+      name: !Env FREEIPA_CA_NAME
+    attrs:
+      certificate_data: !File /blueprints/custom/freeipa-ca.pem
+
+  - model: authentik_sources_ldap.ldapsourcepropertymapping
+    id: freeipa-admin-map
+    identifiers:
+      name: FreeIPA administrator group
+    attrs:
+      expression: !Format
+        - |
+          expected = %r
+          actual = list_flatten(ldap.get("ipaUniqueID"))
+          return {"is_superuser": bool(expected) and actual == expected}
+        - !Env FREEIPA_ADMIN_GROUP_UUID
+
+  - model: authentik_sources_ldap.ldapsource
+    identifiers:
+      slug: freeipa-pilot
+    attrs:
+      name: FreeIPA pilot
+      enabled: true
+      server_uri: !Env FREEIPA_URI
+      base_dn: !Env FREEIPA_BASE_DN
+      bind_cn: !Env FREEIPA_DN
+      bind_password: !Env FREEIPA_PASSWORD
+      peer_certificate: !KeyOf freeipa-verification-ca
+      service_bind_method: simple
+      start_tls: false
+      sni: true
+      additional_user_dn: cn=users,cn=accounts
+      additional_group_dn: cn=groups,cn=accounts
+      user_object_filter: !Env FREEIPA_USER_FILTER
+      group_object_filter: !Env FREEIPA_GROUP_FILTER
+      object_uniqueness_field: ipaUniqueID
+      user_matching_mode: username_deny
+      # 2026.11.1 omits group_matching_mode from the serializer. New sources default to identifier.
+      group_membership_field: memberOf
+      user_membership_attribute: distinguishedName
+      lookup_groups_from_user: true
+      sync_group_hierarchy: false
+      sync_users: true
+      sync_groups: true
+      sync_users_password: false
+      password_login_update_internal_password: false
+      delete_not_found_objects: false
+      user_property_mappings:
+        - !Find [authentik_sources_ldap.ldapsourcepropertymapping, [managed, goauthentik.io/sources/ldap/default-name]]
+        - !Find [authentik_sources_ldap.ldapsourcepropertymapping, [managed, goauthentik.io/sources/ldap/default-mail]]
+        - !Find [authentik_sources_ldap.ldapsourcepropertymapping, [managed, goauthentik.io/sources/ldap/openldap-uid]]
+      group_property_mappings:
+        - !Find [authentik_sources_ldap.ldapsourcepropertymapping, [managed, goauthentik.io/sources/ldap/openldap-cn]]
+        - !KeyOf freeipa-admin-map

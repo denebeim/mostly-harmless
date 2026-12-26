@@ -1,4 +1,47 @@
 ---
+- name: Validate FreeIPA blueprint inputs
+  ansible.builtin.assert:
+    that:
+      - authentik_worker_enabled | bool
+      - authentik_freeipa_uri is match('^ldaps://[A-Za-z0-9.-]+(:636)?$')
+      - authentik_freeipa_base_dn is match('(?i)^dc=[a-z0-9-]+(,dc=[a-z0-9-]+)+$')
+      - authentik_freeipa_reader_uid is match('^[a-zA-Z0-9_-]+$')
+      - authentik_freeipa_bind_dn == ('uid=' ~ authentik_freeipa_reader_uid ~ ',cn=sysaccounts,cn=etc,' ~ authentik_freeipa_base_dn)
+      - authentik_freeipa_pilot_uuid is match('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+      - authentik_freeipa_admin_group_uuid is match('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+      - authentik_freeipa_admin_group_uuid != authentik_freeipa_pilot_uuid
+      - authentik_freeipa_user_filter is match('(?i)^[(]&[(]objectclass=posixaccount[)][(]uid=[a-z0-9_.-]+[)][)]$')
+      - authentik_freeipa_group_filter is match('(?i)^[(]&[(]objectclass=groupofnames[)][(]cn=[a-z0-9_.-]+[)][)]$')
+      - authentik_freeipa_password | trim | length > 0
+      - authentik_freeipa_ca_name | trim | length > 0
+      - authentik_freeipa_identifier_matching_verified | bool
+      - authentik_freeipa_verified_group_matching_mode in ['identifier', 'name_deny']
+      - authentik_image == 'ghcr.io/goauthentik/server:2026.11.1'
+  no_log: true
+  when: authentik_freeipa_enabled | bool
+
+- name: Require a single public CA certificate before copying to the worker
+  when: authentik_freeipa_enabled | bool
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import pathlib, re, subprocess, sys
+        pem = pathlib.Path(sys.argv[1]).read_bytes().strip()
+        if not re.fullmatch(rb'-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----', pem):
+            sys.exit("Expected one certificate without a private key")
+        text = subprocess.check_output(
+            ["openssl", "x509", "-noout", "-text", "-checkend", "0"], input=pem
+        )
+        if b"CA:TRUE" not in text:
+            sys.exit("Expected a CA certificate")
+      - "{{ authentik_freeipa_ca_src }}"
+  changed_when: false
+
 - name: Verify Authentik has a database password and application signing key
   ansible.builtin.assert:
     that:
@@ -11,6 +54,15 @@
     fail_msg: Supply a version-pinned Authentik image, private credentials and an explicit target Base URL.
   no_log: true
 
+- name: Keep replacement storage separate from the legacy installation
+  ansible.builtin.assert:
+    that:
+      - authentik_project_name in ['authentik', 'authentik-next']
+      - >-
+        authentik_project_name == 'authentik' or
+        (authentik_project_dir == '/home/authentik-next' and
+         authentik_data_dir == '/home/authentik-next/data')
+
 - name: Locate the current Authentik Compose project
   ansible.builtin.command:
     argv:
@@ -18,7 +70,7 @@
       - ps
       - --all
       - --filter
-      - label=com.docker.compose.project=authentik
+      - label=com.docker.compose.project={{ authentik_project_name }}
       - --format
       - !unsafe '{{.Label "com.docker.compose.project.working_dir"}}'
   register: authentik_existing_project
@@ -30,6 +82,21 @@
     that:
       - authentik_existing_project.stdout_lines | difference([authentik_project_dir]) | length == 0
     fail_msg: Set authentik_project_dir to the existing project directory before adoption.
+
+- name: Reject a retained replacement directory on first install
+  when:
+    - authentik_project_name == 'authentik-next'
+    - not authentik_existing_project.stdout_lines
+  block:
+    - name: Check for a previous replacement directory or symlink
+      ansible.builtin.stat:
+        path: "{{ authentik_project_dir }}"
+        follow: false
+      register: authentik_retained_directory
+
+    - name: Require unused replacement storage
+      ansible.builtin.assert:
+        that: not authentik_retained_directory.stat.exists
 
 - name: Discover retained data volumes before treating the project as new
   ansible.builtin.command:
@@ -46,7 +113,7 @@
 - name: Keep retained Authentik volumes out of the fresh-install path
   ansible.builtin.assert:
     that:
-      - "'authentik_database' not in authentik_docker_volumes.stdout_lines"
+      - "(authentik_project_name ~ '_database') not in authentik_docker_volumes.stdout_lines"
     fail_msg: Restore the existing Compose services with their original configuration before adoption.
   when: not authentik_existing_project.stdout_lines
 
@@ -71,7 +138,7 @@
           - docker
           - ps
           - --filter
-          - label=com.docker.compose.project=authentik
+          - label=com.docker.compose.project={{ authentik_project_name }}
           - "--filter=label=com.docker.compose.service={{ item }}"
           - --quiet
       loop: [server, postgresql]
@@ -123,7 +190,7 @@
           - >-
             (authentik_live_postgres.stdout_lines[0] | regex_replace('^docker.io/library/', ''))
             == (authentik_postgres_image | regex_replace('^docker.io/library/', ''))
-          - authentik_live_postgres.stdout_lines[1] == 'authentik_database'
+          - authentik_live_postgres.stdout_lines[1] == (authentik_project_name ~ '_database')
         fail_msg: Preserve the current PostgreSQL image and named volume or migrate them separately.
 
     - name: Check the existing Authentik signing key without displaying it
@@ -213,6 +280,29 @@
     - not item.stat.exists or item.item.name == 'media'
     - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
 
+- name: Install the FreeIPA blueprint
+  when:
+    - authentik_freeipa_enabled | bool
+    - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+  block:
+    - name: Create the blueprint directory
+      ansible.builtin.file:
+        path: "{{ authentik_data_dir }}/blueprints"
+        state: directory
+        mode: "0755"
+
+    - name: Copy the trusted FreeIPA CA certificate
+      ansible.builtin.copy:
+        src: "{{ authentik_freeipa_ca_src }}"
+        dest: "{{ authentik_data_dir }}/blueprints/freeipa-ca.pem"
+        mode: "0644"
+
+    - name: Render the FreeIPA pilot blueprint
+      ansible.builtin.template:
+        src: freeipa-pilot.yaml.j2
+        dest: "{{ authentik_data_dir }}/blueprints/freeipa-pilot.yaml"
+        mode: "0644"
+
 - name: Render managed Authentik Compose configuration beside the legacy file
   ansible.builtin.template:
     src: compose.yaml.j2
@@ -226,7 +316,7 @@
 - name: Converge Authentik using the existing project and named volumes
   community.docker.docker_compose_v2:
     project_src: "{{ authentik_project_dir }}"
-    project_name: authentik
+    project_name: "{{ authentik_project_name }}"
     files: [compose.managed.yaml]
     state: present
     remove_orphans: true

@@ -273,6 +273,7 @@ __marimo__/
 /tests/*
 !/tests/test_review_guards.py
 !/tests/test_authentik_rehearsal.py
+!/tests/test_authentik_isolation.py
 
 # Shared VM lifecycle and reviewed application roles.
 !/vm.yaml
@@ -385,3 +386,14 @@ __marimo__/
 !/roles/monitoring_server/
 !/roles/monitoring_server/**
 !/tests/test_monitoring_profile.py
+
+# Reviewed Authentik blueprint template
+!/roles/authentik/
+/roles/authentik/*
+!/roles/authentik/templates/
+/roles/authentik/templates/*
+!/roles/authentik/templates/freeipa-pilot.yaml.j2
+
+# Scoped IPA Authentik reader playbook
+!/ipa_authentik_reader.yaml
+!/tests/test_authentik_freeipa.py

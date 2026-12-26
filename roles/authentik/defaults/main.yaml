@@ -1,7 +1,8 @@
 ---
 authentik_manage: false
 authentik_allow_existing_project_reconcile: false
-authentik_project_dir: /home/authentik
+authentik_project_name: authentik
+authentik_project_dir: "/home/{{ authentik_project_name }}"
 authentik_data_dir: "{{ authentik_project_dir }}/data"
 authentik_image: "{{ lookup('env', 'AUTHENTIK_IMAGE') }}"
 authentik_postgres_image: postgres:16-alpine
@@ -13,4 +14,22 @@ authentik_http_port: 9000
 authentik_https_port: 9443
 authentik_base_url: "{{ lookup('env', 'AUTHENTIK_WEB__BASE_URL') }}"
 authentik_wait_timeout: 900
+# Zero keeps the image default. Slow first migrations may need a longer grace period.
+authentik_health_start_seconds: 0
 authentik_worker_enabled: true
+
+# FreeIPA integration is explicitly opt-in.
+authentik_freeipa_enabled: false
+authentik_freeipa_uri: ''
+authentik_freeipa_base_dn: ''
+authentik_freeipa_bind_dn: ''
+authentik_freeipa_ca_name: ''
+authentik_freeipa_admin_group_uuid: ''
+authentik_freeipa_user_filter: ''
+authentik_freeipa_group_filter: ''
+authentik_freeipa_password: "{{ lookup('env', 'FREEIPA_PASSWORD') }}"
+authentik_freeipa_ca_src: /etc/ipa/ca.crt
+authentik_freeipa_pilot_uuid: ''
+authentik_freeipa_reader_uid: ''
+authentik_freeipa_identifier_matching_verified: false
+authentik_freeipa_verified_group_matching_mode: ''
