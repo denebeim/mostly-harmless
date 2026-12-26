@@ -12,6 +12,7 @@ class PublicOIDCTests(unittest.TestCase):
         loader = type("BlueprintLoader", (yaml.SafeLoader,), {})
         loader.add_constructor("!Find", lambda l, n: l.construct_sequence(n, deep=True))
         loader.add_constructor("!KeyOf", lambda l, n: n.value)
+        loader.add_constructor("!Env", lambda l, n: n.value)
         env = Environment(undefined=StrictUndefined)
         env.filters["to_json"] = json.dumps
         item = dict(name="Fixture", slug="fixture-1", client_id="client-test",
@@ -27,3 +28,11 @@ class PublicOIDCTests(unittest.TestCase):
         self.assertEqual(binding["attrs"]["user"], ["authentik_core.user", ["username", "fixture-user"]])
         self.assertTrue(binding["attrs"]["enabled"])
         self.assertFalse(binding["attrs"]["negate"])
+
+        item.update(slug="proxmox-test", client_type="confidential", client_secret="fixture-secret", callback_path="")
+        rendered = env.from_string((ROLE / "templates/public-oidc.yaml.j2").read_text()).render(item=item)
+        provider = yaml.load(rendered, Loader=loader)["entries"][0]
+        self.assertEqual(provider["attrs"]["client_type"], "confidential")
+        self.assertEqual(provider["attrs"]["client_secret"], "OIDC_SECRET_PROXMOX_TEST")
+        self.assertEqual(provider["attrs"]["redirect_uris"][0]["url"], "https://example.invalid:9444")
+        self.assertNotIn("fixture-secret", rendered)

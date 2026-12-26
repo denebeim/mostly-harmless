@@ -1,15 +1,21 @@
+{% set client_type = item.client_type | default('public') %}
+{% set provider_name = (client_type | capitalize) ~ ' OIDC: ' ~ item.slug %}
 version: 1
 metadata:
-  name: {{ ('Public OIDC: ' ~ item.slug) | to_json }}
+  name: {{ provider_name | to_json }}
 entries:
   - model: authentik_providers_oauth2.oauth2provider
     id: provider
     identifiers:
-      name: {{ ('Public OIDC: ' ~ item.slug) | to_json }}
+      name: {{ provider_name | to_json }}
     attrs:
       client_id: {{ item.client_id | to_json }}
+{% if client_type == "confidential" %}
+      client_secret: !Env {{ ("OIDC_SECRET_" ~ (item.slug | replace("-", "_") | upper)) | to_json }}
+{% else %}
       client_secret: ""
-      client_type: public
+{% endif %}
+      client_type: {{ client_type }}
       grant_types:
         - authorization_code
         - refresh_token
