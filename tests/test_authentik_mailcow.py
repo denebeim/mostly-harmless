@@ -60,6 +60,7 @@ class MailcowTests(unittest.TestCase):
                                    ("other", {})):
             self.assertEqual(ns["evaluate"](SimpleNamespace(user=SimpleNamespace(username=username))), expected)
         self.assertEqual(template["attrs"]["expression"].strip(), "return {}")
+        self.assertEqual(provider["attrs"]["grant_types"], ["authorization_code", "refresh_token"])
         self.assertEqual(provider["attrs"]["redirect_uris"], [{"matching_mode":"strict","url":"https://mail.example.invalid/"}])
         self.assertEqual(application["attrs"]["provider"], provider["id"])
         self.assertEqual(binding["identifiers"]["target"], application["id"])
