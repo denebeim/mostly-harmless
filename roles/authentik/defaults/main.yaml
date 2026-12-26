@@ -45,3 +45,6 @@ authentik_mailcow_client_secret: "{{ lookup('env', 'MAILCOW_OIDC_CLIENT_SECRET')
 # Public PKCE registrations for already-running applications; one explicitly bound user per instance.
 authentik_public_oidc_apps: []
 authentik_confidential_oidc_apps: []
+
+# Role-filtered native links for services which require separate login.
+authentik_native_links: []

@@ -28,8 +28,29 @@
         mode: '0644'
       loop:
         - index.html
-        - landing.css
         - landing.js
+      tags: [sso-entry]
+
+    - name: Copy the existing landing stylesheet
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/landing.css"
+        dest: "{{ deepthot_www_root }}/site/landing.css"
+        mode: '0644'
+
+    - name: Identify the superseded LAN-only directory container
+      become: true
+      community.docker.docker_container_info:
+        name: deepthot-www-infrastructure-directory-1
+      register: old_lan_directory
+      tags: [sso-entry]
+
+    - name: Stop the old LAN-only menu after the role-filtered launcher is in place
+      become: true
+      community.docker.docker_container:
+        name: deepthot-www-infrastructure-directory-1
+        state: stopped
+      when: old_lan_directory.exists and old_lan_directory.container.State.Running
+      tags: [sso-entry]
 
     - name: Copy the web-sized illustrations
       ansible.builtin.copy:

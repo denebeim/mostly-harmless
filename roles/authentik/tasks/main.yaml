@@ -72,6 +72,17 @@
   loop: "{{ authentik_public_oidc_apps + authentik_confidential_oidc_apps }}"
   no_log: true
 
+- name: Validate role-filtered native links
+  ansible.builtin.assert:
+    that:
+      - authentik_freeipa_enabled | bool
+      - authentik_worker_enabled | bool
+      - item.slug is match('^[a-z0-9-]+$')
+      - item.url is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_./-]*)?$')
+      - item.group | trim | length > 0
+  loop: "{{ authentik_native_links }}"
+  no_log: true
+
 - name: Verify Authentik has a database password and application signing key
   ansible.builtin.assert:
     that:
@@ -348,6 +359,16 @@
     dest: "{{ authentik_data_dir }}/blueprints/public-oidc-{{ item.slug }}.yaml"
     mode: "0644"
   loop: "{{ authentik_public_oidc_apps + authentik_confidential_oidc_apps }}"
+  no_log: true
+  when:
+    - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
+
+- name: Install role-filtered native application links
+  ansible.builtin.template:
+    src: native-link.yaml.j2
+    dest: "{{ authentik_data_dir }}/blueprints/native-link-{{ item.slug }}.yaml"
+    mode: "0644"
+  loop: "{{ authentik_native_links }}"
   no_log: true
   when:
     - not ansible_check_mode or authentik_existing_project.stdout_lines | length > 0
