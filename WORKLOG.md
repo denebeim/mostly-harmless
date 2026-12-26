@@ -3172,3 +3172,15 @@ Joy approved one dedicated read-only source identity and her existing account as
 - Local only, no push or deployment. Branch `sis/137-freeipa-blueprint` at `968323fcd1ebe2157fd63957993b573e780e2c7a` builds on draft #154. Preserved the manual edits and added reader guards, certificate handling, regression tests and documentation.
 - 17 focused tests passed. Full suite 132 passed and one skipped. Three playbooks passed syntax checks. Synthetic reader assertions and blueprint model checks against the 2026.11 schema and 2026.11.1 OpenAPI passed. The LDAP serializer omits group matching mode. Verify identifier matching before adoption.
 - No live directory check because the separate controller ticket was invalid. No environment changes. Next review the diff and rehearse on disposable systems, including wrong identifier, ordinary user, membership revoke/regrant, independent admin fallback, restart and repeat convergence.
+
+## 2026-12-26 UTC — #137 isolated rehearsal (bebeef7, local only)
+
+Two new disposable guests retained running on an isolated bridge. Synthetic directory and accounts only. No production changes, push, or merge.
+
+- FreeIPA 4.13.4 reader creation changed 2 tasks. Repeat apply changed 0 (9 ok), check changed 0 (8 ok). Suffix search returned two approved entries only. Test write refused (LDAP 50).
+- Authentik 2026.11.1 initialized through web setup before enabling integration. Source CA matched test issuer byte-for-byte, no private key. SNI on, password caching, password synchronization and deletion off.
+- Both synthetic credentials passed direct LDAPS. Out-of-scope login denied. Wrong group UUID allowed pilot login without admin access (403). Correct UUID plus nested membership granted admin (200).
+- Rights persisted until sync. Task API dispatch 200, jobs done by 05:57:24 UTC, existing and fresh sessions both lost admin (403). Regrant jobs done by 05:57:44, both 200. CLI returned ResultMissing despite completed jobs. Verify effective permissions after dispatch.
+- With test directory unreachable from application guest, independent admin succeeded (200), pilot failed (403). Restored connectivity, restarted all three containers, all healthy. Role repeat 23 ok, 0 changed, both expected logins passed. HTTPS flow API tested on guest with self-signed web certificate verification disabled. No browser or external proxy test.
+- Cold migration exceeded image health grace. Compose exited early, containers recovered unaided. Optional authentik_health_start_seconds=600 verified on both services retaining native probes. Default unchanged. No second cold install. Unit suite 134 run, one skipped, both playbooks syntax checked.
+- Stop for owner review. No production authorization implied.
