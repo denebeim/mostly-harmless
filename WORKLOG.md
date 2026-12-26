@@ -3193,3 +3193,14 @@ Two new disposable guests retained running on an isolated bridge. Synthetic dire
 - Owner verified fresh directory login with administrator privileges and independent local recovery login through the normal entry point.
 - Repeat convergence completed with zero changes. Owner accepted the remaining cold-start retry risk for the home lab.
 - Retain recovery points and isolated rehearsal guests until cleanup is separately reviewed.
+
+
+## 2026-12-26 — Running applications first (#136, #141)
+
+Joy confirmed the post-foundation sequence: previously integrated Mailcow
+and Eddie first, then new integrations for running services, then stopped
+applications. Updated D018 and #136 accordingly. Mailcow baseline healthy;
+draft PR #155 at 26c47b0 adds its missing Authentik registration and scoped
+mailbox identity claim. 21 focused tests, syntax check and live check mode
+passed (23 ok, 2 predicted changes, 0 failures). No deployment or account
+relink performed; owner rollout review pending.

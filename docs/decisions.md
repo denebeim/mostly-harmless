@@ -550,7 +550,13 @@ break-glass access remain enforced. D018 supersedes D015 only insofar as
 D015 preserved existing native authentication behavior; presentation remains
 separate and aesthetic work is deferred. Reconcile each integration through
 its owning automation under D012/D016/D017, with rollout and rollback reviewed
-per service. Verify the FreeIPA/Authentik foundation first, then Heartogold.
+per service. Verify the FreeIPA/Authentik foundation first.
+
+Sequence amended by Joy on December 26, 2026: restore previously configured
+running applications (Mailcow, then Eddie/Hermes) first. Integrate other
+running services next, including Heartogold, PBS and TrueNAS. Restore
+stopped applications such as Mastodon afterward. Leave unused Portainer
+untouched. The SSO contract above is unchanged.
 
 SSH/Kerberos and centralized privilege management are separate investigative
 work; this decision does not authorize passwordless sudo, forwarded root
