@@ -3332,3 +3332,8 @@ a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
 ### 2026-12-28 — TrueNAS collection and storage role direction
 
 - Owner chose consumer-owned storage roles (D019), using arensb.truenas where appropriate, rather than standalone share provisioning playbooks. Pinned GitHub v2.0.3 in collections/requirements.yml on existing draft PR #108, commit b23d033. Galaxy returned HTTP 503; isolated source installation succeeded and ansible-doc found sharing_nfs. No live changes. Issue #60 released for review. Appliance installation and recovery remain separate from storage consumption; Mastodon deferred.
+
+### 2026-12-28 — Authorized TrueNAS upgrade to 25.10.10
+
+- Joy approved native two-hop upgrade from 24.10.2.4 through 25.04.2.6 to 25.10.10, then stop and report health. No 27 update or pool feature upgrade authorized. Both pools healthy, NFS running, baseline four exports captured locally. Native config export with secret seed copied off-appliance to protected controller state; archive DB/seed and checksum verified. First middleware update check returned exactly 25.04.2.6.
+- Before outage: temporarily stop remaining TrueNAS-backed running VMs and NFS-consuming Torrent/PBS; no active PBS tasks or Proxmox tasks. Quiesce and disable/unmount TrueNAS-backed hypervisor storage, snapshot stopped appliance's local boot disks, restart. Restore original mounts, storage enablement and previously running guests after each upgrade path is verified. Keep old Mastodon stopped. Preserve passthrough pool and existing unrelated snapshots. Do not force stop or unmount busy filesystems.
