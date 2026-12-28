@@ -3268,3 +3268,29 @@ a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
   Move transfers followers on supporting servers, not posts or actor keys;
   import following/lists separately. Do not rename the live LOCAL_DOMAIN
   or shut down the source until migration and owner acceptance.
+
+## 2026-12-28 18:21 UTC — Storage preparation and Mastodon VM foundation
+
+- Owner chose separate new VM 315 for the containerized Mastodon, with the
+  local name `mastodon` and public identity `deepthot.org`. Keep legacy VM
+  311 and its original federation identity during migration. The new base
+  playbook is draft [PR #159](https://github.com/denebeim/mostly-harmless/pull/159)
+  under #147: Ubuntu 26.04 template, 4 cores, 8 GiB RAM, 32 GiB root, IPA
+  and Docker. Existing shared roles; private host address input. Syntax,
+  list-hosts and nine VM lifecycle tests passed; no VM deployed. Finish
+  storage maintenance, verify the private address and rename legacy safely
+  before creating VM 315. Database and media storage, app deployment and
+  federation are subsequent increments.
+- Owner requested temporary snapshot consolidation for stable guests and
+  moving active disks to the other SAN before considering a TrueNAS upgrade.
+  Mailcow 206 was shut down, consolidated, moved to h2gt2g and started;
+  HTTPS, SMTP, submission and IMAP verified. Original disks retained.
+  Torrent 301's initial live snapshot deletion timed out; guest recovered,
+  QEMU confirmed no snapshot, and the stale config record/lock was reconciled.
+  Owner authorized an online system-disk move to h2gt2g; still underway.
+  Mastodon 311 remains stopped while its two old snapshots are consolidated
+  sequentially. No NAS upgrade performed. Templates left in place.
+- Owner prefers a local Hermes agent with Eddie providing inference. Existing
+  Hermes gateway under the controller user is active; its Eddie profile uses
+  Eddie's Ollama and authenticated same-user HTTP ticket request succeeded.
+  No gateway or privilege configuration changed.
