@@ -1,0 +1,7 @@
+---
+# Supply server, realm and ca_file in the private IPA profile.
+# Merge this key into the existing automount map. Keep its wildcard.
+automount:
+  default:
+    auto.media:
+      video: "-fstype=nfs4,rw,sync heartogold.local.deepthot.org:/srv/media/video"

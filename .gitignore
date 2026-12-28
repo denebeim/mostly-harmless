@@ -351,3 +351,11 @@ __marimo__/
 
 # Read-only IPA export and check-mode regression tests.
 !/tests/test_ipa_policy_export.py
+
+# Appliance provisioning and media handoff
+!/truenas.yaml
+!/mergerfs.yaml
+!/scripts/truenas_appliance.py
+!/tests/test_truenas_appliance.py
+!/docs/bootstrap-lab/truenas-appliance.md
+!/docs/bootstrap-lab/media-policy-example.yml
