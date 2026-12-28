@@ -569,3 +569,17 @@ untouched. The SSO contract above is unchanged.
 SSH/Kerberos and centralized privilege management are separate investigative
 work; this decision does not authorize passwordless sudo, forwarded root
 privileges, a new SSH CA, production changes or automatic merges.
+
+## D019 — Consumer-owned storage provisioning
+
+Status: Accepted. Decision owner: Joy (December 28, 2026).
+Tracking: [#60](https://github.com/denebeim/mostly-harmless/issues/60).
+
+Use reusable declarative NAS roles invoked by the playbook that consumes
+storage. A consumer declares each share or bucket once; its workflow ensures
+server-side resources exist before configuring client mounts or IPA automount.
+Do not create independent per-share provisioning playbooks. Reuse the
+arensb.truenas collection where suitable and fill gaps through the supported
+TrueNAS middleware interface. Keep vendor appliance installation/recovery
+separate from share provisioning. No production rollout or home migration is
+authorized by this architectural decision alone.

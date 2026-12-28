@@ -3328,3 +3328,7 @@ a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
 
 - Offline VM 311 moves of scsi0 (96 GiB), scsi1 (32 GiB PostgreSQL) and ide2 cloud-init all reported task status OK. All three attached disks are now on `h2gt2g-hosts`; the two original TrueNAS data images remain as detached unused disks. The VM is stopped and unlocked; no restart, rename, or source-image deletion performed.
 - Mailcow and Torrent moves already verified; new VM 315 remains on local-lvm. TrueNAS upgrade still pending. Existing appliance workflow issue #60 and draft PR #108 remain open; the staged installer is lab-only, and production PCI passthrough, pool import and export restoration are documented rather than automated. Reconcile that existing work instead of creating duplicate tickets.
+
+### 2026-12-28 — TrueNAS collection and storage role direction
+
+- Owner chose consumer-owned storage roles (D019), using arensb.truenas where appropriate, rather than standalone share provisioning playbooks. Pinned GitHub v2.0.3 in collections/requirements.yml on existing draft PR #108, commit b23d033. Galaxy returned HTTP 503; isolated source installation succeeded and ansible-doc found sharing_nfs. No live changes. Issue #60 released for review. Appliance installation and recovery remain separate from storage consumption; Mastodon deferred.
