@@ -73,5 +73,7 @@ def main(spec):
 
 if __name__=='__main__':
     try:print(json.dumps(main(json.loads(sys.argv[1]))))
+    except ValueError as exc:
+        print('VM convergence validation: '+str(exc),file=sys.stderr);sys.exit(1)
     except Exception as exc:
         print(type(exc).__name__+': VM convergence failed; inspect the declared identity, template and host task log.',file=sys.stderr);sys.exit(1)

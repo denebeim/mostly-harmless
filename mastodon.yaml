@@ -64,6 +64,15 @@
         - name: Adopt canonical VM name
           ansible.builtin.command: "qm set {{ vm.id }} --name {{ vm.name }}"
 
+        - name: Wait for Proxmox cluster inventory to publish the new name
+          ansible.builtin.command: pvesh get /cluster/resources --type vm --output-format json
+          register: published_vm
+          changed_when: false
+          retries: 12
+          delay: 5
+          until: >-
+            (published_vm.stdout | from_json | selectattr('vmid', 'equalto', vm.id) | first).name == vm.name
+
 - ansible.builtin.import_playbook: create_vm.yaml
   vars:
     vm: *mastodon_vm

@@ -4,7 +4,8 @@
     cmd: "manage_vm.py {{ vm | to_json | quote }}"
     executable: /usr/bin/python3
   register: vm_result
-  changed_when: (vm_result.stdout | from_json).changed
+  failed_when: vm_result.rc != 0
+  changed_when: vm_result.rc == 0 and (vm_result.stdout | from_json).changed
 
 - name: Record nonsecret VM facts
   ansible.builtin.set_fact:
