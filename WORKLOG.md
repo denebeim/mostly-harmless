@@ -3236,3 +3236,35 @@ a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
 - PBS: owner approved owner-only Admin account, root@pam preserved. Existing realm/user/ACL files backed up; native realm and exact client/callback added; provider and ACL verified, browser check pending.
 - TrueNAS SCALE 24.10.2.4 installed API lacks native OIDC/SAML; LDAP currently disabled. Do not imply proxy authentication establishes a native GUI session or change storage/directory settings without separate review.
 - Private controller inputs retained outside Git; no credentials in public commits. Remaining: finish Eddie/PBS checks, role-aware WWW entry, assess native SSO/exceptions for remaining actively used apps, then restore Mastodon.
+
+## 2026-12-28 02:22 UTC — Mastodon recovery and upgrade checkpoint
+
+- Running-service SSO: owner accepted Mailcow, Heartogold, PBS, WWW and
+  her dedicated Eddie session; consolidated PR #157 remains for review.
+  Other household identity mappings remain unconfirmed. Defer both SANs'
+  LDAP/Kerberos/storage work together; NetBird follows Mastodon.
+- Existing Mastodon VM 311 restored from its native Rails checkout.
+  Root disk exhaustion was relieved by remote-media-only cache cleanup;
+  PostgreSQL was on its own filesystem. Preserve local actor signing keys,
+  accounts and follow relationships. Nginx's obsolete shared TLS paths
+  replaced with temporary internal backend TLS; existing DMZ public edge
+  retained. LAN DNS resolves the canonical Mastodon hostname through DMZ.
+  Owner confirmed login and fresh federation traffic.
+- Verified PBS backup, protected off-VM PostgreSQL dump and configuration
+  archive. Live snapshot timed out on the NFS-backed disk; guest recovered
+  after QEMU finished and filesystem thaw. Owner then completed offline
+  snapshot pre-mastodon-4526. Retain recovery points.
+- Owner upgraded native Mastodon v4.4.5 to v4.5.26 using Ruby 3.4.13,
+  Bundler/Yarn, compiled assets and Rails migrations. Local source changes
+  (including elephant artwork) retained in stash. Web, Sidekiq and
+  streaming running; instance API verifies 4.5.26 and WebFinger retains
+  original mastodon.deepthot.org actor address. Owner confirmed browser
+  access. No identity/domain migration or account move performed.
+- Next session: deploy a separate reproducible containerized Mastodon
+  at deepthot.org, with separate DB/media and bounded logs; use existing
+  storage pool if appropriate. Keep mastodon.deepthot.org reachable
+  concurrently and www.deepthot.org as landing page. Verify public
+  discovery, federation and login before using supported account migration.
+  Move transfers followers on supporting servers, not posts or actor keys;
+  import following/lists separately. Do not rename the live LOCAL_DOMAIN
+  or shut down the source until migration and owner acceptance.
