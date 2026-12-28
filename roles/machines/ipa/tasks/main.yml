@@ -13,12 +13,6 @@
     path: /usr/bin/sudo.ws
   register: classic_sudo_bin
 
-- name: Use classic sudo instead of sudo-rs for FreeIPA SSSD sudoers support
-  community.general.alternatives:
-    name: sudo
-    path: /usr/bin/sudo.ws
-  when: classic_sudo_bin.stat.exists
-
 - name: Set the IPA client fully qualified hostname
   ansible.builtin.hostname:
     name: "{{ inventory_hostname }}.local.deepthot.org"
@@ -88,3 +82,16 @@
 
 - name: Apply automount map changes before continuing
   ansible.builtin.meta: flush_handlers
+
+- name: Verify classic sudo is usable after IPA and SSSD initialization
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ ansible_user | default('ansible') }}", --, /usr/bin/sudo.ws, -n, "true"]
+  register: classic_sudo_probe
+  changed_when: false
+  when: classic_sudo_bin.stat.exists
+
+- name: Use classic sudo for FreeIPA SSSD sudoers after enrollment
+  community.general.alternatives:
+    name: sudo
+    path: /usr/bin/sudo.ws
+  when: classic_sudo_bin.stat.exists and classic_sudo_probe.rc == 0

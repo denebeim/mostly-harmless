@@ -6,3 +6,8 @@
   register: host_record
   changed_when: host_record.stdout | trim == 'changed'
   no_log: true
+
+- name: Flush the forwarding resolver cache after a changed host record
+  ansible.builtin.command: pihole reloaddns
+  when: host_record.changed
+  changed_when: true
