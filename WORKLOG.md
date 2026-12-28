@@ -3294,3 +3294,20 @@ a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
   Hermes gateway under the controller user is active; its Eddie profile uses
   Eddie's Ollama and authenticated same-user HTTP ticket request succeeded.
   No gateway or privilege configuration changed.
+
+## 2026-12-28 19:16 UTC — Torrent live disk move verified
+
+- Torrent 301's online block mirror to h2gt2g completed successfully. VM
+  remains running, guest agent and ping passed, and Docker reported its
+  qBittorrent and Arr-related services up continuously. Original source disk
+  retained unused for recovery; no deletion of that disk or media mounts.
+- Mailcow and Torrent system disks now reside on the other SAN. Mastodon
+  311's first offline internal snapshot deletion remains active and advancing;
+  no forced unlock or reboot, and no NAS upgrade yet. VM 315 not deployed.
+- Owner explicitly wants temporary pre-change snapshot deletion as the final
+  acceptance step after a change is verified, accepted and no longer in
+  flight; PBS is the longer-term recovery mechanism. Track unfinished
+  cleanup within the existing project, rather than accumulating snapshots
+  or separate tickets. Investigate [QEMU issue 3650](https://gitlab.com/qemu-project/qemu/-/work_items/3650)
+  (refcount-cache thrashing) before future qcow2 consolidation. Do not modify
+  or interrupt the in-flight deletion; no cache tuning tested yet.
