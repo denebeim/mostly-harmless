@@ -277,6 +277,7 @@ __marimo__/
 
 # Shared VM lifecycle and reviewed application roles.
 !/vm.yaml
+!/mastodon.yaml
 !/create_vm.yaml
 !/join_deepthot.yaml
 !/install_docker.yaml

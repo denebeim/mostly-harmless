@@ -1,0 +1,19 @@
+---
+# VM foundation only. The application, data disks, and federation are separate.
+# Reserve the address in the private hosts.csv before provisioning.
+- ansible.builtin.import_playbook: vm.yaml
+  vars:
+    vm:
+      name: mastodon
+      id: 315
+      ip: >-
+        {{ mastodon_ip if mastodon_ip is defined else
+           lookup('ansible.builtin.csvfile', 'mastodon',
+                  file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+      memory: 8192
+      cores: 4
+      disk: 32G
+      grow_root_filesystem: true
+      bios: ovmf
+      machine: q35
+      tags: [ipa, docker]
