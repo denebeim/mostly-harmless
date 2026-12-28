@@ -11,6 +11,9 @@
       ip: >-
         {{ lookup('ansible.builtin.csvfile', 'mastodon',
                   file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+      domain: >-
+        {{ (lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json).site_local_label
+           ~ '.' ~ (lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json).site_parent_domain }}
       memory: 8192
       cores: 4
       disk: 32G
@@ -83,7 +86,7 @@
   gather_facts: false
   vars:
     vm: *mastodon_vm
-    host_record_fqdn: "{{ vm.name }}.{{ site_local_domain }}"
+    host_record_fqdn: "{{ vm.name }}.{{ vm.domain }}"
     host_record_ip: "{{ vm.ip }}"
   roles:
     - services/host_record
