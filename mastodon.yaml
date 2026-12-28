@@ -1,19 +1,148 @@
 ---
-# VM foundation only. The application, data disks, and federation are separate.
-# Reserve the address in the private hosts.csv before provisioning.
-- ansible.builtin.import_playbook: vm.yaml
+# Stage the named appliance and Compose source; never start Mastodon containers.
+- name: Adopt the specifically staged Mastodon VM
+  hosts: heartogold
+  remote_user: root
+  gather_facts: false
   vars:
-    vm:
+    vm: &mastodon_vm
       name: mastodon
       id: 315
       ip: >-
-        {{ mastodon_ip if mastodon_ip is defined else
-           lookup('ansible.builtin.csvfile', 'mastodon',
+        {{ lookup('ansible.builtin.csvfile', 'mastodon',
                   file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
       memory: 8192
       cores: 4
       disk: 32G
+      storage: local-lvm
+      disk_format: raw
       grow_root_filesystem: true
       bios: ovmf
       machine: q35
       tags: [ipa, docker]
+      data_disks:
+        - {slot: scsi2, storage: heartogold, size_gib: 32, format: qcow2, serial: mh315containers}
+  tasks:
+    - name: Read staged VM configuration if present
+      ansible.builtin.command: "qm config {{ vm.id }}"
+      register: staged_vm
+      changed_when: false
+      failed_when: staged_vm.rc not in [0, 2, 255]
+
+    - name: Reconcile one explicitly named pristine staging incarnation
+      when: "'name: mastodon-build' in staged_vm.stdout_lines"
+      block:
+        - name: Validate staged VM MAC matches pinned private inventory
+          ansible.builtin.assert:
+            that:
+              - >-
+                (lookup('ansible.builtin.csvfile', 'mastodon',
+                   file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=2) | lower)
+                in (staged_vm.stdout | lower)
+              - "'scsi0: local-lvm:' in staged_vm.stdout"
+              - "'lock:' not in staged_vm.stdout"
+
+        - name: Reset only the pristine staging guest's cloud-init cache
+          ansible.builtin.command:
+            argv:
+              - qm
+              - guest
+              - exec
+              - "{{ vm.id }}"
+              - --timeout
+              - "30"
+              - --
+              - /bin/sh
+              - -c
+              - test ! -e /etc/ipa/default.conf && test ! -e /var/lib/docker && cloud-init clean
+          register: clean_result
+          failed_when: (clean_result.stdout | from_json).exitcode != 0
+
+        - name: Gracefully stop staging guest to apply final name and network
+          ansible.builtin.command: "qm shutdown {{ vm.id }} --timeout 120 --forceStop 0"
+
+        - name: Adopt canonical VM name
+          ansible.builtin.command: "qm set {{ vm.id }} --name {{ vm.name }}"
+
+- ansible.builtin.import_playbook: create_vm.yaml
+  vars:
+    vm: *mastodon_vm
+
+- name: Register canonical internal DNS record
+  hosts: services
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    host_record_fqdn: "{{ vm.name }}.{{ site_local_domain }}"
+    host_record_ip: "{{ vm.ip }}"
+  roles:
+    - services/host_record
+
+- ansible.builtin.import_playbook: join_deepthot.yaml
+  vars:
+    vm: *mastodon_vm
+
+- name: Prepare application and Docker storage before engine installation
+  hosts: mastodon
+  become: true
+  gather_facts: true
+  vars:
+    application_user: mastodon
+    application_disk_serial: mh315containers
+    application_disk_mount: /srv/mastodon
+  roles:
+    - machines/application_disk
+
+- ansible.builtin.import_playbook: install_docker.yaml
+  vars:
+    vm: *mastodon_vm
+
+- name: Stage upstream Compose for owner review
+  hosts: mastodon
+  become: true
+  gather_facts: false
+  vars:
+    mastodon_version: v5.0.4
+    mastodon_home: /home/mastodon
+  tasks:
+    - name: Install Git for pinned upstream checkout
+      ansible.builtin.apt:
+        name: [git, acl]
+        state: present
+        cache_valid_time: 3600
+
+    - name: Check out official pinned Mastodon source as application user
+      ansible.builtin.git:
+        repo: https://github.com/mastodon/mastodon.git
+        dest: "{{ mastodon_home }}/upstream"
+        version: "{{ mastodon_version }}"
+        depth: 1
+        update: false
+      become_user: mastodon
+
+    - name: Copy exact upstream Compose and environment sample to service home
+      ansible.builtin.copy:
+        src: "{{ mastodon_home }}/upstream/{{ item }}"
+        dest: "{{ mastodon_home }}/{{ item }}"
+        remote_src: true
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+        force: false
+      loop: [docker-compose.yml, .env.production.sample]
+
+    - name: Create Compose bind-mount directories on the application disk
+      ansible.builtin.file:
+        path: "{{ mastodon_home }}/{{ item }}"
+        owner: mastodon
+        group: mastodon
+        mode: "0750"
+        state: directory
+      loop: [postgres14, redis, public, public/system]
+
+    - name: Confirm no application containers have been started
+      ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=mastodon
+      register: existing_mastodon_containers
+      changed_when: false
+      failed_when: existing_mastodon_containers.stdout | trim != ''

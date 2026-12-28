@@ -1,0 +1,133 @@
+---
+# This role selects an explicitly declared secondary disk, never the OS disk.
+- name: Wait for the declared application disk
+  ansible.builtin.command:
+    argv: [lsblk, --json, --nodeps, --output, PATH,TYPE,SERIAL,FSTYPE]
+  register: app_disks
+  changed_when: false
+  retries: 20
+  delay: 3
+  until: >-
+    (app_disks.stdout | from_json).blockdevices
+    | selectattr('serial', 'equalto', application_disk_serial) | list | length == 1
+
+- name: Identify the secondary disk by serial
+  ansible.builtin.set_fact:
+    application_disk: >-
+      {{ (app_disks.stdout | from_json).blockdevices
+      | selectattr('serial', 'equalto', application_disk_serial) | first }}
+
+- name: Require an ordinary unused or ext4 secondary disk
+  ansible.builtin.assert:
+    that:
+      - application_disk.type == 'disk'
+      - application_disk.fstype in [none, '', 'ext4']
+  # Serial is assigned only to the dedicated data disk by the hypervisor.
+
+- name: Identify root filesystem source
+  ansible.builtin.command: findmnt -n -o SOURCE /
+  register: root_device
+  changed_when: false
+
+- name: Resolve root device ancestry
+  ansible.builtin.command:
+    argv: [lsblk, -s, -n, -r, -o, PATH, "{{ root_device.stdout | trim }}"]
+  register: root_device_ancestry
+  changed_when: false
+
+- name: Reject the OS disk explicitly
+  ansible.builtin.assert:
+    that: application_disk.path not in root_device_ancestry.stdout_lines
+
+- name: Inspect all child devices before filesystem creation
+  ansible.builtin.command:
+    argv: [lsblk, --json, --output, PATH,TYPE,FSTYPE,MOUNTPOINTS, "{{ application_disk.path }}"]
+  register: application_disk_tree
+  changed_when: false
+
+- name: Refuse a partitioned or unexpected disk
+  ansible.builtin.assert:
+    that:
+      - (application_disk_tree.stdout | from_json).blockdevices | length == 1
+      - ((application_disk_tree.stdout | from_json).blockdevices[0].children | default([])) | length == 0
+      - >-
+        ((application_disk_tree.stdout | from_json).blockdevices[0].mountpoints | default([])
+          | reject('equalto', none) | reject('equalto', '') | list)
+        | difference([application_disk_mount, '/home/' ~ application_user, '/var/lib/docker']) | length == 0
+
+- name: Ensure application filesystem without forced formatting
+  community.general.filesystem:
+    dev: "{{ application_disk.path }}"
+    fstype: ext4
+    force: false
+
+- name: Read filesystem UUID
+  ansible.builtin.command:
+    argv: [blkid, -s, UUID, -o, value, "{{ application_disk.path }}"]
+  register: application_disk_uuid
+  changed_when: false
+
+- name: Mount application disk persistently
+  ansible.posix.mount:
+    src: "UUID={{ application_disk_uuid.stdout | trim }}"
+    path: "{{ application_disk_mount }}"
+    fstype: ext4
+    opts: defaults,nofail
+    state: mounted
+
+- name: Create local application group
+  ansible.builtin.group:
+    name: "{{ application_user }}"
+    state: present
+
+- name: Create local application account without writing to the OS disk
+  ansible.builtin.user:
+    name: "{{ application_user }}"
+    group: "{{ application_user }}"
+    home: "/home/{{ application_user }}"
+    shell: /bin/bash
+    create_home: false
+    state: present
+
+- name: Create separate home and engine directories on the application disk
+  ansible.builtin.file:
+    path: "{{ application_disk_mount }}/{{ item.name }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+    state: directory
+  loop:
+    - {name: home, owner: "{{ application_user }}", group: "{{ application_user }}", mode: "0750"}
+    - {name: docker, owner: root, group: root, mode: "0711"}
+
+- name: Bind mount the application home and Docker engine storage
+  ansible.posix.mount:
+    src: "{{ application_disk_mount }}/{{ item.name }}"
+    path: "{{ item.path }}"
+    fstype: none
+    opts: bind
+    state: mounted
+  loop:
+    - {name: home, path: "/home/{{ application_user }}"}
+    - {name: docker, path: /var/lib/docker}
+
+- name: Require actual application storage before Docker starts
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    mode: "0755"
+
+- name: Protect the root disk against Docker startup on an absent mount
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/application-storage.conf
+    mode: "0644"
+    content: |
+      [Unit]
+      RequiresMountsFor={{ application_disk_mount }} /var/lib/docker
+      ConditionPathIsMountPoint=/var/lib/docker
+  register: docker_mount_dependency
+
+- name: Reload systemd for the storage guard
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: docker_mount_dependency.changed

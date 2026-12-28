@@ -96,6 +96,23 @@ class VMTests(unittest.TestCase):
         self.assertEqual(result['tags'], ['docker', 'librechat'])
         self.assertIn(('qm', 'set', '8314', '--tags', 'docker;librechat'), calls)
 
+    def test_data_disk_attaches_once_without_replacing_other_storage(self):
+        spec,conf,calls,run=self.fixture()
+        spec['data_disks']=[dict(slot='scsi2',storage='heartogold',size_gib=32,format='qcow2',serial='fixture-data')]
+        with patch.object(module,'run',run):
+            self.assertTrue(module.main(spec)['changed'])
+        self.assertIn(('qm','set','8314','--scsi2','heartogold:32,format=qcow2,serial=fixture-data,discard=on'),calls)
+        conf['scsi2']='heartogold:8314/vm-8314-disk-2.qcow2,serial=fixture-data,size=32G'
+        calls.clear()
+        with patch.object(module,'run',run):
+            self.assertFalse(module.main(spec)['changed'])
+        self.assertFalse(any(c[:2]==('qm','set') for c in calls))
+        conf['scsi2']='heartogold:8314/other.qcow2,serial=other,size=32G'
+        calls.clear()
+        with patch.object(module,'run',run),self.assertRaisesRegex(ValueError,'does not match'):
+            module.main(spec)
+        self.assertFalse(any(c[:2]==('qm','set') for c in calls))
+
     def test_secret_and_private_pem_are_redacted_before_logging(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'session.log';env=dict(os.environ,DEEPTHOT_SESSION_LOG=str(path),TEST_API_KEY='fixture-secret-123456')

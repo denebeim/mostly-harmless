@@ -1,0 +1,8 @@
+---
+- name: Ensure the declared host's forward and reverse DNS records
+  ansible.builtin.script:
+    cmd: "reconcile_dns.py {{ host_record_fqdn | quote }} {{ host_record_ip | quote }}"
+    executable: /usr/bin/python3
+  register: host_record
+  changed_when: host_record.stdout | trim == 'changed'
+  no_log: true

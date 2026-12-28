@@ -401,3 +401,8 @@ __marimo__/
 
 !/roles/authentik/templates/mailcow.yaml.j2
 !/tests/test_authentik_mailcow.py
+
+!/roles/machines/application_disk/
+!/roles/machines/application_disk/**
+!/roles/services/host_record/
+!/roles/services/host_record/**
