@@ -3311,3 +3311,10 @@ a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
   or separate tickets. Investigate [QEMU issue 3650](https://gitlab.com/qemu-project/qemu/-/work_items/3650)
   (refcount-cache thrashing) before future qcow2 consolidation. Do not modify
   or interrupt the in-flight deletion; no cache tuning tested yet.
+
+### 2026-12-28 20:19 UTC — Mastodon VM 315 staging on SSD A ([#147](https://github.com/denebeim/mostly-harmless/issues/147))
+
+- Joy authorized using the existing Intel SSD (`local-lvm`) for the generic base guest while the legacy snapshot consolidation runs, rather than formatting the second TEAM SSD. Joy knows the latter's history and says it is safe to use when needed; defer it until capacity requires it. No disk formatting performed.
+- Staged VM 315 from golden Ubuntu 26.04 template 1000, full raw LVM-thin clone, temporary hostname `mastodon-build` and DHCP; 4 cores, 8 GiB, 32 GiB root, EFI and cloud-init all on `local-lvm`. Native clone was used for the temporary stage because the existing shared VM clone workflow assumes qcow2 and a permanent static IP. The canonical named playbook in draft PR #159 remains unchanged, and must adopt the final name/address and converge IPA/Docker after the old hostname is released.
+- Verified running Ubuntu 26.04.1, QGA active, cloud-init complete, `dpkg --audit` clean, zero pending upgrades; rebooted to 7.0.0-56-generic, no reboot required, Phoenix timezone, 30 GiB root filesystem with 1.6 GiB used. Local thin pool 77.24% allocated, ~32.4 GiB available. No IPA, Docker, application, S3, public route or production account changes. No new temporary snapshots.
+- Legacy VM 311 remains stopped. First snapshot removed; second `pre-mastodon-4526` is active, 1.027 GB write_bytes at 20:19 UTC, advancing. No interruption or duplicate. Next: wait for consolidation, then authorized legacy rename and canonical address work; no application deployment until storage design is agreed.
