@@ -2,7 +2,7 @@
 # This role selects an explicitly declared secondary disk, never the OS disk.
 - name: Wait for the declared application disk
   ansible.builtin.command:
-    argv: [lsblk, --json, --nodeps, --output, PATH,TYPE,SERIAL,FSTYPE]
+    argv: [lsblk, --json, --nodeps, --output, "PATH,TYPE,SERIAL,FSTYPE"]
   register: app_disks
   changed_when: false
   retries: 20
@@ -41,7 +41,7 @@
 
 - name: Inspect all child devices before filesystem creation
   ansible.builtin.command:
-    argv: [lsblk, --json, --output, PATH,TYPE,FSTYPE,MOUNTPOINTS, "{{ application_disk.path }}"]
+    argv: [lsblk, --json, --output, "PATH,TYPE,FSTYPE,MOUNTPOINTS", "{{ application_disk.path }}"]
   register: application_disk_tree
   changed_when: false
 

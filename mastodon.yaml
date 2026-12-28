@@ -162,3 +162,29 @@
       register: existing_mastodon_containers
       changed_when: false
       failed_when: existing_mastodon_containers.stdout | trim != ''
+
+- name: Ensure Mastodon media storage
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    nas: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/storage/truenas-s3.json') | from_json }}"
+    truenas_s3_profile:
+      proxmox_host: "{{ nas.proxmox_node }}.{{ vm.domain }}"
+      vmid: "{{ nas.vmid }}"
+      hostname: "{{ nas.hostname }}"
+      listener: "{{ nas.listener }}"
+      certificate: "{{ nas.certificate }}"
+      region: "{{ nas.region }}"
+      bucket:
+        name: mastodon-media
+        dataset: "{{ nas.pool }}/mastodon-media"
+        owner: mastodon_s3
+        layout: BUCKET
+        object_ownership: BUCKET_OWNER_PREFERRED
+        permissions_model: S3
+        grants: []
+      credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/credentials.json"
+  roles:
+    - storage/truenas_s3

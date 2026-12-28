@@ -406,3 +406,9 @@ __marimo__/
 !/roles/machines/application_disk/**
 !/roles/services/host_record/
 !/roles/services/host_record/**
+
+# Reusable native TrueNAS S3 storage role (no credentials in the checkout).
+!/roles/storage/
+/roles/storage/*
+!/roles/storage/truenas_s3/
+!/scripts/truenas_s3.py
