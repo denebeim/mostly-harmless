@@ -3323,3 +3323,8 @@ a prerequisite. Updated #123, deferred #98 and amended D015. No live changes.
 
 - Verified both VM 311 snapshot deletion tasks reported `exitstatus OK`; `qm listsnapshot` shows only current, no snapshot-deletion lock, VM remains stopped. Final disk allocation on TrueNAS NFS: OS ~23 GiB, PostgreSQL 991 MiB (24 GiB total). No forced termination or duplicate operation.
 - Mailcow and Torrent previously moved to Synology and running; new VM 315 on local-lvm remains ready under temporary name. Next: move old Mastodon disks off TrueNAS, safely rename guest and internal DNS/IPA identity without altering old public ActivityPub identity, then converge 315's canonical playbook. Await direction.
+
+### 2026-12-28 21:37 UTC — Legacy Mastodon moved to Synology
+
+- Offline VM 311 moves of scsi0 (96 GiB), scsi1 (32 GiB PostgreSQL) and ide2 cloud-init all reported task status OK. All three attached disks are now on `h2gt2g-hosts`; the two original TrueNAS data images remain as detached unused disks. The VM is stopped and unlocked; no restart, rename, or source-image deletion performed.
+- Mailcow and Torrent moves already verified; new VM 315 remains on local-lvm. TrueNAS upgrade still pending. Existing appliance workflow issue #60 and draft PR #108 remain open; the staged installer is lab-only, and production PCI passthrough, pool import and export restoration are documented rather than automated. Reconcile that existing work instead of creating duplicate tickets.
