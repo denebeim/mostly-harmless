@@ -35,9 +35,21 @@ def webfinger(host):
         assert actor_url == f"https://{host}/users/denebeim"
     else:
         assert re.fullmatch(rf"https://{re.escape(host)}/ap/users/[0-9]+", actor_url)
-    actor = json.loads(subprocess.check_output(["curl", "-fsS", "--max-time", "10",
-        "--resolve", f"{host}:443:127.0.0.1", "-H", "Accept: application/activity+json", actor_url]))
-    assert actor["id"] == actor_url and actor["preferredUsername"] == "denebeim"
+    raw = subprocess.check_output(["curl", "-sS", "--max-time", "10",
+        "--resolve", f"{host}:443:127.0.0.1", "-H", "Accept: application/activity+json",
+        "-w", "\n%{http_code}", actor_url], text=True)
+    body, status = raw.rsplit("\n", 1)
+    actor = json.loads(body)
+    if status == "200":
+        assert actor["id"] == actor_url and actor["preferredUsername"] == "denebeim"
+    else:
+        # v5 may require signed actor GET. Verify the exact expected challenge
+        # and independently compare the public account lookup to WebFinger.
+        assert host == domain and status == "401" and actor.get("error") == "Request not signed"
+        account = json.loads(subprocess.check_output(["curl", "-fsS", "--max-time", "10",
+            "--resolve", f"{host}:443:127.0.0.1",
+            f"https://{host}/api/v1/accounts/lookup?acct=denebeim"]))
+        assert account["uri"] == actor_url and account["username"] == "denebeim"
 def verify():
     for _ in range(20):
         try:
