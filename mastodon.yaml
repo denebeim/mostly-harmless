@@ -128,6 +128,7 @@
       register: existing_application_containers
       changed_when: false
       failed_when: existing_application_containers.stdout | trim != ''
+      when: not (mastodon_launch | default(false) | bool)
 
     - name: Install Git for pinned upstream checkout
       ansible.builtin.apt:
@@ -167,20 +168,30 @@
         regexp: '(?m)^([ \t]*(?:#[ \t]*)?-[ \t]+)\./(postgres14|redis|public/system|elasticsearch):'
         replace: '\1./data/\2:'
 
+    - name: Inspect existing Compose directories
+      ansible.builtin.stat:
+        path: "{{ mastodon_project_dir }}/{{ item }}"
+      loop: [data, data/postgres14, data/redis, data/public, data/public/system]
+      register: mastodon_data_dirs
+
     - name: Create Compose bind-mount directories on the application disk
       ansible.builtin.file:
-        path: "{{ mastodon_project_dir }}/{{ item }}"
+        path: "{{ mastodon_project_dir }}/{{ item.item }}"
         owner: mastodon
         group: mastodon
         mode: "0750"
         state: directory
-      loop: [data, data/postgres14, data/redis, data/public, data/public/system]
+      loop: "{{ mastodon_data_dirs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: not item.stat.exists
 
     - name: Confirm no application containers have been started
       ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=mastodon
       register: existing_mastodon_containers
       changed_when: false
       failed_when: existing_mastodon_containers.stdout | trim != ''
+      when: not (mastodon_launch | default(false) | bool)
 
 - name: Ensure Mastodon media storage
   hosts: localhost
@@ -207,3 +218,172 @@
       credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/credentials.json"
   roles:
     - storage/truenas_s3
+
+
+- name: Configure and initialize the new Mastodon instance without public cutover
+  hosts: mastodon
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    mastodon_home: /home/mastodon
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    nas: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/storage/truenas-s3.json') | from_json }}"
+    mastodon_domain: "{{ site.site_parent_domain }}"
+    mastodon_secret_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-315/credentials.json"
+    mastodon_s3_secret_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/credentials.json"
+    mastodon_secrets: "{{ lookup('ansible.builtin.file', mastodon_secret_file) | from_json }}"
+    mastodon_s3_secrets: "{{ lookup('ansible.builtin.file', mastodon_s3_secret_file) | from_json }}"
+  tasks:
+    - name: Confirm dedicated application hostname and mounted storage
+      ansible.builtin.command: "findmnt --mountpoint {{ item }}"
+      changed_when: false
+      loop: ["/home/mastodon", /var/lib/docker, /var/lib/containerd]
+      when: mastodon_launch | default(false) | bool
+
+    - name: Initialize the private instance
+      when: mastodon_launch | default(false) | bool
+      block:
+        - name: Verify protected controller credential files
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop: ["{{ mastodon_secret_file }}", "{{ mastodon_s3_secret_file }}"]
+          register: mastodon_secret_stats
+          delegate_to: localhost
+          become: false
+          no_log: true
+
+        - name: Require private files outside the repository
+          ansible.builtin.assert:
+            that:
+              - item.stat.exists
+              - item.stat.isreg
+              - item.stat.mode == '0600'
+          loop: "{{ mastodon_secret_stats.results }}"
+          no_log: true
+
+        - name: Configure password-authenticated dedicated PostgreSQL
+          ansible.builtin.replace:
+            path: "{{ mastodon_home }}/docker-compose.yml"
+            regexp: '(?m)^    environment:\n      - ''POSTGRES_HOST_AUTH_METHOD=trust''[ \t]*$'
+            replace: '    env_file: .env.database'
+
+        - name: Stage database credentials privately
+          ansible.builtin.copy:
+            dest: "{{ mastodon_home }}/.env.database"
+            owner: mastodon
+            group: mastodon
+            mode: "0600"
+            content: |
+              POSTGRES_USER=mastodon
+              POSTGRES_DB=mastodon_production
+              POSTGRES_PASSWORD={{ mastodon_secrets.db_pass }}
+          no_log: true
+
+        - name: Stage production environment privately
+          ansible.builtin.copy:
+            dest: "{{ mastodon_home }}/.env.production"
+            owner: mastodon
+            group: mastodon
+            mode: "0600"
+            content: |
+              LOCAL_DOMAIN={{ mastodon_domain }}
+              SINGLE_USER_MODE=false
+              RAILS_ENV=production
+              RAILS_SERVE_STATIC_FILES=true
+              DB_HOST=db
+              DB_PORT=5432
+              DB_NAME=mastodon_production
+              DB_USER=mastodon
+              DB_PASS={{ mastodon_secrets.db_pass }}
+              REDIS_HOST=redis
+              REDIS_PORT=6379
+              SECRET_KEY_BASE={{ mastodon_secrets.secret_key_base }}
+              OTP_SECRET={{ mastodon_secrets.otp_secret }}
+              VAPID_PRIVATE_KEY={{ mastodon_secrets.vapid_private }}
+              VAPID_PUBLIC_KEY={{ mastodon_secrets.vapid_public }}
+              ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY={{ mastodon_secrets.active_record_primary }}
+              ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY={{ mastodon_secrets.active_record_deterministic }}
+              ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT={{ mastodon_secrets.active_record_salt }}
+              SMTP_SERVER=smtp.{{ mastodon_domain }}
+              SMTP_PORT=587
+              SMTP_LOGIN=mastodon@{{ mastodon_domain }}
+              SMTP_PASSWORD='{{ mastodon_secrets.smtp_password | replace("'", "\\'") }}'
+              SMTP_FROM_ADDRESS=mastodon@{{ mastodon_domain }}
+              SMTP_AUTH_METHOD=plain
+              SMTP_ENABLE_STARTTLS=always
+              SMTP_OPENSSL_VERIFY_MODE=peer
+              SMTP_TLS=false
+              ES_ENABLED=false
+              S3_ENABLED=true
+              S3_BUCKET=mastodon-media
+              S3_REGION={{ nas.region }}
+              S3_ENDPOINT={{ 'https' if nas.listener.tls else 'http' }}://{{ nas.listener.address }}:{{ nas.listener.port }}
+              S3_OVERRIDE_PATH_STYLE=true
+              S3_PROTOCOL=https
+              S3_ALIAS_HOST=media.{{ mastodon_domain }}
+              AWS_ACCESS_KEY_ID={{ mastodon_s3_secrets.access_key }}
+              AWS_SECRET_ACCESS_KEY={{ mastodon_s3_secrets.secret }}
+          no_log: true
+
+        - name: Validate Compose syntax without printing secrets
+          ansible.builtin.command: docker compose config --quiet
+          args:
+            chdir: "{{ mastodon_home }}"
+          changed_when: false
+
+        - name: Start isolated PostgreSQL and Redis first
+          community.docker.docker_compose_v2:
+            project_src: "{{ mastodon_home }}"
+            services: [db, redis]
+            state: present
+            wait: true
+            wait_timeout: 180
+
+        - name: Prepare database schema and seeds
+          ansible.builtin.command: docker compose run --rm --no-deps web bundle exec rails db:prepare
+          args:
+            chdir: "{{ mastodon_home }}"
+          register: mastodon_db_prepare
+          changed_when: "'Migrating' in mastodon_db_prepare.stdout"
+
+        - name: Close public registration before starting web services
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - run
+              - --rm
+              - --no-deps
+              - web
+              - bundle
+              - exec
+              - rails
+              - runner
+              - "if Setting.registrations_mode != 'none'; Setting.registrations_mode = 'none'; puts 'closed'; end"
+          args:
+            chdir: "{{ mastodon_home }}"
+          register: mastodon_registrations
+          changed_when: "'closed' in mastodon_registrations.stdout"
+
+        - name: Start the new app on loopback only
+          community.docker.docker_compose_v2:
+            project_src: "{{ mastodon_home }}"
+            state: present
+            wait: true
+            wait_timeout: 180
+
+        - name: Verify local web and streaming health
+          ansible.builtin.uri:
+            url: "{{ item }}"
+            headers:
+              Host: "{{ mastodon_domain }}"
+              X-Forwarded-Proto: https
+            return_content: true
+          register: mastodon_health
+          retries: 12
+          delay: 5
+          until: mastodon_health.status == 200
+          loop:
+            - http://127.0.0.1:3000/health
+            - http://127.0.0.1:4000/api/v1/streaming/health
