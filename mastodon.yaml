@@ -351,6 +351,7 @@
             mode: "0600"
             content: |
               LOCAL_DOMAIN={{ mastodon_domain }}
+              ALLOWED_PRIVATE_ADDRESSES={{ lookup('ansible.builtin.csvfile', 'dmz', file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}/32
               SINGLE_USER_MODE=false
               RAILS_ENV=production
               RAILS_SERVE_STATIC_FILES=true
@@ -522,3 +523,25 @@
         name: mastodon_cutover
         tasks_from: dns.yml
       when: mastodon_cutover | default(false) | bool
+
+- name: Permit local signed federation only through the existing DMZ
+  hosts: heartogold
+  remote_user: root
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    mastodon_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+  tasks:
+    - name: Converge the explicit DMZ private IP exception on both guests
+      ansible.builtin.script:
+        cmd: >-
+          roles/mastodon_cutover/files/local_federation.py
+          {{ site.site_parent_domain | quote }} {{ vm.domain | quote }}
+          {{ mastodon_dmz_address | quote }}
+        executable: /usr/bin/python3
+      register: local_federation_result
+      changed_when: "'changed mastodon' in local_federation_result.stdout"
+      when: mastodon_local_federation | default(false) | bool
