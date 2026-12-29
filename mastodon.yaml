@@ -543,5 +543,5 @@
           {{ mastodon_dmz_address | quote }}
         executable: /usr/bin/python3
       register: local_federation_result
-      changed_when: "'changed mastodon' in local_federation_result.stdout"
+      changed_when: local_federation_result.stdout_lines | select('match', '^changed ') | list | length > 0
       when: mastodon_local_federation | default(false) | bool
