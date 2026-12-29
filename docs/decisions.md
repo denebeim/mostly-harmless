@@ -583,3 +583,17 @@ arensb.truenas collection where suitable and fill gaps through the supported
 TrueNAS middleware interface. Keep vendor appliance installation/recovery
 separate from share provisioning. No production rollout or home migration is
 authorized by this architectural decision alone.
+
+## D020 — Compose project layout for dedicated application hosts
+
+Status: Accepted. Decision owner: Joy (December 28, 2026).
+Tracking: [#147](https://github.com/denebeim/mostly-harmless/issues/147).
+
+On dedicated single-application hosts, the application service account's
+home is the Compose project root. Keep the Compose file and environment
+configuration there; put checked-out upstream source in a separate
+directory and persistent bind-mounted state below `data/`. Use relative
+bind mount sources. This separates configuration, replaceable source,
+and runtime state without unnecessarily nesting the project. Protect
+secrets, and isolate application state and engine storage from the OS
+disk as applicable. Do not automatically relocate existing deployments.
