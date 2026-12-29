@@ -485,6 +485,31 @@
             wait: true
             wait_timeout: 180
 
+        - name: Initialize the editable Gentlemen's Club stylesheet
+          tags: [mastodon_site_theme]
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - exec
+              - -T
+              - web
+              - bundle
+              - exec
+              - rails
+              - runner
+              - >-
+                require 'base64'; css=Base64.strict_decode64(ARGV.fetch(0));
+                if Setting.custom_css.to_s.blank?;
+                raise 'CSS save failed' unless Form::AdminSettings.new(custom_css:css).save;
+                raise 'CSS mismatch' unless Setting.find_by!(var:'custom_css').value==css;
+                puts 'installed'; else; puts 'existing CSS preserved'; end
+              - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/mastodon_cutover/files/gentlemens-club.css', rstrip=false) | b64encode }}"
+          args:
+            chdir: "{{ mastodon_home }}"
+          register: mastodon_theme_installed
+          changed_when: "'installed' in mastodon_theme_installed.stdout"
+
         - name: Verify local web and streaming health
           ansible.builtin.uri:
             url: "{{ item }}"
