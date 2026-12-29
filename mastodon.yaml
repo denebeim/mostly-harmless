@@ -470,7 +470,7 @@
                 file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=2) }}
     ansible_ssh_common_args: >-
       -F /dev/null -o PasswordAuthentication=no -o StrictHostKeyChecking=yes
-      -o UserKnownHostsFile={{ playbook_dir }}/.ansible/known_hosts/{{ vm.id }}-{{ cutover_mac | replace(':', '') }}
+      -o UserKnownHostsFile={{ playbook_dir }}/.ansible/known_hosts/{{ vm.id }}-{{ cutover_mac | upper | replace(':', '') }}
   tasks:
     - name: Prepare dedicated application reverse proxy
       ansible.builtin.import_role:
