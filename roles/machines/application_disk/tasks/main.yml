@@ -53,7 +53,7 @@
       - >-
         ((application_disk_tree.stdout | from_json).blockdevices[0].mountpoints | default([])
           | reject('equalto', none) | reject('equalto', '') | list)
-        | difference([application_disk_mount, '/home/' ~ application_user, '/var/lib/docker']) | length == 0
+        | difference([application_disk_mount, '/home/' ~ application_user, '/var/lib/docker', '/var/lib/containerd']) | length == 0
 
 - name: Ensure application filesystem without forced formatting
   community.general.filesystem:
@@ -131,3 +131,6 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
   when: docker_mount_dependency.changed
+
+- name: Ensure Docker 29 containerd image storage is on the application disk
+  ansible.builtin.include_tasks: containerd.yml
