@@ -168,6 +168,53 @@
         regexp: '(?m)^([ \t]*(?:#[ \t]*)?-[ \t]+)\./(postgres14|redis|public/system|elasticsearch):'
         replace: '\1./data/\2:'
 
+    - name: Require reviewed mascot asset paths for the pinned image
+      tags: [mastodon_artwork]
+      ansible.builtin.assert:
+        that: mastodon_version == 'v5.0.4'
+        fail_msg: Review the compiled elephant SVG paths before changing the image version.
+
+    - name: Create persistent mascot customization directory
+      tags: [mastodon_artwork]
+      ansible.builtin.file:
+        path: "{{ mastodon_project_dir }}/customization"
+        owner: mastodon
+        group: mastodon
+        mode: "0755"
+        state: directory
+
+    - name: Restore the original trans flag elephant
+      tags: [mastodon_artwork]
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/roles/mastodon_cutover/files/elephant_ui_plane.svg"
+        dest: "{{ mastodon_project_dir }}/customization/elephant_ui_plane.svg"
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+      register: mascot_svg
+
+    - name: Check precompressed mascot file
+      tags: [mastodon_artwork]
+      ansible.builtin.stat:
+        path: "{{ mastodon_project_dir }}/customization/elephant_ui_plane.svg.gz"
+      register: mascot_gzip
+
+    - name: Generate the matching precompressed asset
+      tags: [mastodon_artwork]
+      ansible.builtin.command:
+        argv: [gzip, -n, -k, -f, "{{ mastodon_project_dir }}/customization/elephant_ui_plane.svg"]
+      become_user: mastodon
+      when: mascot_svg.changed or not mascot_gzip.stat.exists
+
+    - name: Mount the customized artwork in the web container
+      tags: [mastodon_artwork]
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/roles/mastodon_cutover/files/docker-compose.override.yml"
+        dest: "{{ mastodon_project_dir }}/docker-compose.override.yml"
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+
     - name: Inspect existing Compose directories
       ansible.builtin.stat:
         path: "{{ mastodon_project_dir }}/{{ item }}"
