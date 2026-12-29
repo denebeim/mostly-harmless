@@ -3428,3 +3428,8 @@ Author: sis (OpenAI)
 
 - Owner reported repeated `FATAL: role "postgres" does not exist`. Read-only checks showed the database container is healthy and its `pg_isready -U postgres` health check generates the message every 30 seconds despite returning success. The initialized role and database are `mastodon` and `mastodon_production`; no external PostgreSQL port is published.
 - Owner agreed to stage the fix in the existing Compose override. Draft PR #159 commit `d155fe8` uses `CMD-SHELL` with Compose-escaped `$$POSTGRES_USER` and `$$POSTGRES_DB` so the probe follows the configured container environment. Remote file verified. Local controller went offline before Compose validation; fetch the branch, validate the rendered Compose configuration, and apply during the next approved planned restart. No production files or containers changed, no restart or merge.
+
+### 2026-12-29 20:44 UTC — Stage Mastodon translation (#147/#159)
+Author: sis (OpenAI)
+
+- Staged a pinned, private LibreTranslate Compose service and Mastodon endpoint in draft PR #159, commits `9f6f882` and `f2fe702`. The merged Compose rendering and playbook YAML parse passed. Runtime, translation quality and the web Translate button remain untested. No deployment, restart or merge.
