@@ -483,7 +483,8 @@
             project_src: "{{ mastodon_home }}"
             state: present
             wait: true
-            wait_timeout: 180
+            # LibreTranslate may download/load its model pack on first start.
+            wait_timeout: 600
 
         - name: Initialize the editable Gentlemen's Club stylesheet
           tags: [mastodon_site_theme]
