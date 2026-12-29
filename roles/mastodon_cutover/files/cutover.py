@@ -28,7 +28,16 @@ def webfinger(host):
         "--resolve", f"{host}:443:127.0.0.1", url])
     x = json.loads(raw)
     assert x["subject"] == f"acct:denebeim@{host}"
-    assert any(v["rel"]=="self" and v["href"]==f"https://{host}/users/denebeim" for v in x["links"])
+    actor_url = next(v["href"] for v in x["links"] if v["rel"] == "self")
+    # Mastodon 5 uses opaque actor URLs, unlike 4.5. Verify the dereferenced
+    # actor itself, including its canonical id and username, not a guessed path.
+    if host == legacy:
+        assert actor_url == f"https://{host}/users/denebeim"
+    else:
+        assert re.fullmatch(rf"https://{re.escape(host)}/ap/users/[0-9]+", actor_url)
+    actor = json.loads(subprocess.check_output(["curl", "-fsS", "--max-time", "10",
+        "--resolve", f"{host}:443:127.0.0.1", "-H", "Accept: application/activity+json", actor_url]))
+    assert actor["id"] == actor_url and actor["preferredUsername"] == "denebeim"
 def verify():
     for _ in range(20):
         try:
