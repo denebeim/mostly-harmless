@@ -3433,3 +3433,11 @@ Author: sis (OpenAI)
 Author: sis (OpenAI)
 
 - Staged a pinned, private LibreTranslate Compose service and Mastodon endpoint in draft PR #159, commits `9f6f882` and `f2fe702`. The merged Compose rendering and playbook YAML parse passed. Runtime, translation quality and the web Translate button remain untested. No deployment, restart or merge.
+
+### 2026-12-29 23:04 UTC — PBS/PVE TLS, native club theme, and roadmap reconciliation
+
+- PBS and Heartogold now serve separate hostname-specific, CA-validated TLS certificates using native DNS-01 ACME; renewal timers enabled. Original certificates/configuration retained locally for rollback. OIDC authorization redirects verified; PBS browser session verified.
+- Both PVE PBS storage entries are active. Removed obsolete certificate pins after CA validation and corrected the stale datastore reference to the existing registered datastore. Snapshot visibility verified; no backup contents or retention policy changed.
+- Both native Proxmox dark themes now use the established Gentlemen's Club palette. Vendor stylesheets retained through a package diversion; an idempotent generator and package-update hook preserve the theme. Browser appearance verified; no service/VM restart for styling.
+- Private roadmap reconciled: 23 existing issue cards added, 42 cards' state/sequence/evidence updated; README now focuses on production configuration reproducibility. No issue closures or PR merges.
+- Remaining acceptance: codify TLS renewal, datastore mapping and theme in owning playbooks; backup enrollment and first Mastodon backup (#119), universal monitoring (#134/#135), one Mastodon WIP (#147/#159), native SSO (#136/#157) and D012 reconciliation (#111). Live repairs are not yet playbook acceptance.
