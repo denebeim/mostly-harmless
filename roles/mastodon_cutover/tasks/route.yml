@@ -1,0 +1,20 @@
+---
+- name: Verify new backend from actual DMZ before cutover
+  ansible.builtin.uri:
+    url: "{{ mastodon_new_backend }}{{ item }}"
+    headers:
+      Host: "{{ mastodon_public_domain }}"
+    return_content: true
+  loop: [/health, /api/v1/streaming/health]
+  register: cutover_backend_health
+  failed_when: cutover_backend_health.status != 200 or cutover_backend_health.content | trim != 'OK'
+
+- name: Switch root domain only and validate legacy and new WebFinger actors
+  ansible.builtin.script:
+    cmd: >-
+      cutover.py {{ mastodon_media_traefik_config | quote }}
+      {{ mastodon_public_domain | quote }} {{ mastodon_legacy_host | quote }}
+      {{ mastodon_legacy_backend | quote }} {{ mastodon_new_backend | quote }}
+    executable: /usr/bin/python3
+  register: mastodon_cutover_route
+  changed_when: "'changed ' in mastodon_cutover_route.stdout"

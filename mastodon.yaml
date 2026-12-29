@@ -450,3 +450,75 @@
           loop:
             - http://127.0.0.1:3000/health
             - http://127.0.0.1:4000/api/v1/streaming/health
+
+- name: Prepare the new DMZ-only Mastodon application backend
+  hosts: mastodon
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: "{{ vm.ip }}"
+    mastodon_public_domain: "{{ site.site_parent_domain }}"
+    mastodon_backend_address: "{{ vm.ip }}"
+    mastodon_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    cutover_mac: >-
+      {{ lookup('ansible.builtin.csvfile', 'mastodon',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=2) }}
+    ansible_ssh_common_args: >-
+      -F /dev/null -o PasswordAuthentication=no -o StrictHostKeyChecking=yes
+      -o UserKnownHostsFile={{ playbook_dir }}/.ansible/known_hosts/{{ vm.id }}-{{ cutover_mac | replace(':', '') }}
+  tasks:
+    - name: Prepare dedicated application reverse proxy
+      ansible.builtin.import_role:
+        name: mastodon_cutover
+        tasks_from: backend.yml
+      when: mastodon_cutover | default(false) | bool
+
+- name: Switch only the approved root-domain application router
+  hosts: dmz
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_public_domain: "{{ site.site_parent_domain }}"
+    mastodon_legacy_host: "mastodon.{{ mastodon_public_domain }}"
+    mastodon_legacy_backend: "https://mastodon-legacy.{{ vm.domain }}"
+    mastodon_new_backend: "http://{{ vm.ip }}:8080"
+    mastodon_media_traefik_config: /home/ansible/deployments/traefik/config/config.yaml
+  tasks:
+    - name: Verify and switch the root-domain router
+      ansible.builtin.import_role:
+        name: mastodon_cutover
+        tasks_from: route.yml
+      when: mastodon_cutover | default(false) | bool
+
+- name: Resolve the root domain through the LAN DMZ
+  hosts: services
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'services',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_public_domain: "{{ site.site_parent_domain }}"
+    mastodon_media_lan_zone_file: "/etc/bind/db.{{ mastodon_public_domain }}.lan"
+    mastodon_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+  tasks:
+    - name: Set the LAN root-domain record
+      ansible.builtin.import_role:
+        name: mastodon_cutover
+        tasks_from: dns.yml
+      when: mastodon_cutover | default(false) | bool
