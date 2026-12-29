@@ -36,3 +36,10 @@ Certificate can be null with a plaintext trusted storage-network listener
 the generated `access_key` and one-time `secret`. A bucket accepting a
 public-read ACL does not necessarily expose anonymous reads; test both upload
 and download behavior before using a public media endpoint.
+
+For a separate public-object gateway, additionally provide `reader` (local
+service-account name) and `reader_credentials_file` (absolute private path).
+The role creates a separate key with no bucket-management privilege and grants
+that principal READONLY solely on the declared bucket; it refuses unrelated
+existing grants. The gateway's key cannot upload or delete. The reader task is
+skipped in Ansible check mode because a new bucket may not yet exist.

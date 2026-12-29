@@ -1,0 +1,27 @@
+[Unit]
+Description=Mastodon public media read-only gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/bin/python3 /usr/local/libexec/mastodon-media-proxy.py
+Environment=S3_ENDPOINT={{ mastodon_media_proxy_endpoint }}
+Environment=S3_BUCKET={{ mastodon_media_proxy_bucket }}
+Environment=S3_REGION={{ mastodon_media_proxy_region }}
+Environment=DMZ_ADDRESS={{ mastodon_media_proxy_dmz_address }}
+Environment=BIND_ADDRESS={{ mastodon_media_proxy_bind_address }}
+LoadCredential=s3:/etc/mastodon-media-proxy/credentials.json
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow={{ mastodon_media_proxy_dmz_address }} {{ mastodon_media_proxy_s3_address }}
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

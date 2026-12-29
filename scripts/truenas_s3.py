@@ -29,8 +29,16 @@ def provision(profile, apply):
     buckets = nas.call("sharing.s3.query")
     existing_bucket = next((b for b in buckets if b["name"] == name), None)
     if existing_bucket:
-        require(all(existing_bucket.get(k) == v for k, v in bucket.items()),
+        require(all(existing_bucket.get(k) == v for k, v in bucket.items() if k != "grants"),
                 "Existing bucket differs from requested configuration; refusing to modify")
+        allowed_grants = [[]]
+        if profile.get("reader"):
+            reader = nas.find("user", {"username": profile["reader"]})
+            if reader:
+                allowed_grants.append([{"principal_type": "USER", "xid": reader["uid"], "access": "READONLY"}])
+        actual_grants = [{k: g[k] for k in ("principal_type", "xid", "access")}
+                         for g in existing_bucket["grants"]]
+        require(actual_grants in allowed_grants, "Existing bucket grants differ")
     key_name = name
     existing_key = next((k for k in keys if k["name"] == key_name), None)
     credentials = Path(profile["credentials_file"]).expanduser()

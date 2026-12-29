@@ -216,9 +216,72 @@
         permissions_model: S3
         grants: []
       credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/credentials.json"
+      reader: mastodon_media_read
+      reader_credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/reader-credentials.json"
   roles:
     - storage/truenas_s3
 
+
+- name: Provision the independent public media reader
+  hosts: mastodon
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    nas: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/storage/truenas-s3.json') | from_json }}"
+    mastodon_media_proxy_endpoint: "{{ 'https' if nas.listener.tls else 'http' }}://{{ nas.listener.address }}:{{ nas.listener.port }}"
+    mastodon_media_proxy_bucket: mastodon-media
+    mastodon_media_proxy_region: "{{ nas.region }}"
+    mastodon_media_proxy_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_media_proxy_bind_address: "{{ vm.ip }}"
+    mastodon_media_proxy_s3_address: "{{ nas.listener.address }}"
+    mastodon_media_proxy_credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/reader-credentials.json"
+  roles:
+    - role: storage/mastodon_media_proxy
+      when: mastodon_launch | default(false) | bool
+
+- name: Publish the media-only DMZ endpoint, never the application
+  hosts: dmz
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_media_traefik_config: /home/ansible/deployments/traefik/config/config.yaml
+    mastodon_media_cloudflare_token_path: /home/ansible/deployments/traefik/cf-token
+    mastodon_media_dns_zone: "{{ site.site_parent_domain }}"
+    mastodon_media_dns_target: "{{ site.site_parent_domain }}"
+    mastodon_media_public_host: "media.{{ site.site_parent_domain }}"
+    mastodon_media_backend: "http://{{ vm.ip }}:8081"
+  roles:
+    - role: storage/mastodon_media_ingress
+      when: mastodon_launch | default(false) | bool
+
+- name: Resolve the public media hostname on the LAN
+  hosts: services
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'services',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_media_dns_zone: "{{ site.site_parent_domain }}"
+    mastodon_media_public_host: "media.{{ site.site_parent_domain }}"
+    mastodon_media_lan_zone_file: "/etc/bind/db.{{ site.site_parent_domain }}.lan"
+    mastodon_media_proxy_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+  roles:
+    - role: storage/mastodon_media_dns
+      when: mastodon_launch | default(false) | bool
 
 - name: Configure and initialize the new Mastodon instance without public cutover
   hosts: mastodon

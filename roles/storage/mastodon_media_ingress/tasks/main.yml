@@ -1,0 +1,22 @@
+---
+- name: Add only the media route to existing Traefik config
+  ansible.builtin.script:
+    cmd: >-
+      route.py {{ mastodon_media_traefik_config | quote }}
+      {{ mastodon_media_public_host | quote }} {{ mastodon_media_backend | quote }}
+    executable: /usr/bin/python3
+  register: media_ingress_route
+  changed_when: "'changed ' in media_ingress_route.stdout"
+
+- name: Reload Traefik so its single-file bind mount follows the atomic replacement
+  ansible.builtin.command: docker restart traefik
+  when: media_ingress_route.changed
+
+- name: Ensure media-only DNS alias
+  ansible.builtin.script:
+    cmd: >-
+      dns.py {{ mastodon_media_dns_zone | quote }} {{ mastodon_media_public_host | quote }}
+      {{ mastodon_media_dns_target | quote }} {{ mastodon_media_cloudflare_token_path | quote }}
+    executable: /usr/bin/python3
+  register: media_ingress_dns
+  changed_when: "'changed' == media_ingress_dns.stdout | trim"

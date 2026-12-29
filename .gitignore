@@ -412,3 +412,7 @@ __marimo__/
 /roles/storage/*
 !/roles/storage/truenas_s3/
 !/scripts/truenas_s3.py
+!/roles/storage/mastodon_media_proxy/
+!/roles/storage/mastodon_media_ingress/
+!/roles/storage/mastodon_media_dns/
+!/scripts/truenas_s3_reader.py

@@ -1,0 +1,49 @@
+---
+- name: Ensure protected media proxy configuration directory
+  ansible.builtin.file:
+    path: /etc/mastodon-media-proxy
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install independent read-only S3 credential
+  ansible.builtin.copy:
+    src: "{{ mastodon_media_proxy_credentials_file }}"
+    dest: /etc/mastodon-media-proxy/credentials.json
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  register: media_proxy_credential
+
+- name: Ensure media proxy executable directory
+  ansible.builtin.file:
+    path: /usr/local/libexec
+    state: directory
+    mode: "0755"
+
+- name: Install fixed-bucket public-media proxy
+  ansible.builtin.copy:
+    src: proxy.py
+    dest: /usr/local/libexec/mastodon-media-proxy.py
+    owner: root
+    group: root
+    mode: "0755"
+  register: media_proxy_code
+
+- name: Install hardened media proxy systemd service
+  ansible.builtin.template:
+    src: mastodon-media-proxy.service
+    dest: /etc/systemd/system/mastodon-media-proxy.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: media_proxy_unit
+
+- name: Enable media proxy independently of the Mastodon application
+  ansible.builtin.systemd_service:
+    name: mastodon-media-proxy
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if media_proxy_credential.changed or media_proxy_code.changed or media_proxy_unit.changed else 'started' }}"
