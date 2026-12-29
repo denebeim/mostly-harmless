@@ -1,7 +1,7 @@
 ---
 - name: Select direct Docker access only for enrolled hosts
   ansible.builtin.set_fact:
-    docker_ipa_socket_enabled: "{{ ('tag_ipa' in group_names) and (docker_ipa_socket_access | bool) }}"
+    docker_ipa_socket_enabled: "{{ ('tag_ipa' in group_names or (vm is defined and 'ipa' in (vm.tags | default([])))) and (docker_ipa_socket_access | bool) }}"
 
 - name: Inspect the previously managed socket policy
   ansible.builtin.stat:

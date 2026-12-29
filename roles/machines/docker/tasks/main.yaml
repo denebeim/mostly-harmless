@@ -29,7 +29,7 @@
   changed_when: ipa_docker_registration.stdout == 'registered'
   vars:
     ipa_docker_fqdn: "{{ (vm.name ~ '.' ~ (vm.domain | default('local.deepthot.org'))) if vm is defined else ansible_facts.fqdn }}"
-  when: "'tag_ipa' in group_names"
+  when: "'tag_ipa' in group_names or (vm is defined and 'ipa' in (vm.tags | default([])))"
 
 - name: Reconcile direct socket access from the central IPA group
   ansible.builtin.include_tasks: socket_access.yaml

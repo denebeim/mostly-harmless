@@ -121,7 +121,43 @@
   vars:
     mastodon_version: v5.0.4
     mastodon_home: /home/mastodon
+    mastodon_project_dir: "{{ mastodon_home }}/mastodon"
   tasks:
+    - name: Create the application project directory below its service home
+      ansible.builtin.file:
+        path: "{{ mastodon_project_dir }}"
+        owner: mastodon
+        group: mastodon
+        mode: "0750"
+        state: directory
+
+    - name: Inspect previously staged files in the service home
+      ansible.builtin.stat:
+        path: "{{ mastodon_home }}/{{ item }}"
+      loop: [docker-compose.yml, .env.production.sample, upstream, postgres14, redis, public]
+      register: prior_stage
+
+    - name: Inspect new project destinations
+      ansible.builtin.stat:
+        path: "{{ mastodon_project_dir }}/{{ item }}"
+      loop: [docker-compose.yml, .env.production.sample, upstream, postgres14, redis, public]
+      register: project_stage
+
+    - name: Refuse to overwrite an existing project file or directory
+      ansible.builtin.assert:
+        that: not (item.0.stat.exists and item.1.stat.exists)
+      loop: "{{ prior_stage.results | zip(project_stage.results) | list }}"
+      loop_control:
+        label: "{{ item.0.item }}"
+
+    - name: Move previously staged project files without overwriting user edits
+      ansible.builtin.command:
+        argv: [mv, -T, "{{ mastodon_home }}/{{ item.item }}", "{{ mastodon_project_dir }}/{{ item.item }}"]
+      loop: "{{ prior_stage.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stat.exists
+
     - name: Install Git for pinned upstream checkout
       ansible.builtin.apt:
         name: [git, acl]
@@ -131,7 +167,7 @@
     - name: Check out official pinned Mastodon source as application user
       ansible.builtin.git:
         repo: https://github.com/mastodon/mastodon.git
-        dest: "{{ mastodon_home }}/upstream"
+        dest: "{{ mastodon_project_dir }}/upstream"
         version: "{{ mastodon_version }}"
         depth: 1
         update: false
@@ -139,8 +175,8 @@
 
     - name: Copy exact upstream Compose and environment sample to service home
       ansible.builtin.copy:
-        src: "{{ mastodon_home }}/upstream/{{ item }}"
-        dest: "{{ mastodon_home }}/{{ item }}"
+        src: "{{ mastodon_project_dir }}/upstream/{{ item }}"
+        dest: "{{ mastodon_project_dir }}/{{ item }}"
         remote_src: true
         owner: mastodon
         group: mastodon
@@ -150,7 +186,7 @@
 
     - name: Create Compose bind-mount directories on the application disk
       ansible.builtin.file:
-        path: "{{ mastodon_home }}/{{ item }}"
+        path: "{{ mastodon_project_dir }}/{{ item }}"
         owner: mastodon
         group: mastodon
         mode: "0750"
