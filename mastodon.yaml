@@ -349,6 +349,7 @@
             owner: mastodon
             group: mastodon
             mode: "0600"
+            force: false
             content: |
               LOCAL_DOMAIN={{ mastodon_domain }}
               ALLOWED_PRIVATE_ADDRESSES={{ lookup('ansible.builtin.csvfile', 'dmz', file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}/32
@@ -545,3 +546,33 @@
       register: local_federation_result
       changed_when: local_federation_result.stdout_lines | select('match', '^changed ') | list | length > 0
       when: mastodon_local_federation | default(false) | bool
+
+- name: Configure native Authentik login for the existing Mastodon owner
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    oidc_mac: >-
+      {{ lookup('ansible.builtin.csvfile', 'mastodon',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=2) }}
+    mastodon_oidc_profile:
+      domain: "{{ site.site_parent_domain }}"
+      username: denebeim
+      actor_id: "{{ mastodon_oidc_owner_actor_id }}"
+      issuer: "https://auth.{{ site.site_parent_domain }}/application/o/mastodon/"
+      hypervisor: "heartogold.{{ vm.domain }}"
+      idp_vmid: 202
+      guest_hostname: "mastodon.{{ vm.domain }}"
+      guest_ip: "{{ vm.ip }}"
+      known_hosts: "{{ playbook_dir }}/.ansible/known_hosts/{{ vm.id }}-{{ oidc_mac | upper | replace(':', '') }}"
+      credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-315/oidc.json"
+  tasks:
+    - name: Provision strict OIDC client and bind verified existing owner
+      ansible.builtin.command:
+        argv: ["{{ ansible_playbook_python }}", "{{ playbook_dir }}/scripts/mastodon_oidc.py"]
+        stdin: "{{ mastodon_oidc_profile | to_json }}"
+      register: mastodon_oidc_result
+      changed_when: mastodon_oidc_result.rc == 0 and (mastodon_oidc_result.stdout | from_json).changed
+      when: mastodon_oidc | default(false) | bool
