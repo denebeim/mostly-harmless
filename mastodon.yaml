@@ -121,42 +121,13 @@
   vars:
     mastodon_version: v5.0.4
     mastodon_home: /home/mastodon
-    mastodon_project_dir: "{{ mastodon_home }}/mastodon"
+    mastodon_project_dir: "{{ mastodon_home }}"
   tasks:
-    - name: Create the application project directory below its service home
-      ansible.builtin.file:
-        path: "{{ mastodon_project_dir }}"
-        owner: mastodon
-        group: mastodon
-        mode: "0750"
-        state: directory
-
-    - name: Inspect previously staged files in the service home
-      ansible.builtin.stat:
-        path: "{{ mastodon_home }}/{{ item }}"
-      loop: [docker-compose.yml, .env.production.sample, upstream, postgres14, redis, public]
-      register: prior_stage
-
-    - name: Inspect new project destinations
-      ansible.builtin.stat:
-        path: "{{ mastodon_project_dir }}/{{ item }}"
-      loop: [docker-compose.yml, .env.production.sample, upstream, postgres14, redis, public]
-      register: project_stage
-
-    - name: Refuse to overwrite an existing project file or directory
-      ansible.builtin.assert:
-        that: not (item.0.stat.exists and item.1.stat.exists)
-      loop: "{{ prior_stage.results | zip(project_stage.results) | list }}"
-      loop_control:
-        label: "{{ item.0.item }}"
-
-    - name: Move previously staged project files without overwriting user edits
-      ansible.builtin.command:
-        argv: [mv, -T, "{{ mastodon_home }}/{{ item.item }}", "{{ mastodon_project_dir }}/{{ item.item }}"]
-      loop: "{{ prior_stage.results }}"
-      loop_control:
-        label: "{{ item.item }}"
-      when: item.stat.exists
+    - name: Confirm no application containers before staging
+      ansible.builtin.command: docker ps -aq
+      register: existing_application_containers
+      changed_when: false
+      failed_when: existing_application_containers.stdout | trim != ''
 
     - name: Install Git for pinned upstream checkout
       ansible.builtin.apt:
@@ -190,6 +161,12 @@
         regexp: '^([ \t]+restart:[ \t]+)always[ \t]*$'
         replace: '\1unless-stopped'
 
+    - name: Put persistent Compose bind mounts below the data directory
+      ansible.builtin.replace:
+        path: "{{ mastodon_project_dir }}/docker-compose.yml"
+        regexp: '(?m)^([ \t]*(?:#[ \t]*)?-[ \t]+)\./(postgres14|redis|public/system|elasticsearch):'
+        replace: '\1./data/\2:'
+
     - name: Create Compose bind-mount directories on the application disk
       ansible.builtin.file:
         path: "{{ mastodon_project_dir }}/{{ item }}"
@@ -197,7 +174,7 @@
         group: mastodon
         mode: "0750"
         state: directory
-      loop: [postgres14, redis, public, public/system]
+      loop: [data, data/postgres14, data/redis, data/public, data/public/system]
 
     - name: Confirm no application containers have been started
       ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=mastodon
