@@ -6,3 +6,8 @@ services:
       - ./customization/elephant_ui_plane.svg:/opt/mastodon/public/assets/elephant_ui_plane-63843d80.svg:ro
       - ./customization/elephant_ui_plane.svg:/opt/mastodon/public/packs/assets/elephant_ui_plane-Cfmrathl.svg:ro
       - ./customization/elephant_ui_plane.svg.gz:/opt/mastodon/public/packs/assets/elephant_ui_plane-Cfmrathl.svg.gz:ro
+
+  # Use the initialized database role, not the upstream postgres default.
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
