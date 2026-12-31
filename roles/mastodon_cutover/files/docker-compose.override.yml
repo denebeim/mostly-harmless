@@ -1,13 +1,18 @@
-# Compiled asset paths for official Mastodon v5.0.4.
+# Compiled assets and post length validator for official Mastodon v5.0.4.
 # Reconcile the paths with the new image before upgrading Mastodon.
 services:
   web:
     environment:
       LIBRE_TRANSLATE_ENDPOINT: http://libretranslate:5000
     volumes:
+      - ./customization/status_length_validator.rb:/opt/mastodon/app/validators/status_length_validator.rb:ro
       - ./customization/elephant_ui_plane.svg:/opt/mastodon/public/assets/elephant_ui_plane-63843d80.svg:ro
       - ./customization/elephant_ui_plane.svg:/opt/mastodon/public/packs/assets/elephant_ui_plane-Cfmrathl.svg:ro
       - ./customization/elephant_ui_plane.svg.gz:/opt/mastodon/public/packs/assets/elephant_ui_plane-Cfmrathl.svg.gz:ro
+
+  sidekiq:
+    volumes:
+      - ./customization/status_length_validator.rb:/opt/mastodon/app/validators/status_length_validator.rb:ro
 
   # Use the initialized database role, not the upstream postgres default.
   db:

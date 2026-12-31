@@ -206,7 +206,29 @@
       become_user: mastodon
       when: mascot_svg.changed or not mascot_gzip.stat.exists
 
-    - name: Mount the customized artwork in the web container
+    - name: Read the pinned upstream status length validator
+      tags: [mastodon_artwork]
+      ansible.builtin.slurp:
+        src: "{{ mastodon_project_dir }}/upstream/app/validators/status_length_validator.rb"
+      register: mastodon_validator_source
+
+    - name: Verify the expected upstream post limit before overriding
+      tags: [mastodon_artwork]
+      ansible.builtin.assert:
+        that:
+          - (mastodon_validator_source.content | b64decode).count('MAX_CHARS = 500') == 1
+        fail_msg: Review the upstream validator before changing the post limit.
+
+    - name: Generate the 1024-character validator from pinned upstream
+      tags: [mastodon_artwork]
+      ansible.builtin.copy:
+        content: "{{ mastodon_validator_source.content | b64decode | replace('MAX_CHARS = 500', 'MAX_CHARS = 1024') }}"
+        dest: "{{ mastodon_project_dir }}/customization/status_length_validator.rb"
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+
+    - name: Mount customized artwork and post length validator
       tags: [mastodon_artwork]
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/roles/mastodon_cutover/files/docker-compose.override.yml"
