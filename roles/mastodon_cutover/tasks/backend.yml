@@ -1,0 +1,37 @@
+---
+- name: Install Nginx without starting the packaged default site
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    policy_rc_d: 101
+    cache_valid_time: 3600
+
+- name: Disable the packaged default virtual host on the dedicated VM
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  register: mastodon_nginx_default
+
+- name: Install DMZ-only Mastodon reverse proxy
+  ansible.builtin.template:
+    src: mastodon-nginx.conf
+    dest: /etc/nginx/sites-available/mastodon
+    mode: "0644"
+  register: mastodon_nginx_conf
+
+- name: Enable the dedicated virtual host
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/mastodon
+    dest: /etc/nginx/sites-enabled/mastodon
+    state: link
+  register: mastodon_nginx_link
+
+- name: Validate reverse-proxy configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Start or reload only dedicated Mastodon backend
+  ansible.builtin.systemd_service:
+    name: nginx
+    enabled: true
+    state: "{{ 'restarted' if mastodon_nginx_default.changed or mastodon_nginx_conf.changed or mastodon_nginx_link.changed else 'started' }}"

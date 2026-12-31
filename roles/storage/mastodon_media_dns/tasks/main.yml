@@ -1,0 +1,14 @@
+---
+- name: Ensure media hostname resolves to LAN DMZ from local clients
+  ansible.builtin.script:
+    cmd: >-
+      lan_dns.py {{ mastodon_media_lan_zone_file | quote }}
+      {{ mastodon_media_dns_zone | quote }} {{ mastodon_media_public_host | quote }}
+      {{ mastodon_media_proxy_dmz_address | quote }}
+    executable: /usr/bin/python3
+  register: media_lan_record
+  changed_when: "'changed ' in media_lan_record.stdout"
+
+- name: Flush negative DNS cache without restarting the Pi-hole front end
+  ansible.builtin.command: pihole reloaddns
+  when: media_lan_record.changed

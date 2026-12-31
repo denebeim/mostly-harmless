@@ -1,0 +1,32 @@
+---
+- name: Ensure an application-specific TrueNAS S3 bucket and access key
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/scripts/truenas_s3.py"
+    stdin: "{{ {'profile': truenas_s3_profile, 'apply': not ansible_check_mode} | to_json }}"
+  delegate_to: localhost
+  run_once: true
+  check_mode: false
+  register: truenas_s3_run
+  failed_when: truenas_s3_run.rc != 0
+  changed_when: truenas_s3_run.rc == 0 and (truenas_s3_run.stdout | from_json).changes | length > 0
+
+- name: Ensure optional independent read-only bucket reader
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/scripts/truenas_s3_reader.py"
+    stdin: >-
+      {{ {'profile': truenas_s3_profile | combine({
+          'bucket_name': truenas_s3_profile.bucket.name,
+          'bucket_owner': truenas_s3_profile.bucket.owner,
+          'bucket_dataset': truenas_s3_profile.bucket.dataset
+        }), 'apply': not ansible_check_mode} | to_json }}
+  delegate_to: localhost
+  run_once: true
+  check_mode: false
+  when: truenas_s3_profile.reader is defined and not ansible_check_mode
+  register: truenas_s3_reader_run
+  failed_when: truenas_s3_reader_run.rc != 0
+  changed_when: truenas_s3_reader_run.rc == 0 and (truenas_s3_reader_run.stdout | from_json).changes | length > 0

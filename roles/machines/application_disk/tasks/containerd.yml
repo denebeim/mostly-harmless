@@ -1,0 +1,89 @@
+---
+- name: Inspect containerd storage mount
+  ansible.builtin.command: findmnt --mountpoint /var/lib/containerd
+  register: containerd_mount
+  changed_when: false
+  failed_when: containerd_mount.rc not in [0, 1]
+
+- name: Create dedicated containerd storage
+  ansible.builtin.file:
+    path: "{{ application_disk_mount }}/containerd"
+    owner: root
+    group: root
+    mode: "0711"
+    state: directory
+
+- name: Inspect existing containerd directory
+  ansible.builtin.stat:
+    path: /var/lib/containerd
+  register: containerd_dir
+
+- name: Collect service state before moving pristine engine metadata
+  ansible.builtin.service_facts:
+  when: containerd_mount.rc == 1 and containerd_dir.stat.exists
+
+- name: Adopt only an empty staged Docker installation
+  when: containerd_mount.rc == 1 and containerd_dir.stat.exists
+  block:
+    - name: Require an active, empty Docker engine before adoption
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services.get('docker.service', {}).get('state') == 'running'
+          - ansible_facts.services.get('containerd.service', {}).get('state') == 'running'
+        fail_msg: Existing containerd storage requires explicit migration review.
+
+    - name: Check Docker containers and images
+      ansible.builtin.command: "{{ item }}"
+      register: empty_engine
+      changed_when: false
+      loop: [docker ps -aq, docker image ls -aq]
+
+    - name: Refuse to relocate any deployed application
+      ansible.builtin.assert:
+        that: empty_engine.results | map(attribute='stdout') | reject('equalto', '') | list | length == 0
+
+    - name: Stop empty Docker socket, engine and containerd
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+      loop: [docker.socket, docker.service, containerd.service]
+
+    - name: Preserve existing containerd metadata on the application disk
+      ansible.builtin.command:
+        argv: [cp, -a, /var/lib/containerd/., "{{ application_disk_mount }}/containerd/"]
+
+- name: Bind mount containerd storage
+  ansible.posix.mount:
+    src: "{{ application_disk_mount }}/containerd"
+    path: /var/lib/containerd
+    fstype: none
+    opts: bind
+    state: mounted
+
+- name: Create containerd systemd storage guard directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/containerd.service.d
+    state: directory
+    mode: "0755"
+
+- name: Require the actual containerd storage mount at startup
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/containerd.service.d/application-storage.conf
+    mode: "0644"
+    content: |
+      [Unit]
+      RequiresMountsFor={{ application_disk_mount }} /var/lib/containerd
+      ConditionPathIsMountPoint=/var/lib/containerd
+  register: containerd_guard
+
+- name: Reload systemd for containerd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: containerd_guard.changed
+
+- name: Restore the previously running empty engine
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+  loop: [containerd.service, docker.socket, docker.service]
+  when: containerd_mount.rc == 1 and containerd_dir.stat.exists

@@ -277,6 +277,7 @@ __marimo__/
 
 # Shared VM lifecycle and reviewed application roles.
 !/vm.yaml
+!/mastodon.yaml
 !/create_vm.yaml
 !/join_deepthot.yaml
 !/install_docker.yaml
@@ -400,3 +401,23 @@ __marimo__/
 
 !/roles/authentik/templates/mailcow.yaml.j2
 !/tests/test_authentik_mailcow.py
+
+!/roles/machines/application_disk/
+!/roles/machines/application_disk/**
+!/roles/services/host_record/
+!/roles/services/host_record/**
+
+# Reusable native TrueNAS S3 storage role (no credentials in the checkout).
+!/roles/storage/
+/roles/storage/*
+!/roles/storage/truenas_s3/
+!/scripts/truenas_s3.py
+!/roles/storage/mastodon_media_proxy/
+!/roles/storage/mastodon_media_ingress/
+!/roles/storage/mastodon_media_dns/
+!/scripts/truenas_s3_reader.py
+
+!/roles/mastodon_cutover/
+!/roles/mastodon_cutover/**
+
+!/scripts/mastodon_oidc.py

@@ -1,0 +1,9 @@
+---
+- name: Set only the split-horizon apex A record to the DMZ
+  ansible.builtin.script:
+    cmd: >-
+      apex_dns.py {{ mastodon_media_lan_zone_file | quote }}
+      {{ mastodon_public_domain | quote }} {{ mastodon_dmz_address | quote }}
+    executable: /usr/bin/python3
+  register: mastodon_apex_dns
+  changed_when: "'changed ' in mastodon_apex_dns.stdout"

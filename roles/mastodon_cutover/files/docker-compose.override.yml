@@ -1,0 +1,44 @@
+# Compiled assets and post length validator for official Mastodon v5.0.4.
+# Reconcile the paths with the new image before upgrading Mastodon.
+services:
+  web:
+    environment:
+      LIBRE_TRANSLATE_ENDPOINT: http://libretranslate:5000
+    volumes:
+      - ./customization/status_length_validator.rb:/opt/mastodon/app/validators/status_length_validator.rb:ro
+      - ./customization/elephant_ui_plane.svg:/opt/mastodon/public/assets/elephant_ui_plane-63843d80.svg:ro
+      - ./customization/elephant_ui_plane.svg:/opt/mastodon/public/packs/assets/elephant_ui_plane-Cfmrathl.svg:ro
+      - ./customization/elephant_ui_plane.svg.gz:/opt/mastodon/public/packs/assets/elephant_ui_plane-Cfmrathl.svg.gz:ro
+
+  sidekiq:
+    volumes:
+      - ./customization/status_length_validator.rb:/opt/mastodon/app/validators/status_length_validator.rb:ro
+
+  # Use the initialized database role, not the upstream postgres default.
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+
+  # A local, on-demand translator; no published port or access to the DB network.
+  libretranslate:
+    image: libretranslate/libretranslate:v1.11.0
+    restart: unless-stopped
+    environment:
+      LT_LOAD_ONLY: en,fr,es,de
+      LT_THREADS: "2"
+      LT_DISABLE_FILES_TRANSLATION: "true"
+    cpus: 2.0
+    mem_limit: 3g
+    networks:
+      - external_network
+    volumes:
+      - libretranslate-models:/home/libretranslate/.local
+    healthcheck:
+      test: ["CMD-SHELL", "./venv/bin/python scripts/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 6
+      start_period: 5m
+
+volumes:
+  libretranslate-models:

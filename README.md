@@ -13,6 +13,7 @@ The [authoritative decision record](https://github.com/denebeim/mostly-harmless/
 | Playbook | What it does |
 | --- | --- |
 | [`eddie.yaml`](eddie.yaml) | Configures Eddie’s VM, GPU, Ollama and Hermes, then reconciles LibreChat. |
+| [`mastodon.yaml`](mastodon.yaml) | Provisions the Mastodon VM foundation with Ubuntu, FreeIPA and Docker; application and storage setup are separate. |
 | [`mailcow.yaml`](mailcow.yaml) | Provisions the Mailcow VM, Docker stack, `certbot-dns-cloudflare` TLS, Cloudflare DNS, and router NAT rules. |
 | [`golden_images.yaml`](golden_images.yaml) | Installs a monthly job on Eddie to maintain the golden images used to create new VMs on Heart of Gold. |
 | [`truenas_storage.yaml`](truenas_storage.yaml) | Plans or applies the isolated TrueNAS pool, NFS homes export, and iSCSI target from a lab profile. |

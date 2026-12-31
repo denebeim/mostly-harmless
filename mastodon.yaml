@@ -1,0 +1,673 @@
+---
+# Stage the named appliance and Compose source; never start Mastodon containers.
+- name: Adopt the specifically staged Mastodon VM
+  hosts: heartogold
+  remote_user: root
+  gather_facts: false
+  vars:
+    vm: &mastodon_vm
+      name: mastodon
+      id: 315
+      ip: >-
+        {{ lookup('ansible.builtin.csvfile', 'mastodon',
+                  file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+      domain: >-
+        {{ (lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json).site_local_label
+           ~ '.' ~ (lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json).site_parent_domain }}
+      memory: 8192
+      cores: 4
+      disk: 32G
+      storage: local-lvm
+      disk_format: raw
+      grow_root_filesystem: true
+      bios: ovmf
+      machine: q35
+      tags: [ipa, docker]
+      data_disks:
+        - {slot: scsi2, storage: heartogold, size_gib: 32, format: qcow2, serial: mh315containers}
+  tasks:
+    - name: Read staged VM configuration if present
+      ansible.builtin.command: "qm config {{ vm.id }}"
+      register: staged_vm
+      changed_when: false
+      failed_when: staged_vm.rc not in [0, 2, 255]
+
+    - name: Reconcile one explicitly named pristine staging incarnation
+      when: "'name: mastodon-build' in staged_vm.stdout_lines"
+      block:
+        - name: Validate staged VM MAC matches pinned private inventory
+          ansible.builtin.assert:
+            that:
+              - >-
+                (lookup('ansible.builtin.csvfile', 'mastodon',
+                   file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=2) | lower)
+                in (staged_vm.stdout | lower)
+              - "'scsi0: local-lvm:' in staged_vm.stdout"
+              - "'lock:' not in staged_vm.stdout"
+
+        - name: Reset only the pristine staging guest's cloud-init cache
+          ansible.builtin.command:
+            argv:
+              - qm
+              - guest
+              - exec
+              - "{{ vm.id }}"
+              - --timeout
+              - "30"
+              - --
+              - /bin/sh
+              - -c
+              - test ! -e /etc/ipa/default.conf && test ! -e /var/lib/docker && cloud-init clean
+          register: clean_result
+          failed_when: (clean_result.stdout | from_json).exitcode != 0
+
+        - name: Gracefully stop staging guest to apply final name and network
+          ansible.builtin.command: "qm shutdown {{ vm.id }} --timeout 120 --forceStop 0"
+
+        - name: Adopt canonical VM name
+          ansible.builtin.command: "qm set {{ vm.id }} --name {{ vm.name }}"
+
+        - name: Wait for Proxmox cluster inventory to publish the new name
+          ansible.builtin.command: pvesh get /cluster/resources --type vm --output-format json
+          register: published_vm
+          changed_when: false
+          retries: 12
+          delay: 5
+          until: >-
+            (published_vm.stdout | from_json | selectattr('vmid', 'equalto', vm.id) | first).name == vm.name
+
+- ansible.builtin.import_playbook: create_vm.yaml
+  vars:
+    vm: *mastodon_vm
+
+- name: Register canonical internal DNS record
+  hosts: services
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'services',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    host_record_fqdn: "{{ vm.name }}.{{ vm.domain }}"
+    host_record_ip: "{{ vm.ip }}"
+  roles:
+    - services/host_record
+
+- ansible.builtin.import_playbook: join_deepthot.yaml
+  vars:
+    vm: *mastodon_vm
+
+- name: Prepare application and Docker storage before engine installation
+  hosts: mastodon
+  become: true
+  gather_facts: true
+  vars:
+    application_user: mastodon
+    application_disk_serial: mh315containers
+    application_disk_mount: /srv/mastodon
+  roles:
+    - machines/application_disk
+
+- ansible.builtin.import_playbook: install_docker.yaml
+  vars:
+    vm: *mastodon_vm
+
+- name: Stage upstream Compose for owner review
+  hosts: mastodon
+  become: true
+  gather_facts: false
+  vars:
+    mastodon_version: v5.0.4
+    mastodon_home: /home/mastodon
+    mastodon_project_dir: "{{ mastodon_home }}"
+  tasks:
+    - name: Confirm no application containers before staging
+      ansible.builtin.command: docker ps -aq
+      register: existing_application_containers
+      changed_when: false
+      failed_when: existing_application_containers.stdout | trim != ''
+      when: not (mastodon_launch | default(false) | bool)
+
+    - name: Install Git for pinned upstream checkout
+      ansible.builtin.apt:
+        name: [git, acl]
+        state: present
+        cache_valid_time: 3600
+
+    - name: Check out official pinned Mastodon source as application user
+      ansible.builtin.git:
+        repo: https://github.com/mastodon/mastodon.git
+        dest: "{{ mastodon_project_dir }}/upstream"
+        version: "{{ mastodon_version }}"
+        depth: 1
+        update: false
+      become_user: mastodon
+
+    - name: Copy exact upstream Compose and environment sample to service home
+      ansible.builtin.copy:
+        src: "{{ mastodon_project_dir }}/upstream/{{ item }}"
+        dest: "{{ mastodon_project_dir }}/{{ item }}"
+        remote_src: true
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+        force: false
+      loop: [docker-compose.yml, .env.production.sample]
+
+    - name: Preserve deliberate container stops across host reboots
+      ansible.builtin.replace:
+        path: "{{ mastodon_project_dir }}/docker-compose.yml"
+        regexp: '^([ \t]+restart:[ \t]+)always[ \t]*$'
+        replace: '\1unless-stopped'
+
+    - name: Put persistent Compose bind mounts below the data directory
+      ansible.builtin.replace:
+        path: "{{ mastodon_project_dir }}/docker-compose.yml"
+        regexp: '(?m)^([ \t]*(?:#[ \t]*)?-[ \t]+)\./(postgres14|redis|public/system|elasticsearch):'
+        replace: '\1./data/\2:'
+
+    - name: Require reviewed mascot asset paths for the pinned image
+      tags: [mastodon_artwork]
+      ansible.builtin.assert:
+        that: mastodon_version == 'v5.0.4'
+        fail_msg: Review the compiled elephant SVG paths before changing the image version.
+
+    - name: Create persistent mascot customization directory
+      tags: [mastodon_artwork]
+      ansible.builtin.file:
+        path: "{{ mastodon_project_dir }}/customization"
+        owner: mastodon
+        group: mastodon
+        mode: "0755"
+        state: directory
+
+    - name: Restore the original trans flag elephant
+      tags: [mastodon_artwork]
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/roles/mastodon_cutover/files/elephant_ui_plane.svg"
+        dest: "{{ mastodon_project_dir }}/customization/elephant_ui_plane.svg"
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+      register: mascot_svg
+
+    - name: Check precompressed mascot file
+      tags: [mastodon_artwork]
+      ansible.builtin.stat:
+        path: "{{ mastodon_project_dir }}/customization/elephant_ui_plane.svg.gz"
+      register: mascot_gzip
+
+    - name: Generate the matching precompressed asset
+      tags: [mastodon_artwork]
+      ansible.builtin.command:
+        argv: [gzip, -n, -k, -f, "{{ mastodon_project_dir }}/customization/elephant_ui_plane.svg"]
+      become_user: mastodon
+      when: mascot_svg.changed or not mascot_gzip.stat.exists
+
+    - name: Read the pinned upstream status length validator
+      tags: [mastodon_artwork]
+      ansible.builtin.slurp:
+        src: "{{ mastodon_project_dir }}/upstream/app/validators/status_length_validator.rb"
+      register: mastodon_validator_source
+
+    - name: Verify the expected upstream post limit before overriding
+      tags: [mastodon_artwork]
+      ansible.builtin.assert:
+        that:
+          - (mastodon_validator_source.content | b64decode).count('MAX_CHARS = 500') == 1
+        fail_msg: Review the upstream validator before changing the post limit.
+
+    - name: Generate the 1024-character validator from pinned upstream
+      tags: [mastodon_artwork]
+      ansible.builtin.copy:
+        content: "{{ mastodon_validator_source.content | b64decode | replace('MAX_CHARS = 500', 'MAX_CHARS = 1024') }}"
+        dest: "{{ mastodon_project_dir }}/customization/status_length_validator.rb"
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+
+    - name: Mount customized artwork and post length validator
+      tags: [mastodon_artwork]
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/roles/mastodon_cutover/files/docker-compose.override.yml"
+        dest: "{{ mastodon_project_dir }}/docker-compose.override.yml"
+        owner: mastodon
+        group: mastodon
+        mode: "0644"
+
+    - name: Inspect existing Compose directories
+      ansible.builtin.stat:
+        path: "{{ mastodon_project_dir }}/{{ item }}"
+      loop: [data, data/postgres14, data/redis, data/public, data/public/system]
+      register: mastodon_data_dirs
+
+    - name: Create Compose bind-mount directories on the application disk
+      ansible.builtin.file:
+        path: "{{ mastodon_project_dir }}/{{ item.item }}"
+        owner: mastodon
+        group: mastodon
+        mode: "0750"
+        state: directory
+      loop: "{{ mastodon_data_dirs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: not item.stat.exists
+
+    - name: Confirm no application containers have been started
+      ansible.builtin.command: docker ps -aq --filter label=com.docker.compose.project=mastodon
+      register: existing_mastodon_containers
+      changed_when: false
+      failed_when: existing_mastodon_containers.stdout | trim != ''
+      when: not (mastodon_launch | default(false) | bool)
+
+- name: Ensure Mastodon media storage
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    nas: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/storage/truenas-s3.json') | from_json }}"
+    truenas_s3_profile:
+      proxmox_host: "{{ nas.proxmox_node }}.{{ vm.domain }}"
+      vmid: "{{ nas.vmid }}"
+      hostname: "{{ nas.hostname }}"
+      listener: "{{ nas.listener }}"
+      certificate: "{{ nas.certificate }}"
+      region: "{{ nas.region }}"
+      bucket:
+        name: mastodon-media
+        dataset: "{{ nas.pool }}/mastodon-media"
+        owner: mastodon_s3
+        layout: BUCKET
+        object_ownership: BUCKET_OWNER_PREFERRED
+        permissions_model: S3
+        grants: []
+      credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/credentials.json"
+      reader: mastodon_media_read
+      reader_credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/reader-credentials.json"
+  roles:
+    - storage/truenas_s3
+
+
+- name: Provision the independent public media reader
+  hosts: mastodon
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    nas: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/storage/truenas-s3.json') | from_json }}"
+    mastodon_media_proxy_endpoint: "{{ 'https' if nas.listener.tls else 'http' }}://{{ nas.listener.address }}:{{ nas.listener.port }}"
+    mastodon_media_proxy_bucket: mastodon-media
+    mastodon_media_proxy_region: "{{ nas.region }}"
+    mastodon_media_proxy_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_media_proxy_bind_address: "{{ vm.ip }}"
+    mastodon_media_proxy_s3_address: "{{ nas.listener.address }}"
+    mastodon_media_proxy_credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/reader-credentials.json"
+  roles:
+    - role: storage/mastodon_media_proxy
+      when: mastodon_launch | default(false) | bool
+
+- name: Publish the media-only DMZ endpoint, never the application
+  hosts: dmz
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_media_traefik_config: /home/ansible/deployments/traefik/config/config.yaml
+    mastodon_media_cloudflare_token_path: /home/ansible/deployments/traefik/cf-token
+    mastodon_media_dns_zone: "{{ site.site_parent_domain }}"
+    mastodon_media_dns_target: "{{ site.site_parent_domain }}"
+    mastodon_media_public_host: "media.{{ site.site_parent_domain }}"
+    mastodon_media_backend: "http://{{ vm.ip }}:8081"
+  roles:
+    - role: storage/mastodon_media_ingress
+      when: mastodon_launch | default(false) | bool
+
+- name: Resolve the public media hostname on the LAN
+  hosts: services
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'services',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_media_dns_zone: "{{ site.site_parent_domain }}"
+    mastodon_media_public_host: "media.{{ site.site_parent_domain }}"
+    mastodon_media_lan_zone_file: "/etc/bind/db.{{ site.site_parent_domain }}.lan"
+    mastodon_media_proxy_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+  roles:
+    - role: storage/mastodon_media_dns
+      when: mastodon_launch | default(false) | bool
+
+- name: Configure and initialize the new Mastodon instance without public cutover
+  hosts: mastodon
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    mastodon_home: /home/mastodon
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    nas: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/storage/truenas-s3.json') | from_json }}"
+    mastodon_domain: "{{ site.site_parent_domain }}"
+    mastodon_secret_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-315/credentials.json"
+    mastodon_s3_secret_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-s3/credentials.json"
+    mastodon_secrets: "{{ lookup('ansible.builtin.file', mastodon_secret_file) | from_json }}"
+    mastodon_s3_secrets: "{{ lookup('ansible.builtin.file', mastodon_s3_secret_file) | from_json }}"
+  tasks:
+    - name: Confirm dedicated application hostname and mounted storage
+      ansible.builtin.command: "findmnt --mountpoint {{ item }}"
+      changed_when: false
+      loop: ["/home/mastodon", /var/lib/docker, /var/lib/containerd]
+      when: mastodon_launch | default(false) | bool
+
+    - name: Initialize the private instance
+      when: mastodon_launch | default(false) | bool
+      block:
+        - name: Verify protected controller credential files
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop: ["{{ mastodon_secret_file }}", "{{ mastodon_s3_secret_file }}"]
+          register: mastodon_secret_stats
+          delegate_to: localhost
+          become: false
+          no_log: true
+
+        - name: Require private files outside the repository
+          ansible.builtin.assert:
+            that:
+              - item.stat.exists
+              - item.stat.isreg
+              - item.stat.mode == '0600'
+          loop: "{{ mastodon_secret_stats.results }}"
+          no_log: true
+
+        - name: Configure password-authenticated dedicated PostgreSQL
+          ansible.builtin.replace:
+            path: "{{ mastodon_home }}/docker-compose.yml"
+            regexp: '(?m)^    environment:\n      - ''POSTGRES_HOST_AUTH_METHOD=trust''[ \t]*$'
+            replace: '    env_file: .env.database'
+
+        - name: Stage database credentials privately
+          ansible.builtin.copy:
+            dest: "{{ mastodon_home }}/.env.database"
+            owner: mastodon
+            group: mastodon
+            mode: "0600"
+            content: |
+              POSTGRES_USER=mastodon
+              POSTGRES_DB=mastodon_production
+              POSTGRES_PASSWORD={{ mastodon_secrets.db_pass }}
+          no_log: true
+
+        - name: Stage production environment privately
+          ansible.builtin.copy:
+            dest: "{{ mastodon_home }}/.env.production"
+            owner: mastodon
+            group: mastodon
+            mode: "0600"
+            force: false
+            content: |
+              LOCAL_DOMAIN={{ mastodon_domain }}
+              ALLOWED_PRIVATE_ADDRESSES={{ lookup('ansible.builtin.csvfile', 'dmz', file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}/32
+              SINGLE_USER_MODE=false
+              RAILS_ENV=production
+              RAILS_SERVE_STATIC_FILES=true
+              DB_HOST=db
+              DB_PORT=5432
+              DB_NAME=mastodon_production
+              DB_USER=mastodon
+              DB_PASS={{ mastodon_secrets.db_pass }}
+              REDIS_HOST=redis
+              REDIS_PORT=6379
+              SECRET_KEY_BASE={{ mastodon_secrets.secret_key_base }}
+              OTP_SECRET={{ mastodon_secrets.otp_secret }}
+              VAPID_PRIVATE_KEY={{ mastodon_secrets.vapid_private }}
+              VAPID_PUBLIC_KEY={{ mastodon_secrets.vapid_public }}
+              ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY={{ mastodon_secrets.active_record_primary }}
+              ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY={{ mastodon_secrets.active_record_deterministic }}
+              ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT={{ mastodon_secrets.active_record_salt }}
+              SMTP_SERVER=smtp.{{ mastodon_domain }}
+              SMTP_PORT=587
+              SMTP_LOGIN=mastodon@{{ mastodon_domain }}
+              SMTP_PASSWORD='{{ mastodon_secrets.smtp_password | replace("'", "\\'") }}'
+              SMTP_FROM_ADDRESS=mastodon@{{ mastodon_domain }}
+              SMTP_AUTH_METHOD=plain
+              SMTP_ENABLE_STARTTLS=always
+              SMTP_OPENSSL_VERIFY_MODE=peer
+              SMTP_TLS=false
+              ES_ENABLED=false
+              S3_ENABLED=true
+              S3_BUCKET=mastodon-media
+              S3_REGION={{ nas.region }}
+              S3_ENDPOINT={{ 'https' if nas.listener.tls else 'http' }}://{{ nas.listener.address }}:{{ nas.listener.port }}
+              S3_OVERRIDE_PATH_STYLE=true
+              S3_PROTOCOL=https
+              S3_ALIAS_HOST=media.{{ mastodon_domain }}
+              AWS_ACCESS_KEY_ID={{ mastodon_s3_secrets.access_key }}
+              AWS_SECRET_ACCESS_KEY={{ mastodon_s3_secrets.secret }}
+          no_log: true
+
+        - name: Validate Compose syntax without printing secrets
+          ansible.builtin.command: docker compose config --quiet
+          args:
+            chdir: "{{ mastodon_home }}"
+          changed_when: false
+
+        - name: Start isolated PostgreSQL and Redis first
+          community.docker.docker_compose_v2:
+            project_src: "{{ mastodon_home }}"
+            services: [db, redis]
+            state: present
+            wait: true
+            wait_timeout: 180
+
+        - name: Prepare database schema and seeds
+          ansible.builtin.command: docker compose run --rm --no-deps web bundle exec rails db:prepare
+          args:
+            chdir: "{{ mastodon_home }}"
+          register: mastodon_db_prepare
+          changed_when: "'Migrating' in mastodon_db_prepare.stdout"
+
+        - name: Close public registration before starting web services
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - run
+              - --rm
+              - --no-deps
+              - web
+              - bundle
+              - exec
+              - rails
+              - runner
+              - "if Setting.registrations_mode != 'none'; Setting.registrations_mode = 'none'; puts 'closed'; end"
+          args:
+            chdir: "{{ mastodon_home }}"
+          register: mastodon_registrations
+          changed_when: "'closed' in mastodon_registrations.stdout"
+
+        - name: Start the new app on loopback only
+          community.docker.docker_compose_v2:
+            project_src: "{{ mastodon_home }}"
+            state: present
+            wait: true
+            # LibreTranslate may download/load its model pack on first start.
+            wait_timeout: 600
+
+        - name: Initialize the editable Gentlemen's Club stylesheet
+          tags: [mastodon_site_theme]
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - exec
+              - -T
+              - web
+              - bundle
+              - exec
+              - rails
+              - runner
+              - >-
+                require 'base64'; css=Base64.strict_decode64(ARGV.fetch(0));
+                if Setting.custom_css.to_s.blank?;
+                raise 'CSS save failed' unless Form::AdminSettings.new(custom_css:css).save;
+                raise 'CSS mismatch' unless Setting.find_by!(var:'custom_css').value==css;
+                puts 'installed'; else; puts 'existing CSS preserved'; end
+              - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/roles/mastodon_cutover/files/gentlemens-club.css', rstrip=false) | b64encode }}"
+          args:
+            chdir: "{{ mastodon_home }}"
+          register: mastodon_theme_installed
+          changed_when: "'installed' in mastodon_theme_installed.stdout"
+
+        - name: Verify local web and streaming health
+          ansible.builtin.uri:
+            url: "{{ item }}"
+            headers:
+              Host: "{{ mastodon_domain }}"
+              X-Forwarded-Proto: https
+            return_content: true
+          register: mastodon_health
+          retries: 12
+          delay: 5
+          until: mastodon_health.status == 200
+          loop:
+            - http://127.0.0.1:3000/health
+            - http://127.0.0.1:4000/api/v1/streaming/health
+
+- name: Prepare the new DMZ-only Mastodon application backend
+  hosts: mastodon
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: "{{ vm.ip }}"
+    mastodon_public_domain: "{{ site.site_parent_domain }}"
+    mastodon_backend_address: "{{ vm.ip }}"
+    mastodon_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    cutover_mac: >-
+      {{ lookup('ansible.builtin.csvfile', 'mastodon',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=2) }}
+    ansible_ssh_common_args: >-
+      -F /dev/null -o PasswordAuthentication=no -o StrictHostKeyChecking=yes
+      -o UserKnownHostsFile={{ playbook_dir }}/.ansible/known_hosts/{{ vm.id }}-{{ cutover_mac | upper | replace(':', '') }}
+  tasks:
+    - name: Prepare dedicated application reverse proxy
+      ansible.builtin.import_role:
+        name: mastodon_cutover
+        tasks_from: backend.yml
+      when: mastodon_cutover | default(false) | bool
+
+- name: Switch only the approved root-domain application router
+  hosts: dmz
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_public_domain: "{{ site.site_parent_domain }}"
+    mastodon_legacy_host: "mastodon.{{ mastodon_public_domain }}"
+    mastodon_legacy_backend: "https://mastodon-legacy.{{ vm.domain }}"
+    mastodon_new_backend: "http://{{ vm.ip }}:8080"
+    mastodon_media_traefik_config: /home/ansible/deployments/traefik/config/config.yaml
+  tasks:
+    - name: Verify and switch the root-domain router
+      ansible.builtin.import_role:
+        name: mastodon_cutover
+        tasks_from: route.yml
+      when: mastodon_cutover | default(false) | bool
+
+- name: Resolve the root domain through the LAN DMZ
+  hosts: services
+  remote_user: ansible
+  become: true
+  gather_facts: false
+  vars:
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    ansible_host: >-
+      {{ lookup('ansible.builtin.csvfile', 'services',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+    mastodon_public_domain: "{{ site.site_parent_domain }}"
+    mastodon_media_lan_zone_file: "/etc/bind/db.{{ mastodon_public_domain }}.lan"
+    mastodon_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+  tasks:
+    - name: Set the LAN root-domain record
+      ansible.builtin.import_role:
+        name: mastodon_cutover
+        tasks_from: dns.yml
+      when: mastodon_cutover | default(false) | bool
+
+- name: Permit local signed federation only through the existing DMZ
+  hosts: heartogold
+  remote_user: root
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    mastodon_dmz_address: >-
+      {{ lookup('ansible.builtin.csvfile', 'dmz',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=1) }}
+  tasks:
+    - name: Converge the explicit DMZ private IP exception on both guests
+      ansible.builtin.script:
+        cmd: >-
+          roles/mastodon_cutover/files/local_federation.py
+          {{ site.site_parent_domain | quote }} {{ vm.domain | quote }}
+          {{ mastodon_dmz_address | quote }}
+        executable: /usr/bin/python3
+      register: local_federation_result
+      changed_when: local_federation_result.stdout_lines | select('match', '^changed ') | list | length > 0
+      when: mastodon_local_federation | default(false) | bool
+
+- name: Configure native Authentik login for the existing Mastodon owner
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vm: *mastodon_vm
+    site: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/pii/network/domains.json') | from_json }}"
+    oidc_mac: >-
+      {{ lookup('ansible.builtin.csvfile', 'mastodon',
+                file=playbook_dir ~ '/pii/network/hosts.csv', delimiter=',', col=2) }}
+    mastodon_oidc_profile:
+      domain: "{{ site.site_parent_domain }}"
+      username: denebeim
+      actor_id: "{{ mastodon_oidc_owner_actor_id }}"
+      issuer: "https://auth.{{ site.site_parent_domain }}/application/o/mastodon/"
+      hypervisor: "heartogold.{{ vm.domain }}"
+      idp_vmid: 202
+      guest_hostname: "mastodon.{{ vm.domain }}"
+      guest_ip: "{{ vm.ip }}"
+      known_hosts: "{{ playbook_dir }}/.ansible/known_hosts/{{ vm.id }}-{{ oidc_mac | upper | replace(':', '') }}"
+      credentials_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/state/mastodon-315/oidc.json"
+  tasks:
+    - name: Provision strict OIDC client and bind verified existing owner
+      ansible.builtin.command:
+        argv: ["{{ ansible_playbook_python }}", "{{ playbook_dir }}/scripts/mastodon_oidc.py"]
+        stdin: "{{ mastodon_oidc_profile | to_json }}"
+      register: mastodon_oidc_result
+      changed_when: mastodon_oidc_result.rc == 0 and (mastodon_oidc_result.stdout | from_json).changed
+      when: mastodon_oidc | default(false) | bool

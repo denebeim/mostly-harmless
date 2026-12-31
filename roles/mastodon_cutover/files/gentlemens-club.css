@@ -1,0 +1,101 @@
+/* Deep Thought — Gentlemen's Club, Mastodon 5.
+ * The reference: burnished mahogany, red leather, brass, warm ivory.
+ * Repaint Mastodon's default palette only; alternate colors retain their native
+ * behavior; high contrast gets stronger club colors. No layout or functionality changes.
+ */
+
+/* After-dinner club room: responsive, dark, and softly lit. */
+html[data-color-scheme="dark"][data-theme-color="indigo"] {
+  --base-color-bg: #2a1c19;
+  --base-color-bg-desktop: #18110f;
+  --base-color-fg: #faedda;
+  --base-color-fg-on-accent: #26170e;
+  --base-color-fg-accent: #f4b873;
+  --base-color-bg-accent: #f4b873;
+  --base-highlight-strength: 10%;
+  --color-text-secondary: #d9c5b4;
+  --color-text-tertiary: #c4ab99;
+  --color-bg-highlight: rgb(142 62 42 / 27%);
+  --color-bg-highlight-solid: #422821;
+  --color-border-primary: #725340;
+  --color-border-column: #54392d;
+  --color-border-input: #a38166;
+  --color-border-brand-soft: #986143;
+}
+
+/* Daylight reading room: parchment, book leather, copper ink. */
+html[data-color-scheme="light"][data-theme-color="indigo"] {
+  --base-color-bg: #fff4e4;
+  --base-color-bg-desktop: #e9d7be;
+  --base-color-fg: #38251a;
+  --base-color-fg-on-accent: #fff4e4;
+  --base-color-fg-accent: #863e20;
+  --base-color-bg-accent: #863e20;
+  --base-highlight-strength: 10%;
+  --color-text-secondary: #654938;
+  --color-text-tertiary: #775540;
+  --color-bg-highlight: rgb(134 62 32 / 9%);
+  --color-bg-highlight-solid: #f1dfc6;
+  --color-border-primary: #b48e6e;
+  --color-border-column: #c9ae91;
+  --color-border-input: #967154;
+  --color-border-brand-soft: #c19570;
+}
+
+/* A hint of carved wood and brass in the surround, not behind the text. */
+html[data-color-scheme="dark"][data-theme-color="indigo"] body {
+  background-color: #18110f;
+  background-image: radial-gradient(ellipse at 50% 0, #552a1b55 0, transparent 65%),
+                    repeating-linear-gradient(90deg, transparent 0 42px, #c47d3b09 43px, transparent 44px 86px);
+}
+
+html[data-color-scheme="light"][data-theme-color="indigo"] body {
+  background-color: #e9d7be;
+  background-image: radial-gradient(ellipse at 50% 0, #fff8e6a8 0, transparent 70%);
+}
+
+/* Book typography on the reading surface; controls keep their UI typeface. */
+html[data-theme-color="indigo"] :is(
+  .status__content, ._comp_status_content__text, .account__header__content, .about__header h1,
+  .column-header__title, ._comp_column_header__title, .form-container h1, .simple_form h1, .form-container h2
+) {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+html[data-theme-color="indigo"] :is(.status__content, ._comp_status_content__text, .account__header__content) {
+  line-height: 1.55;
+}
+
+/* The display's teal indicator as a small keyboard-accessibility accent. */
+html[data-color-scheme="dark"][data-theme-color="indigo"] :focus-visible {
+  outline-color: #75ddd2;
+}
+html[data-color-scheme="light"][data-theme-color="indigo"] :focus-visible {
+  outline-color: #235e65;
+}
+
+/* Keep the high-contrast preference meaningful, in the same palette. */
+html[data-color-scheme="dark"][data-theme-color="indigo"][data-contrast="high"] {
+  --base-color-bg: #211612;
+  --base-color-bg-desktop: #140d0b;
+  --base-color-fg: #fff4e4;
+  --base-color-fg-accent: #ffd29a;
+  --base-color-bg-accent: #ffd29a;
+  --color-text-secondary: #f2ddc4;
+  --color-text-tertiary: #e4c7ac;
+  --color-border-primary: #bfa07b;
+  --color-border-column: #a38166;
+  --color-border-input: #e1c199;
+}
+html[data-color-scheme="light"][data-theme-color="indigo"][data-contrast="high"] {
+  --base-color-bg: #fff8ed;
+  --base-color-bg-desktop: #e9d7be;
+  --base-color-fg: #281810;
+  --base-color-fg-accent: #6f2c0a;
+  --base-color-bg-accent: #6f2c0a;
+  --color-text-secondary: #432b1c;
+  --color-text-tertiary: #553722;
+  --color-border-primary: #74543b;
+  --color-border-column: #74543b;
+  --color-border-input: #74543b;
+}
